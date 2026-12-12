@@ -806,7 +806,7 @@ async fn run_static_codex_model_catalog_scenario() {
     let expected_models = expected["models"]
         .as_array()
         .expect("official Codex catalog should have a models array");
-    for slug in ["gpt-6.2-sol", "gpt-6.2-astra"] {
+    for slug in ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra"] {
         assert!(expected_models.iter().any(|model| model["slug"] == slug));
     }
 

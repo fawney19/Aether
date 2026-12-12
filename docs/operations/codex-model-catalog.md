@@ -40,13 +40,13 @@ api_key_model_discovery = true
 
 ## 快照来源与更新
 
-当前快照于 2026-11-18 从官方端点获取：
+当前快照于 2026-12-12 从官方端点获取：
 
 ```text
-https://chatgpt.com/backend-api/codex/models?client_version=0.169.0
+https://chatgpt.com/backend-api/codex/models?client_version=0.177.1
 ```
 
-快照包含 12 个模型，包括 `gpt-6.2-sol` 和 `gpt-6.2-astra`。目录保留完整 instructions、推理档位、工具配置、上下文限制及未来字段；不包含获取目录时使用的访问令牌或请求头。
+快照包含 13 个模型，包括 `gpt-6.3-astra`、`gpt-6.2-sol` 和 `gpt-6.2-astra`。目录保留完整 instructions、推理档位、工具配置、上下文限制及未来字段；不包含获取目录时使用的访问令牌或请求头。
 
 更新时使用获得上游授权的凭据重新获取目录，将完整的 `{"models": [...]}` 响应替换到上述 JSON 文件，然后重新构建和发布 Aether。快照不会自动刷新；获取时使用的版本仅记录数据来源，不限制此入口接受的客户端版本。
 
