@@ -140,6 +140,12 @@ function normalizeKnownApiErrorMessage(message: string): string {
   if (!text) return message
 
   const lowered = text.toLowerCase()
+  if (lowered === 'provider plugin host is unreachable') {
+    return translate('plugins.hostUnreachable')
+  }
+  if (lowered === 'provider plugin host is not configured') {
+    return translate('plugins.hostNotConfigured')
+  }
   if (
     lowered.includes('refresh_token_reused')
     || lowered.includes('already been used to generate a new access token')

@@ -423,6 +423,7 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                 )
                 | (Some("global_models_manage"), http::Method::POST, Some("assign_to_providers"))
                 | (Some("providers_manage"), http::Method::POST, Some("create_provider"))
+                | (Some("provider_plugins"), http::Method::POST, Some("install_plugin" | "activate_plugin" | "register_plugin_repository"))
                 | (Some("providers_manage"), http::Method::PATCH, Some("update_provider")) => true,
                 _ => false,
             }

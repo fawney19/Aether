@@ -985,6 +985,7 @@ async fn exchange_vertex_service_account_token(
     let transport_profile = resolve_transport_profile(transport);
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: format!("req-model-fetch-{}-vertex-sa-token", transport.key.id),
         candidate_id: None,
         provider_name: Some(transport.provider.name.clone()),

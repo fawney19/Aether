@@ -340,6 +340,7 @@ async fn execute_mcp_request(
     let body_json =
         serde_json::to_value(request).map_err(ExecutionRuntimeTransportError::BodyEncode)?;
     let mut mcp_plan = ExecutionPlan {
+        target: Default::default(),
         request_id: plan.request_id.clone(),
         candidate_id: plan.candidate_id.clone(),
         provider_name: plan.provider_name.clone(),
@@ -569,6 +570,7 @@ async fn discover_kiro_profile_arn_in_region(
             body.insert("nextToken".to_string(), Value::String(token.to_string()));
         }
         let mut list_plan = ExecutionPlan {
+            target: Default::default(),
             request_id: plan.request_id.clone(),
             candidate_id: plan.candidate_id.clone(),
             provider_name: plan.provider_name.clone(),
@@ -1272,6 +1274,7 @@ mod tests {
 
     fn sample_plan(body: serde_json::Value) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: Some("cand-1".to_string()),
             provider_name: Some("Kiro".to_string()),

@@ -115,7 +115,7 @@ pub(crate) fn build_openai_chat_sync_plan_from_decision(
             body: RequestBody::from_json(provider_request_body_value),
             stream,
         },
-    );
+    )?;
 
     Ok(Some(AiSyncAttempt {
         plan,
@@ -192,7 +192,7 @@ pub(crate) fn build_openai_responses_sync_plan_from_decision(
             body: RequestBody::from_json(provider_request_body_value),
             stream,
         },
-    );
+    )?;
 
     let log_downstream_query = parts
         .uri
@@ -249,6 +249,7 @@ mod tests {
 
     fn sample_responses_payload() -> AiExecutionDecision {
         AiExecutionDecision {
+            target: Default::default(),
             action: "sync".to_string(),
             decision_kind: Some("openai_responses_sync".to_string()),
             execution_strategy: None,
@@ -362,6 +363,7 @@ mod tests {
             .into_parts()
             .0;
         let payload = AiExecutionDecision {
+            target: Default::default(),
             action: "sync".to_string(),
             decision_kind: Some("openai_chat_sync".to_string()),
             execution_strategy: None,
@@ -434,6 +436,7 @@ mod tests {
             .into_parts()
             .0;
         let payload = AiExecutionDecision {
+            target: Default::default(),
             action: "sync".to_string(),
             decision_kind: Some("openai_chat_sync".to_string()),
             execution_strategy: None,

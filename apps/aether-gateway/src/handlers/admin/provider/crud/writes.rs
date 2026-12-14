@@ -9,6 +9,9 @@ use crate::handlers::admin::provider::write::provider::{
     reconcile_admin_fixed_provider_template_endpoints,
     reconcile_admin_fixed_provider_template_endpoints_after_update,
 };
+use crate::handlers::admin::provider_plugins::{
+    binding_id, prepare_binding, prepare_detach, synchronized,
+};
 use crate::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::handlers::admin::shared::attach_admin_audit_response;
 use crate::GatewayError;
@@ -79,21 +82,52 @@ pub(crate) async fn maybe_build_local_admin_provider_writes_response(
                     return Ok(Some(build_admin_provider_bad_request_response(message)));
                 }
             };
-        let created = match routing_group_id.as_deref() {
-            Some(group_id) => {
-                state
-                    .create_provider_catalog_provider_in_routing_group(
-                        &record,
-                        shift_existing_priorities_from,
-                        group_id,
-                    )
-                    .await?
+        let create = async {
+            match routing_group_id.as_deref() {
+                Some(group_id) => {
+                    state
+                        .create_provider_catalog_provider_in_routing_group(
+                            &record,
+                            shift_existing_priorities_from,
+                            group_id,
+                        )
+                        .await
+                }
+                None => {
+                    state
+                        .create_provider_catalog_provider(&record, shift_existing_priorities_from)
+                        .await
+                }
             }
-            None => {
-                state
-                    .create_provider_catalog_provider(&record, shift_existing_priorities_from)
-                    .await?
+        };
+        let created = if let Some(id) = record
+            .config
+            .as_ref()
+            .and_then(|cfg| cfg["provider_plugin_id"].as_str())
+        {
+            match synchronized(state, async {
+                let endpoints = prepare_binding(state, &record, id, false).await?;
+                Ok(if endpoints.is_empty() {
+                    create.await
+                } else {
+                    state
+                        .app()
+                        .save_provider_with_endpoints(
+                            &record,
+                            Some((shift_existing_priorities_from, routing_group_id.as_deref())),
+                            &endpoints,
+                            &[],
+                        )
+                        .await
+                })
+            })
+            .await
+            {
+                Ok(Ok(created)) => created?,
+                Ok(Err(response)) | Err(response) => return Ok(Some(response)),
             }
+        } else {
+            create.await?
         };
         let Some(created_provider) = created else {
             return Ok(Some(build_admin_providers_data_unavailable_response()));
@@ -174,10 +208,45 @@ pub(crate) async fn maybe_build_local_admin_provider_writes_response(
             Ok(record) => record,
             Err(detail) => return Ok(Some(build_admin_provider_bad_request_response(detail))),
         };
-        let Some(_updated) = state
-            .update_provider_catalog_provider(&updated_record)
-            .await?
-        else {
+        let update = state.update_provider_catalog_provider(&updated_record);
+        let previous_binding = binding_id(&existing_provider);
+        let next_binding = binding_id(&updated_record);
+        let updated = if previous_binding.is_some() || next_binding.is_some() {
+            match synchronized(state, async {
+                let latest = match state.read_provider_catalog_providers_by_ids(std::slice::from_ref(&provider_id)).await {
+                    Ok(latest) => latest,
+                    Err(err) => return Ok(Err(err)),
+                };
+                if latest.first().and_then(binding_id) != previous_binding
+                    || latest.first().map(|p| &p.provider_type) != Some(&existing_provider.provider_type) {
+                    return Err((http::StatusCode::CONFLICT, Json(json!({"detail":"Provider plugin binding changed; reload before saving"}))).into_response());
+                }
+                let changed = next_binding != previous_binding
+                    || updated_record.provider_type != existing_provider.provider_type;
+                let mut add = vec![];
+                let mut disable = vec![];
+                if let Some(id) = next_binding {
+                    if changed {
+                        add = prepare_binding(state, &updated_record, id, true).await?;
+                    } else {
+                        crate::handlers::admin::provider_plugins::check_provider_network(&updated_record)?;
+                    }
+                } else if previous_binding.is_some() {
+                    disable = prepare_detach(state, &existing_provider).await?;
+                }
+                Ok(if add.is_empty() && disable.is_empty() {
+                    update.await
+                } else {
+                    state.app().save_provider_with_endpoints(&updated_record, None, &add, &disable).await
+                })
+            }).await {
+                Ok(Ok(updated)) => updated?,
+                Ok(Err(response)) | Err(response) => return Ok(Some(response)),
+            }
+        } else {
+            update.await?
+        };
+        let Some(_updated) = updated else {
             return Ok(Some(build_admin_providers_data_unavailable_response()));
         };
         if state

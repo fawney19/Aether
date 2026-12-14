@@ -263,7 +263,12 @@ impl<'a> AdminAppState<'a> {
             payload.config.as_ref(),
         )
         .map_err(|_| "无效的 Anthropic compatibility profile".to_string())?;
-        let base_url = normalize_admin_base_url(&payload.base_url)?;
+        let plugin_managed = crate::handlers::admin::provider_plugins::binding_id(provider).is_some();
+        let base_url = if plugin_managed {
+            crate::handlers::admin::provider_plugins::MANAGED_ENDPOINT_URL.to_owned()
+        } else {
+            normalize_admin_base_url(&payload.base_url)?
+        };
 
         let existing_endpoints = self
             .list_provider_catalog_endpoints_by_provider_ids(std::slice::from_ref(&provider.id))
@@ -357,6 +362,17 @@ impl<'a> AdminAppState<'a> {
             proxy: payload.proxy,
             format_acceptance_config: payload.format_acceptance_config,
         };
+        if crate::handlers::admin::provider_plugins::binding_id(provider).is_some()
+            && provider_type == "custom"
+        {
+            if update_fields.base_url.as_ref().is_some_and(|url| url != &existing_endpoint.base_url)
+                || update_fields.custom_path.as_ref().is_some_and(|path| Some(path) != existing_endpoint.custom_path.as_ref())
+            {
+                return Err("插件管理上游地址，解绑后才能修改".into());
+            }
+            update_fields.base_url = Some(existing_endpoint.base_url.clone());
+            update_fields.custom_path = existing_endpoint.custom_path.clone();
+        }
         if let Some(base_url) = update_fields.base_url.as_deref() {
             update_fields.base_url = Some(normalize_admin_base_url(base_url)?);
         }

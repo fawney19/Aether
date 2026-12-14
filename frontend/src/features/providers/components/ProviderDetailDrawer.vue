@@ -348,6 +348,7 @@
     :endpoint="currentEndpoint"
     :editing-key="editingKey"
     :provider-id="provider ? provider.id : null"
+    :provider-plugin-id="provider?.provider_plugin_id"
     :provider-type="provider?.provider_type || null"
     :available-api-formats="availableKeyApiFormats"
     @close="keyFormDialogOpen = false"

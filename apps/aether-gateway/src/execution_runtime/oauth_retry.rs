@@ -499,6 +499,7 @@ mod tests {
             .with_oauth_refresh_coordinator_for_tests(oauth_refresh);
 
         let mut plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-oauth-retry".to_string(),
             candidate_id: None,
             provider_name: Some("codex".to_string()),
@@ -676,6 +677,7 @@ mod tests {
             .expect("stale transport should load")
             .expect("stale transport should exist");
         let stale_plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-claude-oauth-fence".to_string(),
             candidate_id: None,
             provider_name: Some("claude_code".to_string()),

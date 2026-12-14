@@ -3878,6 +3878,7 @@ mod tests {
 
     fn sample_plan(body: serde_json::Value, client_api_format: &str) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: Some("cand-1".to_string()),
             provider_name: Some("Grok".to_string()),

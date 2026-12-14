@@ -1,0 +1,33 @@
+name: Plugin catalog
+
+on:
+  pull_request:
+    paths:
+      - "plugins/catalog/**"
+      - "plugins/plugin.example.toml"
+      - "tools/validate_plugin_catalog.py"
+      - "tools/test_plugin_catalog.py"
+      - ".github/workflows/plugin-catalog.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/catalog/**"
+      - "plugins/plugin.example.toml"
+      - "tools/validate_plugin_catalog.py"
+      - "tools/test_plugin_catalog.py"
+      - ".github/workflows/plugin-catalog.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate official plugin descriptors
+        run: |
+          python3 -I tools/test_plugin_catalog.py
+          python3 -I tools/validate_plugin_catalog.py

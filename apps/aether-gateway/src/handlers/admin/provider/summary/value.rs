@@ -211,6 +211,7 @@ pub(crate) fn build_admin_provider_summary_value(
         "api_formats": api_formats,
         "endpoint_health_details": endpoint_health_details,
         "ops_configured": ops_configured,
+        "provider_plugin_id": config.and_then(|cfg| cfg.get("provider_plugin_id")).and_then(serde_json::Value::as_str),
         "ops_architecture_id": ops_architecture_id,
         "kiro_simulated_cache_enabled": kiro_simulated_cache_enabled,
         "codex_cyber_flag_passthrough_enabled": codex_cyber_flag_passthrough_enabled(&provider.provider_type, provider.config.as_ref()),

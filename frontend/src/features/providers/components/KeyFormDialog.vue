@@ -292,7 +292,16 @@
       </div>
 
       <!-- 自动获取模型 -->
-      <div class="space-y-3 py-2 px-3 rounded-md border border-border/60 bg-muted/30">
+      <p
+        v-if="manualPluginModels"
+        class="text-xs text-muted-foreground"
+      >
+        {{ t('plugins.manualModels') }}
+      </p>
+      <div
+        v-else
+        class="space-y-3 py-2 px-3 rounded-md border border-border/60 bg-muted/30"
+      >
         <div class="flex items-center justify-between">
           <div class="space-y-0.5">
             <Label class="text-sm font-medium">{{ t('ui.autoFetchUpstreamModels') }}</Label>
@@ -402,6 +411,7 @@ const props = defineProps<{
   editingKey: EndpointAPIKey | null
   providerId: string | null
   providerType: ProviderType | null
+  providerPluginId?: string | null
   availableApiFormats: string[]  // Provider 支持的所有 API 格式
 }>()
 
@@ -696,7 +706,7 @@ const keyNameFieldName = computed(() => `key-name-field-${formNonce.value}`)
 const apiKeyFieldName = computed(() => `api-key-field-${formNonce.value}`)
 
 // 新增密钥时默认不自动开启上游模型获取
-const defaultAutoFetchModels = computed(() => false)
+const manualPluginModels = computed(() => props.providerType === 'custom' && !!props.providerPluginId)
 
 const form = ref({
   name: '',
@@ -807,7 +817,7 @@ function resetForm() {
     max_probe_interval_minutes: 32,
     note: '',
     is_active: true,
-    auto_fetch_models: defaultAutoFetchModels.value,
+    auto_fetch_models: false,
     model_include_patterns_text: '',
     model_exclude_patterns_text: ''
   }
@@ -858,7 +868,7 @@ function loadKeyData() {
     max_probe_interval_minutes: props.editingKey.max_probe_interval_minutes ?? 32,
     note: props.editingKey.note || '',
     is_active: props.editingKey.is_active,
-    auto_fetch_models: props.editingKey.auto_fetch_models ?? false,
+    auto_fetch_models: !manualPluginModels.value && !!props.editingKey.auto_fetch_models,
     model_include_patterns_text: (props.editingKey.model_include_patterns || []).join(', '),
     model_exclude_patterns_text: (props.editingKey.model_exclude_patterns || []).join(', ')
   }
@@ -982,7 +992,7 @@ async function handleSave() {
         note: form.value.note,
         is_active: form.value.is_active,
         allowed_models: shouldClearAllowedModels ? null : undefined,
-        auto_fetch_models: form.value.auto_fetch_models,
+        auto_fetch_models: !manualPluginModels.value && form.value.auto_fetch_models,
         model_include_patterns: parsePatternText(form.value.model_include_patterns_text),
         model_exclude_patterns: parsePatternText(form.value.model_exclude_patterns_text)
       }
@@ -1015,7 +1025,7 @@ async function handleSave() {
         cache_ttl_minutes: form.value.cache_ttl_minutes,
         max_probe_interval_minutes: form.value.max_probe_interval_minutes,
         note: form.value.note,
-        auto_fetch_models: form.value.auto_fetch_models,
+        auto_fetch_models: !manualPluginModels.value && form.value.auto_fetch_models,
         model_include_patterns: parsePatternText(form.value.model_include_patterns_text),
         model_exclude_patterns: parsePatternText(form.value.model_exclude_patterns_text)
       })

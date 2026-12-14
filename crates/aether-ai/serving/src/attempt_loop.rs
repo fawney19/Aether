@@ -444,6 +444,7 @@ mod tests {
         TestAttempt {
             id,
             plan: aether_contracts::ExecutionPlan {
+                target: Default::default(),
                 request_id: format!("request-{id}"),
                 candidate_id: Some(id.to_string()),
                 provider_name: Some("provider".to_string()),

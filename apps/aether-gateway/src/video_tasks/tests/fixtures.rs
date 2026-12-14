@@ -61,6 +61,7 @@ pub(super) fn sample_auth_context() -> GatewayControlAuthContext {
 
 pub(super) fn sample_plan(url: &str, provider_api_format: &str) -> ExecutionPlan {
     ExecutionPlan {
+        target: Default::default(),
         request_id: "req-123".to_string(),
         candidate_id: None,
         provider_name: Some(

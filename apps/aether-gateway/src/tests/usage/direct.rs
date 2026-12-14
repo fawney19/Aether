@@ -890,3 +890,105 @@ async fn gateway_keeps_pending_stream_usage_lightweight_for_large_request_body_i
     execution_runtime_handle.abort();
     upstream_handle.abort();
 }
+
+#[test]
+fn provider_plugin_test_and_public_requests_use_same_target() {
+    crate::tests::run_async_test_on_large_stack(
+        "provider_plugin_test_and_public_requests_use_same_target",
+        32 * 1024 * 1024,
+        || async {
+            use crate::constants::{
+                GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
+                TRUSTED_ADMIN_USER_ROLE_HEADER,
+            };
+            let hits = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+            let make_target = |label: &'static str| {
+                let hits = hits.clone();
+                Router::new().fallback(any(move |request: Request| {
+                    let hits = hits.clone();
+                    async move {
+                        hits.lock().unwrap().push(format!("{} {}", label, request.uri().path()));
+                        Json(json!({
+                            "id":"chatcmpl-probe", "object":"chat.completion", "model":"gpt-5-upstream",
+                            "choices":[{"index":0,"message":{"role":"assistant","content":label},"finish_reason":"stop"}],
+                            "usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5}
+                        }))
+                    }
+                }))
+            };
+            let (upstream_url, upstream_handle) = start_server(make_target("upstream")).await;
+            let (plugin_url, plugin_handle) = start_server(make_target("plugin")).await;
+            let _host = crate::provider_plugin::test_host(
+                &url::Url::parse(&plugin_url).unwrap(),
+                "test-plugin",
+            )
+            .await;
+            let auth = Arc::new(InMemoryAuthApiKeySnapshotRepository::seed(vec![(
+                Some(hash_api_key("sk-client-openai-usage-sync")),
+                sample_local_openai_auth_snapshot("api-key-usage-sync-123", "user-usage-sync-123"),
+            )]));
+            let candidates = Arc::new(InMemoryMinimalCandidateSelectionReadRepository::seed(vec![
+                sample_local_openai_candidate_row(),
+            ]));
+            let mut provider = sample_local_openai_provider();
+            provider.config = Some(json!({"provider_plugin_id":"sample"}));
+            let mut endpoint = sample_local_openai_endpoint();
+            endpoint.base_url = format!("{upstream_url}/v1");
+            let catalog = Arc::new(InMemoryProviderCatalogReadRepository::seed(
+                vec![provider],
+                vec![endpoint],
+                vec![sample_local_openai_key()],
+            ));
+            let data = GatewayDataState::with_auth_candidate_selection_provider_catalog_request_candidates_and_usage_for_tests(
+                auth,
+                candidates,
+                catalog,
+                Arc::new(InMemoryRequestCandidateRepository::default()),
+                Arc::new(InMemoryUsageReadRepository::default()),
+                DEVELOPMENT_ENCRYPTION_KEY,
+            );
+            let gateway_state = crate::AppState::new().unwrap().with_data_state_for_tests(data);
+            let (gateway_url, gateway_handle) =
+                start_server(build_router_with_state(gateway_state)).await;
+            let client = reqwest::Client::new();
+            let expected = "plugin /v1/plugins/sample/proxy/openai:chat";
+            for route in ["test-model", "test-model-failover"] {
+                let admin = client
+                    .post(format!("{gateway_url}/api/admin/provider-query/{route}"))
+                    .header(GATEWAY_HEADER, "rust-phase3b")
+                    .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
+                    .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
+                    .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
+                    .json(&json!({
+                        "provider_id": "provider-openai-usage-local-1", "model": "gpt-5",
+                        "api_format": "openai:chat", "failover_models": ["gpt-5"]
+                    }))
+                    .send()
+                    .await
+                    .unwrap();
+                let admin_status = admin.status();
+                let admin_payload: serde_json::Value = admin.json().await.unwrap();
+                assert!(admin_status.is_success(), "{route}: {admin_payload}");
+                assert_eq!(admin_payload["success"], true, "{route}: {admin_payload}");
+                assert_eq!(&*hits.lock().unwrap(), &[expected], "{route}");
+                hits.lock().unwrap().clear();
+            }
+            let api = client
+                .post(format!("{gateway_url}/v1/chat/completions"))
+                .header(http::header::AUTHORIZATION, "Bearer sk-client-openai-usage-sync")
+                .json(&json!({
+                    "model": "gpt-5", "messages": [{"role": "user", "content": "hi"}], "stream": false
+                }))
+                .send()
+                .await
+                .unwrap();
+            let api_status = api.status();
+            let api_payload = api.text().await.unwrap();
+            assert!(api_status.is_success(), "{api_payload}");
+            assert_eq!(&*hits.lock().unwrap(), &[expected]);
+            gateway_handle.abort();
+            upstream_handle.abort();
+            plugin_handle.abort();
+        },
+    );
+}

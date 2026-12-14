@@ -393,6 +393,7 @@ fn chat_probe_config(
 
 fn execution_plan(url: String) -> ExecutionPlan {
     ExecutionPlan {
+        target: Default::default(),
         request_id: "multi-instance-sync-request".to_string(),
         candidate_id: Some("multi-instance-sync-candidate".to_string()),
         provider_name: Some("openai".to_string()),

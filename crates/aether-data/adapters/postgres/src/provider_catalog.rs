@@ -1180,7 +1180,7 @@ WHERE id = $1
         provider: &StoredProviderCatalogProvider,
         shift_existing_priorities_from: Option<i32>,
     ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
-        self.create_provider_with_routing_group(provider, shift_existing_priorities_from, None)
+        self.create_provider_with_routing_group(provider, shift_existing_priorities_from, None, &[])
             .await
     }
 
@@ -1189,6 +1189,7 @@ WHERE id = $1
         provider: &StoredProviderCatalogProvider,
         shift_existing_priorities_from: Option<i32>,
         routing_group_id: Option<&str>,
+        endpoints: &[StoredProviderCatalogEndpoint],
     ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
         if provider.id.trim().is_empty() {
             return Err(DataLayerError::InvalidInput(
@@ -1372,6 +1373,7 @@ INSERT INTO providers (
         .await
         .map_postgres_err()?;
 
+        Self::apply_provider_endpoints(&mut tx, &provider.id, endpoints, &[]).await?;
         tx.commit().await.map_err(postgres_error)?;
 
         self.list_providers_by_ids(std::slice::from_ref(&provider.id))
@@ -1389,6 +1391,15 @@ INSERT INTO providers (
     pub async fn update_provider(
         &self,
         provider: &StoredProviderCatalogProvider,
+    ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
+        self.update_provider_and_endpoints(provider, &[], &[]).await
+    }
+
+    async fn update_provider_and_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
     ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
         if provider.id.trim().is_empty() {
             return Err(DataLayerError::InvalidInput(
@@ -1416,7 +1427,12 @@ INSERT INTO providers (
             ));
         }
 
-        let rows_affected = sqlx::query(
+        let mut tx = if add.is_empty() && disable.is_empty() {
+            None
+        } else {
+            Some(self.pool.begin().await.map_err(postgres_error)?)
+        };
+        let query = sqlx::query(
             r#"
 UPDATE providers
 SET
@@ -1487,9 +1503,11 @@ WHERE id = $1
         .bind(provider.request_timeout_secs)
         .bind(provider.stream_first_byte_timeout_secs)
         .bind(&provider.config)
-        .bind(provider.updated_at_unix_secs.map(|value| value as f64))
-        .execute(&self.pool)
-        .await
+        .bind(provider.updated_at_unix_secs.map(|value| value as f64));
+        let rows_affected = match tx.as_mut() {
+            Some(tx) => query.execute(&mut **tx).await,
+            None => query.execute(&self.pool).await,
+        }
         .map_postgres_err()?
         .rows_affected();
 
@@ -1498,6 +1516,11 @@ WHERE id = $1
                 "provider catalog provider {} not found",
                 provider.id
             )));
+        }
+
+        if let Some(mut tx) = tx.take() {
+            Self::apply_provider_endpoints(&mut tx, &provider.id, add, disable).await?;
+            tx.commit().await.map_err(postgres_error)?;
         }
 
         self.list_providers_by_ids(std::slice::from_ref(&provider.id))
@@ -1934,6 +1957,104 @@ INSERT INTO provider_api_keys (
             })
     }
 
+    // Generated endpoints start at the database default health. This insert also
+    // works on installations that predate the health score column.
+    fn insert_endpoint_with_default_health(
+        endpoint: &StoredProviderCatalogEndpoint,
+    ) -> Query<'_, Postgres, PgArguments> {
+        sqlx::query(
+            r#"
+INSERT INTO provider_endpoints (
+  id,
+  provider_id,
+  api_format,
+  api_family,
+  endpoint_kind,
+  is_active,
+  base_url,
+  header_rules,
+  body_rules,
+  max_retries,
+  custom_path,
+  config,
+  format_acceptance_config,
+  proxy,
+  created_at,
+  updated_at
+) VALUES (
+  $1,
+  $2,
+  $3,
+  $4,
+  $5,
+  $6,
+  $7,
+  $8,
+  $9,
+  $10,
+  $11,
+  $12,
+  $13,
+  $14,
+  CASE
+    WHEN $15::double precision IS NULL THEN NOW()
+    ELSE TO_TIMESTAMP($15::double precision)
+  END,
+  CASE
+    WHEN $16::double precision IS NULL THEN NOW()
+    ELSE TO_TIMESTAMP($16::double precision)
+  END
+)
+"#,
+        )
+        .bind(&endpoint.id)
+        .bind(&endpoint.provider_id)
+        .bind(&endpoint.api_format)
+        .bind(&endpoint.api_family)
+        .bind(&endpoint.endpoint_kind)
+        .bind(endpoint.is_active)
+        .bind(&endpoint.base_url)
+        .bind(&endpoint.header_rules)
+        .bind(&endpoint.body_rules)
+        .bind(endpoint.max_retries)
+        .bind(&endpoint.custom_path)
+        .bind(&endpoint.config)
+        .bind(&endpoint.format_acceptance_config)
+        .bind(&endpoint.proxy)
+        .bind(endpoint.created_at_unix_ms.map(|value| value as f64))
+        .bind(endpoint.updated_at_unix_secs.map(|value| value as f64))
+    }
+
+    async fn apply_provider_endpoints(
+        tx: &mut sqlx::Transaction<'_, Postgres>,
+        provider_id: &str,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<(), DataLayerError> {
+        for endpoint in add {
+            if endpoint.provider_id != provider_id || endpoint.id.is_empty() {
+                return Err(DataLayerError::InvalidInput(
+                    "mismatched provider endpoint".into(),
+                ));
+            }
+            Self::insert_endpoint_with_default_health(endpoint)
+                .execute(&mut **tx)
+                .await
+                .map_postgres_err()?;
+        }
+        if !disable.is_empty() {
+            let result = sqlx::query(
+                "UPDATE provider_endpoints SET is_active = false, updated_at = NOW() WHERE provider_id = $1 AND id = ANY($2)",
+            ).bind(provider_id).bind(disable).execute(&mut **tx).await.map_postgres_err()?;
+            if result.rows_affected() != disable.len() as u64 {
+                return Err(DataLayerError::InvalidInput(
+                    "provider endpoints changed".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub async fn create_endpoint(
         &self,
         endpoint: &StoredProviderCatalogEndpoint,
@@ -2018,70 +2139,10 @@ INSERT INTO provider_endpoints (
         {
             Ok(_) => {}
             Err(error) if is_missing_endpoint_health_score_column(&error) => {
-                sqlx::query(
-                    r#"
-INSERT INTO provider_endpoints (
-  id,
-  provider_id,
-  api_format,
-  api_family,
-  endpoint_kind,
-  is_active,
-  base_url,
-  header_rules,
-  body_rules,
-  max_retries,
-  custom_path,
-  config,
-  format_acceptance_config,
-  proxy,
-  created_at,
-  updated_at
-) VALUES (
-  $1,
-  $2,
-  $3,
-  $4,
-  $5,
-  $6,
-  $7,
-  $8,
-  $9,
-  $10,
-  $11,
-  $12,
-  $13,
-  $14,
-  CASE
-    WHEN $15::double precision IS NULL THEN NOW()
-    ELSE TO_TIMESTAMP($15::double precision)
-  END,
-  CASE
-    WHEN $16::double precision IS NULL THEN NOW()
-    ELSE TO_TIMESTAMP($16::double precision)
-  END
-)
-"#,
-                )
-                .bind(&endpoint.id)
-                .bind(&endpoint.provider_id)
-                .bind(&endpoint.api_format)
-                .bind(&endpoint.api_family)
-                .bind(&endpoint.endpoint_kind)
-                .bind(endpoint.is_active)
-                .bind(&endpoint.base_url)
-                .bind(&endpoint.header_rules)
-                .bind(&endpoint.body_rules)
-                .bind(endpoint.max_retries)
-                .bind(&endpoint.custom_path)
-                .bind(&endpoint.config)
-                .bind(&endpoint.format_acceptance_config)
-                .bind(&endpoint.proxy)
-                .bind(endpoint.created_at_unix_ms.map(|value| value as f64))
-                .bind(endpoint.updated_at_unix_secs.map(|value| value as f64))
-                .execute(&self.pool)
-                .await
-                .map_postgres_err()?;
+                Self::insert_endpoint_with_default_health(endpoint)
+                    .execute(&self.pool)
+                    .await
+                    .map_postgres_err()?;
             }
             Err(error) => return Err(postgres_error(error)),
         }
@@ -3059,6 +3120,32 @@ impl ProviderCatalogReadRepository for SqlxProviderCatalogReadRepository {
 
 #[async_trait]
 impl ProviderCatalogWriteRepository for SqlxProviderCatalogReadRepository {
+    async fn create_provider_with_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        shift_existing_priorities_from: Option<i32>,
+        routing_group_id: Option<&str>,
+        endpoints: &[StoredProviderCatalogEndpoint],
+    ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
+        self.create_provider_with_routing_group(
+            provider,
+            shift_existing_priorities_from,
+            routing_group_id,
+            endpoints,
+        )
+        .await
+    }
+
+    async fn update_provider_with_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
+        self.update_provider_and_endpoints(provider, add, disable)
+            .await
+    }
+
     async fn create_provider_in_routing_group(
         &self,
         provider: &StoredProviderCatalogProvider,
@@ -3069,6 +3156,7 @@ impl ProviderCatalogWriteRepository for SqlxProviderCatalogReadRepository {
             provider,
             shift_existing_priorities_from,
             Some(routing_group_id),
+            &[],
         )
         .await
     }
@@ -3976,6 +4064,110 @@ mod tests {
         assert!(!super::runtime_metadata_namespace_matches(
             false, false, None, None,
         ));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires AETHER_TEST_DATABASE_URL and PostgreSQL migrations"]
+    async fn live_provider_plugin_endpoints_commit_and_rollback_with_provider() {
+        use super::{
+            ProviderCatalogWriteRepository, StoredProviderCatalogEndpoint,
+            StoredProviderCatalogProvider,
+        };
+        let pool = sqlx::PgPool::connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        let repository = SqlxProviderCatalogReadRepository::new(pool);
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut provider = StoredProviderCatalogProvider::new(
+            id.clone(),
+            format!("plugin-{id}"),
+            None,
+            "custom".into(),
+        )
+        .unwrap();
+        provider.config = Some(json!({"provider_plugin_id":"example"}));
+        let mut endpoint = StoredProviderCatalogEndpoint::new(
+            uuid::Uuid::new_v4().to_string(),
+            id.clone(),
+            "openai:chat".into(),
+            Some("openai".into()),
+            Some("chat".into()),
+            true,
+        )
+        .unwrap();
+        endpoint.base_url = "https://provider-plugin.invalid".into();
+        let ids = std::slice::from_ref(&id);
+        let failed = repository
+            .create_provider_with_endpoints(
+                &provider,
+                None,
+                None,
+                &[endpoint.clone(), endpoint.clone()],
+            )
+            .await;
+        assert!(failed.is_err());
+        assert!(repository
+            .list_providers_by_ids(ids)
+            .await
+            .unwrap()
+            .is_empty());
+        assert!(repository
+            .list_endpoints_by_provider_ids(ids)
+            .await
+            .unwrap()
+            .is_empty());
+        repository
+            .create_provider_with_endpoints(&provider, None, None, std::slice::from_ref(&endpoint))
+            .await
+            .unwrap();
+        let endpoints = repository
+            .list_endpoints_by_provider_ids(ids)
+            .await
+            .unwrap();
+        assert_eq!(endpoints.len(), 1);
+        assert!(endpoints[0].is_active);
+        assert_eq!(endpoints[0].health_score, 1.0);
+        provider.config = None;
+        let missing = uuid::Uuid::new_v4().to_string();
+        let failed = repository
+            .update_provider_with_endpoints(&provider, &[], &[endpoint.id.clone(), missing])
+            .await;
+        assert!(failed.is_err());
+        assert!(repository.list_providers_by_ids(ids).await.unwrap()[0]
+            .config
+            .is_some());
+        assert!(
+            repository
+                .list_endpoints_by_provider_ids(ids)
+                .await
+                .unwrap()[0]
+                .is_active
+        );
+        repository
+            .update_provider_with_endpoints(&provider, &[], std::slice::from_ref(&endpoint.id))
+            .await
+            .unwrap();
+        assert!(
+            !repository
+                .list_endpoints_by_provider_ids(ids)
+                .await
+                .unwrap()[0]
+                .is_active
+        );
+        assert!(repository.list_providers_by_ids(ids).await.unwrap()[0]
+            .config
+            .is_none());
+        sqlx::query("DELETE FROM provider_endpoints WHERE provider_id=$1")
+            .bind(&id)
+            .execute(repository.pool())
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM providers WHERE id=$1")
+            .bind(&id)
+            .execute(repository.pool())
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

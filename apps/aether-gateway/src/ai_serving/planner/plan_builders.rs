@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 pub(crate) use aether_ai_serving::{
-    build_ai_execution_plan_from_decision, resolve_ai_passthrough_sync_request_body,
+    resolve_ai_passthrough_sync_request_body,
     take_ai_decision_plan_core, take_ai_non_empty_string as take_non_empty_string,
     take_ai_upstream_auth_pair, AiExecutionPlanFromDecisionParts,
 };
@@ -35,6 +35,14 @@ pub(crate) use passthrough_builders::{
 pub(crate) use standard_builders::{
     build_standard_stream_plan_from_decision, build_standard_sync_plan_from_decision,
 };
+
+fn build_ai_execution_plan_from_decision(
+    payload: &mut AiExecutionDecision,
+    parts: AiExecutionPlanFromDecisionParts,
+) -> Result<aether_contracts::ExecutionPlan, GatewayError> {
+    let plan = aether_ai_serving::build_ai_execution_plan_from_decision(payload, parts);
+    super::bind_http_plan(plan, payload.mapped_model.as_deref())
+}
 
 pub(super) fn augment_sync_report_context(
     report_context: Option<serde_json::Value>,

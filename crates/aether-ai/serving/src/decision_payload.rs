@@ -59,6 +59,7 @@ pub fn build_ai_execution_decision_response(
     );
 
     AiExecutionDecision {
+        target: Default::default(),
         action: ai_execution_decision_action(parts.decision_is_stream).to_string(),
         decision_kind: Some(parts.decision_kind),
         execution_strategy: Some(parts.execution_strategy.as_str().to_string()),

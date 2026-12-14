@@ -505,6 +505,17 @@ async fn provider_query_fetch_models_for_key(
     key: &StoredProviderCatalogKey,
     force_refresh: bool,
 ) -> Result<ProviderQueryKeyFetchResult, GatewayError> {
+    if provider.provider_type == "custom"
+        && crate::handlers::admin::provider_plugins::binding_id(provider).is_some()
+    {
+        return Ok(ProviderQueryKeyFetchResult {
+            models: Vec::new(),
+            error: Some("该插件不支持自动发现模型，请手动配置模型映射".to_string()),
+            warning: None,
+            from_cache: false,
+            has_success: false,
+        });
+    }
     let is_codex = provider.provider_type.trim().eq_ignore_ascii_case("codex");
     let codex_catalog = if is_codex {
         crate::model_fetch::read_codex_management_catalog(state.app(), &provider.id, &key.id).await

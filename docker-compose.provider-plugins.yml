@@ -1,0 +1,14 @@
+# Attach Aether to an already running standalone plugin center.
+services:
+  app:
+    environment:
+      AETHER_PROVIDER_PLUGIN_HOST: ${AETHER_PROVIDER_PLUGIN_HOST:-http://provider-plugin-host:8788}
+      AETHER_PROVIDER_PLUGIN_TOKEN: ${AETHER_PROVIDER_PLUGIN_TOKEN:?set the plugin host token}
+    networks:
+      - default
+      - plugin_center
+
+networks:
+  plugin_center:
+    external: true
+    name: ${PLUGIN_CENTER_NETWORK:-provider-plugin-center}

@@ -1,0 +1,41 @@
+name: provider-plugin-center
+
+x-service: &service
+  image: provider-plugin-center:local
+  build: .
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+
+services:
+  registry:
+    <<: *service
+    entrypoint: ["/usr/local/bin/plugin-registry"]
+    environment:
+      AETHER_PLUGIN_PUBLIC_KEY: ${AETHER_PLUGIN_PUBLIC_KEY:-}
+      AETHER_PLUGIN_REGISTRY_PUBLISH_TOKEN: ${AETHER_PLUGIN_REGISTRY_PUBLISH_TOKEN:-}
+    ports:
+      - "127.0.0.1:${REGISTRY_PORT:-8789}:8789"
+    volumes:
+      - registry_data:/var/lib/aether-plugin-registry
+
+  provider-plugin-host:
+    <<: *service
+    environment:
+      AETHER_PLUGIN_PUBLIC_KEY: ${AETHER_PLUGIN_PUBLIC_KEY:-}
+      AETHER_PROVIDER_PLUGIN_TOKEN: ${AETHER_PROVIDER_PLUGIN_TOKEN:?set the host token}
+      AETHER_PLUGIN_REGISTRY_URL: ${AETHER_PLUGIN_REGISTRY_URL-http://registry:8789}
+    ports:
+      - "127.0.0.1:${CENTER_PORT:-8788}:8788"
+    volumes:
+      - installed_plugins:/var/lib/aether-provider-plugins
+
+networks:
+  default:
+    name: ${PLUGIN_CENTER_NETWORK:-provider-plugin-center}
+volumes:
+  installed_plugins:
+  registry_data:

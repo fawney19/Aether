@@ -950,6 +950,7 @@ mod tests {
 
     fn sample_plan() -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: None,
             provider_name: Some("openai".to_string()),

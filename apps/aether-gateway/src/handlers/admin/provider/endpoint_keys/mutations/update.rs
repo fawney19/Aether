@@ -85,6 +85,9 @@ pub(super) async fn maybe_handle(
         Ok(record) => record,
         Err(detail) => return Ok(Some(bad_request_response(detail))),
     };
+    if let Err(response) = crate::handlers::admin::provider_plugins::check_key_settings(&provider, &updated_record) {
+        return Ok(Some(response));
+    }
     let admin_update = build_provider_catalog_key_admin_cas_update(
         &existing_key,
         updated_record.clone(),

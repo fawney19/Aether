@@ -180,5 +180,7 @@ pub(super) fn sample_local_openai_key() -> StoredProviderCatalogKey {
 
 mod direct;
 mod local;
+mod plugin_relay;
+mod provider_plugins;
 mod pricing;
 mod wallet;

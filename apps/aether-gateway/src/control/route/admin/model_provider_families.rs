@@ -6,6 +6,35 @@ pub(super) fn classify_admin_model_provider_family_route(
     method: &http::Method,
     normalized_path: &str,
 ) -> Option<ClassifiedRoute> {
+    if let Some(suffix) = normalized_path.strip_prefix("/api/admin/provider-plugins") {
+        let parts: Vec<_> = suffix.split('/').collect();
+        let kind = match (method, parts.as_slice()) {
+            (&http::Method::GET, [""]) => "list_plugins",
+            (&http::Method::GET, ["", "catalog"]) => "list_plugin_catalog",
+            (&http::Method::GET, ["", "repositories"]) => "list_plugin_repositories",
+            (&http::Method::GET, ["", id, "capabilities"]) if !id.is_empty() => "plugin_capabilities",
+            (&http::Method::GET, ["", id, "impact"]) if !id.is_empty() => "plugin_impact",
+            (&http::Method::GET, ["", id, "versions", version])
+                if !id.is_empty() && !version.is_empty() => "plugin_version_details",
+            (&http::Method::POST, ["", "repositories"]) => "register_plugin_repository",
+            (&http::Method::POST, ["", "install"]) => "install_plugin",
+            (&http::Method::POST, ["", id, "activate"]) if !id.is_empty() => "activate_plugin",
+            (&http::Method::DELETE, ["", id]) if !id.is_empty() => "uninstall_plugin_all_versions",
+            (&http::Method::DELETE, ["", id, "versions", version])
+                if !id.is_empty() && !version.is_empty() =>
+            {
+                "uninstall_plugin"
+            }
+            _ => return None,
+        };
+        return Some(classified(
+            "admin_proxy",
+            "provider_plugins",
+            kind,
+            "admin:provider_plugins",
+            false,
+        ));
+    }
     if method == http::Method::GET && normalized_path == "/api/admin/models/catalog" {
         Some(classified(
             "admin_proxy",

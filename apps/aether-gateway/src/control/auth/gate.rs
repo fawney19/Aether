@@ -1058,6 +1058,7 @@ mod tests {
 
     fn execution_plan(body: serde_json::Value, api_format: &str) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "request-1".to_string(),
             candidate_id: Some("candidate-1".to_string()),
             provider_name: Some("OpenAI".to_string()),

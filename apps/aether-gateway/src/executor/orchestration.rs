@@ -1642,6 +1642,7 @@ mod tests {
         candidate_id: &str,
     ) -> aether_contracts::ExecutionPlan {
         aether_contracts::ExecutionPlan {
+            target: Default::default(),
             request_id: "trace-image-heartbeat-retry".to_string(),
             candidate_id: Some(candidate_id.to_string()),
             provider_name: Some("OpenAI".to_string()),
@@ -1816,6 +1817,7 @@ mod tests {
         client_api_format: &str,
     ) -> aether_contracts::ExecutionPlan {
         aether_contracts::ExecutionPlan {
+            target: Default::default(),
             request_id: "trace-standard-text-heartbeat-retry".to_string(),
             candidate_id: Some(candidate_id.to_string()),
             provider_name: Some("OpenAI".to_string()),

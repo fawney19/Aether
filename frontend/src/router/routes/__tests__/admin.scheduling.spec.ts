@@ -48,4 +48,12 @@ describe('provider scheduling routes', () => {
     expect(router.currentRoute.value.query).toEqual({})
     expect(router.currentRoute.value.redirectedFrom).toBeUndefined()
   })
+
+  it('opens the standalone plugin center with administrative access', async () => {
+    const router = createAdminRouter()
+    await router.push('/admin/provider-plugins')
+    expect(router.currentRoute.value.name).toBe('ProviderPluginCenter')
+    expect(router.currentRoute.value.meta).toMatchObject({ requiresAuth: true, requiresAdmin: true })
+    expect(router.resolve({ name: 'ProviderPluginCenter' }).href).toBe('/admin/provider-plugins')
+  })
 })

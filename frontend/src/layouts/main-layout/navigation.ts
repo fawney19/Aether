@@ -16,6 +16,7 @@ import {
   KeyRound,
   Layers,
   Package,
+  Plug,
   Puzzle,
   Send,
   Server,
@@ -110,6 +111,7 @@ export function buildNavigation(options: {
     { name: t('nav.cacheMonitoring'), href: '/admin/cache-monitoring', icon: Gauge },
     ...activeModuleItems(modules, 'system'),
     { name: t('nav.moduleManagement'), href: '/admin/modules', icon: Puzzle },
+    { name: t('nav.providerPluginCenter'), href: '/admin/provider-plugins', icon: Plug },
     { name: t('nav.systemSettings'), href: '/admin/system', icon: Cog },
   ]
 

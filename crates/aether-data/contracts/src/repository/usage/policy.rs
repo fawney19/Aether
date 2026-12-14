@@ -368,7 +368,9 @@ pub fn sanitize_usage_capture_controls_for_persistence(
 }
 
 pub fn sanitize_usage_headers_for_persistence(value: Option<Value>) -> Option<Value> {
-    value.filter(Value::is_object)
+    let mut headers = value?;
+    headers.as_object_mut()?.retain(|name, _| !name.eq_ignore_ascii_case("x-aether-plugin-token"));
+    Some(headers)
 }
 
 fn sanitize_usage_routing_fields(

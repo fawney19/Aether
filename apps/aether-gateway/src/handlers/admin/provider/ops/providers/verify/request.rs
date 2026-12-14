@@ -160,6 +160,7 @@ async fn admin_provider_ops_execute_request(
             body_ref: None,
         });
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: request_id.to_string(),
         candidate_id: None,
         provider_name: Some("provider_ops".to_string()),

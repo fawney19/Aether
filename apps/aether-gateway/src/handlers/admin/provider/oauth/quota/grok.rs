@@ -260,6 +260,7 @@ async fn execute_grok_quota_plan(
         GatewayError::Internal("unsupported Grok browser transport profile".to_string())
     })?;
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: format!("grok-quota:{}", transport.key.id),
         candidate_id: None,
         provider_name: Some("grok".to_string()),

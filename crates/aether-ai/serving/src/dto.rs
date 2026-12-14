@@ -112,6 +112,8 @@ impl fmt::Debug for AiExecutionPlanPayload {
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct AiExecutionDecision {
+    #[serde(default, skip_serializing_if = "aether_contracts::ProviderExecutionTarget::is_builtin")]
+    pub target: aether_contracts::ProviderExecutionTarget,
     pub action: String,
     #[serde(default)]
     pub decision_kind: Option<String>,
@@ -191,6 +193,7 @@ impl fmt::Debug for AiExecutionDecision {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut debug = formatter.debug_struct("AiExecutionDecision");
         debug
+            .field("target", &self.target)
             .field("action", &self.action)
             .field("decision_kind", &self.decision_kind)
             .field("execution_strategy", &self.execution_strategy)
@@ -358,6 +361,7 @@ mod tests {
     #[test]
     fn generic_decision_detects_missing_exact_provider_request() {
         let payload = AiExecutionDecision {
+            target: Default::default(),
             action: "local".to_string(),
             decision_kind: Some("sync".to_string()),
             execution_strategy: None,

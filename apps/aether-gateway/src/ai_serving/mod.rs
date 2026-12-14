@@ -3,6 +3,7 @@ pub(crate) mod api;
 pub(crate) mod codex_context;
 mod finalize;
 mod planner;
+pub(crate) use planner::{bind_http_plan, resolve_provider_target};
 mod pure;
 mod response_history;
 pub(crate) mod transport;

@@ -63,6 +63,9 @@ pub(super) async fn maybe_handle(
         Ok(record) => record,
         Err(detail) => return Ok(Some(bad_request_response(detail))),
     };
+    if let Err(response) = crate::handlers::admin::provider_plugins::check_key_settings(&provider, &record) {
+        return Ok(Some(response));
+    }
     let Some(created) = state.create_provider_catalog_key(&record).await? else {
         return Ok(None);
     };

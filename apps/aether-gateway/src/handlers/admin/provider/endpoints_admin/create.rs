@@ -95,7 +95,13 @@ pub(super) async fn maybe_handle(
             ));
         }
     };
-    let Some(created) = state.create_provider_catalog_endpoint(&record).await? else {
+    let created = match crate::handlers::admin::provider_plugins::guard_endpoint_write(
+        state, &provider, &record, state.create_provider_catalog_endpoint(&record),
+    ).await {
+        Ok(result) => result?,
+        Err(response) => return Ok(Some(response)),
+    };
+    let Some(created) = created else {
         return Ok(Some(build_admin_endpoints_data_unavailable_response()));
     };
     let now_unix_secs = SystemTime::now()

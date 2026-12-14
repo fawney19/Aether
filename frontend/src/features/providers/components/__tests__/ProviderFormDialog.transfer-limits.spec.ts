@@ -20,48 +20,9 @@ vi.mock('@/api/endpoints', () => ({
   },
 }))
 
-vi.mock('@/components/ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/ui')>()
-  const { defineComponent, h } = await import('vue')
-  const passthrough = (name: string) => defineComponent({
-    name,
-    setup: (_props, { slots }) => () => slots.default?.(),
-  })
-
-  return {
-    ...actual,
-    Select: defineComponent({
-      name: 'SelectStub',
-      props: {
-        modelValue: String,
-        disabled: Boolean,
-      },
-      emits: ['update:modelValue'],
-      setup: (props, { emit, slots }) => () => h('select', {
-        value: props.modelValue,
-        disabled: props.disabled,
-        onChange: (event: Event) => emit(
-          'update:modelValue',
-          (event.target as HTMLSelectElement).value,
-        ),
-      }, slots.default?.()),
-    }),
-    SelectTrigger: passthrough('SelectTriggerStub'),
-    SelectValue: passthrough('SelectValueStub'),
-    SelectContent: passthrough('SelectContentStub'),
-    SelectItem: defineComponent({
-      name: 'SelectItemStub',
-      props: {
-        value: { type: String, required: true },
-        disabled: Boolean,
-      },
-      setup: (props, { slots }) => () => h('option', {
-        value: props.value,
-        disabled: props.disabled,
-      }, slots.default?.()),
-    }),
-  }
-})
+vi.mock('@/api/providerPlugins', () => ({
+  listProviderPlugins: vi.fn().mockResolvedValue([]),
+}))
 
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({
@@ -135,6 +96,18 @@ function clickButton(text: string) {
     .find(candidate => candidate.textContent?.trim() === text)
   if (!button) throw new Error(`Missing button: ${text}`)
   button.click()
+}
+
+async function chooseProviderType(label: string) {
+  const trigger = document.querySelector<HTMLButtonElement>('#provider-type[role="combobox"]')!
+  trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  await settle()
+  const options = document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')
+  const option = Array.from(options).find(item => item.textContent?.trim() === label)
+  if (!option) throw new Error(`Missing provider type: ${label}`)
+  expect(option.getAttribute('aria-disabled')).not.toBe('true')
+  option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await settle()
 }
 
 const billingFieldNames = [
@@ -296,20 +269,8 @@ describe('ProviderFormDialog provider types', () => {
     mountDialog(null)
     await settle()
 
-    const providerTypeSelect = [...document.body.querySelectorAll<HTMLSelectElement>('select')]
-      .find(select => select.querySelector('option[value="claude_code"]'))
-    const claudeCodeOption = providerTypeSelect?.querySelector<HTMLOptionElement>(
-      'option[value="claude_code"]',
-    )
-
-    expect(claudeCodeOption?.disabled).toBe(false)
-    expect(claudeCodeOption?.textContent?.trim()).toBe('Claude Code（实验性功能）')
-
     await setInput('#name', 'Claude Code Provider')
-    if (!providerTypeSelect) throw new Error('Missing provider type select')
-    providerTypeSelect.value = 'claude_code'
-    providerTypeSelect.dispatchEvent(new Event('change', { bubbles: true }))
-    await nextTick()
+    await chooseProviderType('Claude Code（实验性功能）')
 
     clickButton('创建')
     await settle()
@@ -328,13 +289,7 @@ describe('ProviderFormDialog provider types', () => {
 
     expect(document.body.querySelector('[data-testid="codex-fingerprint-convergence-setting"]')).toBeNull()
 
-    const providerTypeSelect = [...document.body.querySelectorAll<HTMLSelectElement>('select')]
-      .find(select => select.querySelector('option[value="codex"]'))
-    if (!providerTypeSelect) throw new Error('Missing provider type select')
-
-    providerTypeSelect.value = 'codex'
-    providerTypeSelect.dispatchEvent(new Event('change', { bubbles: true }))
-    await nextTick()
+    await chooseProviderType('Codex')
 
     const convergenceSwitch = document.body.querySelector<HTMLButtonElement>(
       '#codex-fingerprint-convergence',
@@ -389,19 +344,11 @@ describe('ProviderFormDialog provider types', () => {
     mountDialog(null)
     await settle()
 
-    const providerTypeSelect = [...document.body.querySelectorAll<HTMLSelectElement>('select')]
-      .find(select => select.querySelector('option[value="codex"]'))
-    if (!providerTypeSelect) throw new Error('Missing provider type select')
-
-    providerTypeSelect.value = 'codex'
-    providerTypeSelect.dispatchEvent(new Event('change', { bubbles: true }))
-    await nextTick()
+    await chooseProviderType('Codex')
     document.body.querySelector<HTMLButtonElement>('#codex-fingerprint-convergence')?.click()
     await nextTick()
 
-    providerTypeSelect.value = 'custom'
-    providerTypeSelect.dispatchEvent(new Event('change', { bubbles: true }))
-    await nextTick()
+    await chooseProviderType('自定义')
     expect(document.body.querySelector('[data-testid="codex-fingerprint-convergence-setting"]')).toBeNull()
 
     await setInput('#name', 'Custom Provider')

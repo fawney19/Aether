@@ -1702,6 +1702,7 @@ async fn execute_subrequest(
     stream: bool,
 ) -> Result<ExecutionResult, ExecutionRuntimeTransportError> {
     let subplan = ExecutionPlan {
+        target: Default::default(),
         request_id: plan.request_id.clone(),
         candidate_id: plan.candidate_id.clone(),
         provider_name: plan.provider_name.clone(),
@@ -2318,6 +2319,7 @@ fn build_chatgpt_web_image_quota_refresh_plan(
             body_ref: None,
         });
     ExecutionPlan {
+        target: Default::default(),
         request_id,
         candidate_id: plan.candidate_id.clone(),
         provider_name: Some(provider_name),
@@ -4198,6 +4200,7 @@ mod tests {
 
     fn sample_plan(base_url: &str, body: Value, stream: bool) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-chatgpt-web-image-test".to_string(),
             candidate_id: Some("cand-chatgpt-web-image-test".to_string()),
             provider_name: Some("ChatGPT Web".to_string()),

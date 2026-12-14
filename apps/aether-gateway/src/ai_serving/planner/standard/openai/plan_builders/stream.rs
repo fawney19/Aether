@@ -130,7 +130,7 @@ pub(crate) fn build_openai_chat_stream_plan_from_decision(
             body: RequestBody::from_json(provider_request_body_value),
             stream: effective_upstream_is_stream,
         },
-    );
+    )?;
 
     Ok(Some(AiStreamAttempt {
         plan,
@@ -225,7 +225,7 @@ pub(crate) fn build_openai_responses_stream_plan_from_decision(
             body: RequestBody::from_json(provider_request_body_value),
             stream: effective_upstream_is_stream,
         },
-    );
+    )?;
 
     let log_downstream_query = parts
         .uri
@@ -283,6 +283,7 @@ mod tests {
 
     fn sample_responses_payload() -> AiExecutionDecision {
         AiExecutionDecision {
+            target: Default::default(),
             action: "stream".to_string(),
             decision_kind: Some("openai_responses_stream".to_string()),
             execution_strategy: None,
@@ -437,6 +438,7 @@ mod tests {
             .into_parts()
             .0;
         let payload = AiExecutionDecision {
+            target: Default::default(),
             action: "stream".to_string(),
             decision_kind: Some("openai_chat_stream".to_string()),
             execution_strategy: None,
@@ -506,6 +508,7 @@ mod tests {
     fn build_openai_chat_stream_plan_preserves_force_non_stream_upstream_mode() {
         fn force_non_stream_payload(provider_request_body: Option<Value>) -> AiExecutionDecision {
             AiExecutionDecision {
+                target: Default::default(),
                 action: "stream".to_string(),
                 decision_kind: Some("openai_chat_stream".to_string()),
                 execution_strategy: None,
@@ -614,6 +617,7 @@ mod tests {
             .into_parts()
             .0;
         let payload = AiExecutionDecision {
+            target: Default::default(),
             action: "stream".to_string(),
             decision_kind: Some("openai_chat_stream".to_string()),
             execution_strategy: None,

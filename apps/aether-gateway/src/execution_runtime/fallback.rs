@@ -395,6 +395,7 @@ mod tests {
 
     fn sample_plan() -> aether_contracts::ExecutionPlan {
         aether_contracts::ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: Some("cand-1".to_string()),
             provider_name: Some("provider-1".to_string()),

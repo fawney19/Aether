@@ -4735,6 +4735,7 @@ mod tests {
 
     fn windsurf_plan() -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-windsurf".to_string(),
             candidate_id: Some("cand-windsurf".to_string()),
             provider_name: Some("Windsurf".to_string()),

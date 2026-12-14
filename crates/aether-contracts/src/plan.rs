@@ -179,8 +179,33 @@ impl fmt::Debug for ResolvedTransportProfile {
     }
 }
 
+/// The selected provider route travels with a candidate, including retries.
+/// Older plans omit this field and use the built-in transport.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ProviderExecutionTarget {
+    #[default]
+    Builtin,
+    Plugin { plugin_id: String },
+}
+
+impl ProviderExecutionTarget {
+    pub fn is_builtin(&self) -> bool {
+        matches!(self, Self::Builtin)
+    }
+
+    pub fn plugin_id(&self) -> Option<&str> {
+        match self {
+            Self::Builtin => None,
+            Self::Plugin { plugin_id } => Some(plugin_id),
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct ExecutionPlan {
+    #[serde(default, skip_serializing_if = "ProviderExecutionTarget::is_builtin")]
+    pub target: ProviderExecutionTarget,
     pub request_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub candidate_id: Option<String>,
@@ -218,6 +243,7 @@ impl fmt::Debug for ExecutionPlan {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ExecutionPlan")
+            .field("target", &self.target)
             .field("request_id", &self.request_id)
             .field("candidate_id", &self.candidate_id)
             .field("provider_name", &self.provider_name)
@@ -294,6 +320,7 @@ mod tests {
     #[test]
     fn serializes_plan_with_json_body() {
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req_123".into(),
             candidate_id: Some("cand_123".into()),
             provider_name: Some("openai".into()),
@@ -381,6 +408,7 @@ mod tests {
     #[test]
     fn debug_redacts_plan_credentials_and_payloads() {
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-debug".into(),
             candidate_id: Some("candidate-debug".into()),
             provider_name: Some("provider".into()),

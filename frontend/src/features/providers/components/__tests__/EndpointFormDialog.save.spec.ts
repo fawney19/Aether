@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   updateEndpoint: vi.fn(),
   deleteEndpoint: vi.fn(),
 }))
+const capabilities = vi.hoisted(() => vi.fn())
+vi.mock('@/api/providerPlugins', () => ({ getActivePluginCapabilities: capabilities }))
 vi.mock('@/api/endpoints', () => api)
 vi.mock('@/api/admin', () => ({ adminApi: { getApiFormats: vi.fn().mockResolvedValue({ formats: [] }) } }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }) }))
@@ -31,6 +33,7 @@ vi.mock('@/components/ui', async () => {
 })
 
 interface DialogState {
+  nativeFormats: string[]
   localEndpoints: ProviderEndpoint[]
   endpointEditStates: Record<string, unknown>
   endpointRulesJsonDirty: Record<string, boolean>
@@ -88,6 +91,18 @@ afterEach(() => {
 })
 
 describe('endpoint rule saving', () => {
+  it('queries only the active plugin and clears stale native formats when detached', async () => {
+    capabilities.mockResolvedValue({ active_version: '1.1', formats: ['gemini:generate_content'] })
+    const { props, state } = await mountDialog()
+    props.provider.provider_plugin_id = 'gemini'
+    await settle()
+    expect(capabilities).toHaveBeenCalledWith('gemini')
+    expect(state.nativeFormats).toEqual(['gemini:generate_content'])
+    props.provider.provider_plugin_id = null
+    await settle()
+    expect(state.nativeFormats).toEqual([])
+  })
+
   it('resets dirty state from the saved projection and preserves the new secret marker', async () => {
     const { state } = await mountDialog()
     state.updateEndpointRuleField(endpoint.id, 0, 'value', 'replacement-secret')

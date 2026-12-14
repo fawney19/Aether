@@ -1019,6 +1019,7 @@ mod tests {
 
         let execution = DirectSyncExecutionRuntime::new()
             .execute_stream(&ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-stream-ttfb-1".into(),
                 candidate_id: Some("cand-stream-ttfb-1".into()),
                 provider_name: Some("openai".into()),
@@ -1101,6 +1102,7 @@ mod tests {
 
         let execution = DirectSyncExecutionRuntime::new()
             .execute_stream(&ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-stream-first-byte-timeout".into(),
                 candidate_id: Some("cand-stream-first-byte-timeout".into()),
                 provider_name: Some("openai".into()),
@@ -1198,6 +1200,7 @@ mod tests {
             });
             let execution = DirectSyncExecutionRuntime::new()
                 .execute_stream(&ExecutionPlan {
+                    target: Default::default(),
                     request_id: "req-stream-idle-timeout".into(),
                     candidate_id: Some("cand-stream-idle-timeout".into()),
                     provider_name: Some("openai".into()),
@@ -1283,6 +1286,7 @@ mod tests {
         let runtime = DirectSyncExecutionRuntime::new();
         let execution = runtime
             .execute_stream(&ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-telemetry-order".to_string(),
                 candidate_id: Some("cand-telemetry-order".to_string()),
                 provider_name: Some("OpenAI".to_string()),
@@ -1405,6 +1409,7 @@ mod tests {
         let runtime = DirectSyncExecutionRuntime::new();
         let execution = runtime
             .execute_stream(&ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-sync-bridge".to_string(),
                 candidate_id: Some("cand-sync-bridge".to_string()),
                 provider_name: Some("OpenAI".to_string()),
@@ -1559,6 +1564,7 @@ mod tests {
         let runtime = DirectSyncExecutionRuntime::new();
         let execution = runtime
             .execute_stream(&ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-image-sync-bridge".to_string(),
                 candidate_id: Some("cand-image-sync-bridge".to_string()),
                 provider_name: Some("OpenAI".to_string()),
@@ -1677,6 +1683,7 @@ mod tests {
         ));
 
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-local-stream-error-1".into(),
             candidate_id: Some("cand-local-stream-error-1".into()),
             provider_name: Some("openai".into()),
@@ -1823,6 +1830,7 @@ mod tests {
         ));
 
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-reuse-1".into(),
             candidate_id: Some("cand-reuse-1".into()),
             provider_name: Some("openai".into()),

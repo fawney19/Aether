@@ -2173,6 +2173,7 @@ mod tests {
 
     fn sample_plan() -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: Some("cand-1".to_string()),
             provider_name: Some("openai".to_string()),
@@ -2326,6 +2327,7 @@ mod tests {
 
     fn sample_codex_plan() -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-codex-1".to_string(),
             candidate_id: Some("cand-codex-1".to_string()),
             provider_name: Some("codex".to_string()),

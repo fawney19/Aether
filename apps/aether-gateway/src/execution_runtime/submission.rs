@@ -1116,6 +1116,19 @@ mod tests {
         .is_none());
 
         let state = AppState::new().expect("state should build");
+        // The default policy accepts future provider output. The strict policy
+        // must still report an unrepresentable success as a gateway error.
+        let permissive = submit_local_core_error_or_sync_finalize(
+            &state,
+            "trace-raw-success-permissive",
+            &test_decision(),
+            payload.clone(),
+        )
+        .await
+        .expect("permissive finalize should build a response");
+        assert_eq!(permissive.status(), http::StatusCode::OK);
+        payload.report_context.as_mut().unwrap()["routing_execution_policy"] =
+            json!({"strict_format_conversion": true});
         let response = submit_local_core_error_or_sync_finalize(
             &state,
             "trace-raw-success-sse",

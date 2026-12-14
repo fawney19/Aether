@@ -1450,6 +1450,10 @@ struct Args {
     #[arg(long, env = "APP_PORT", default_value_t = 8084)]
     app_port: u16,
 
+    /// Bind only to local IPv4 loopback for a workstation deployment.
+    #[arg(long, env = "AETHER_GATEWAY_LOOPBACK_ONLY", default_value_t = false)]
+    loopback_only: bool,
+
     #[arg(
         long,
         env = "AETHER_GATEWAY_LISTEN_BACKLOG",
@@ -1773,9 +1777,17 @@ fn validate_app_port(app_port: u16) -> Result<u16, std::io::Error> {
     Ok(app_port)
 }
 
-fn gateway_bind_addr(app_port: u16) -> Result<std::net::SocketAddr, std::io::Error> {
+fn gateway_bind_addr(
+    app_port: u16,
+    loopback_only: bool,
+) -> Result<std::net::SocketAddr, std::io::Error> {
+    let addr = if loopback_only {
+        std::net::Ipv4Addr::LOCALHOST
+    } else {
+        std::net::Ipv4Addr::UNSPECIFIED
+    };
     Ok(std::net::SocketAddr::from((
-        [0, 0, 0, 0],
+        addr,
         validate_app_port(app_port)?,
     )))
 }
@@ -2180,7 +2192,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         return run_explicit_backfills(&args).await;
     }
     let app_port = validate_app_port(args.app_port)?;
-    let bind_addr = gateway_bind_addr(app_port)?;
+    let bind_addr = gateway_bind_addr(app_port, args.loopback_only)?;
     set_gateway_frontdoor_app_port(app_port);
     if args.healthcheck {
         return run_healthcheck(app_port, args.healthcheck_timeout_ms).await;
@@ -3628,6 +3640,7 @@ mod tests {
         Args {
             command: None,
             app_port: 8084,
+            loopback_only: false,
             listen_backlog: DEFAULT_GATEWAY_LISTEN_BACKLOG,
             listener_shards: DEFAULT_GATEWAY_LISTENER_SHARDS,
             http2_max_concurrent_streams: DEFAULT_GATEWAY_HTTP2_MAX_CONCURRENT_STREAMS,
@@ -3743,6 +3756,19 @@ mod tests {
             },
         )
         .expect("test database config should build")
+    }
+
+    #[test]
+    fn gateway_bind_scope_supports_local_only_deployments() {
+        assert_eq!(
+            super::gateway_bind_addr(8084, true).unwrap().to_string(),
+            "127.0.0.1:8084"
+        );
+        assert_eq!(
+            super::gateway_bind_addr(8084, false).unwrap().to_string(),
+            "0.0.0.0:8084"
+        );
+        assert!(super::gateway_bind_addr(0, true).is_err());
     }
 
     #[test]

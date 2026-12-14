@@ -198,6 +198,7 @@ export interface ResponsesWebSocketProviderConfig {
 }
 
 export interface ProviderConfig {
+  provider_plugin_id?: string | null
   chat_pii_redaction?: ChatPiiRedactionProviderConfig
   codex?: CodexProviderConfig
   responses_websocket?: ResponsesWebSocketProviderConfig
@@ -961,6 +962,7 @@ export interface ProviderWithEndpointsSummary {
   ops_architecture_id?: string  // 扩展操作使用的架构 ID（如 cubence, anyrouter）
   codex_fingerprint_convergence_enabled?: boolean
   kiro_simulated_cache_enabled?: boolean
+  provider_plugin_id?: string | null
   responses_websocket_enabled?: boolean
   ops_quota_alert_enabled?: boolean
   created_at: string

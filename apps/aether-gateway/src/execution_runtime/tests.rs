@@ -36,6 +36,7 @@ fn test_parts() -> http::request::Parts {
 
 fn missing_exact_provider_request_payload(decision_kind: &str) -> AiExecutionDecision {
     AiExecutionDecision {
+        target: Default::default(),
         action: "execution_runtime".to_string(),
         decision_kind: Some(decision_kind.to_string()),
         execution_strategy: Some("local_same_format".to_string()),
@@ -800,6 +801,7 @@ fn bypasses_execution_runtime_for_codex_backendapi_variant() {
 #[test]
 fn bypasses_execution_runtime_for_codex_plan_variant() {
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: "req-123".to_string(),
         candidate_id: None,
         provider_name: Some("codex".to_string()),

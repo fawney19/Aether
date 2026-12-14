@@ -2914,6 +2914,7 @@ mod tests {
 
     fn test_plan(timeouts: Option<ExecutionTimeouts>) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req_watchdog".to_string(),
             candidate_id: Some("cand_watchdog".to_string()),
             provider_name: Some("provider".to_string()),

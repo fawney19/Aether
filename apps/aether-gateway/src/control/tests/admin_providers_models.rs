@@ -6,6 +6,54 @@ use crate::handlers::shared::local_proxy_route_requires_buffered_body;
 use super::{classify_control_route, headers};
 
 #[test]
+fn provider_plugin_routes_enforce_management_permissions_and_buffer_json() {
+    use crate::control::{
+        management_token_required_permission, validate_management_token_admin_route_permission,
+    };
+    let headers = headers(&[]);
+    for (method, suffix, access) in [
+        (http::Method::GET, "", "read"),
+        (http::Method::GET, "/catalog", "read"),
+        (http::Method::GET, "/repositories", "read"),
+        (http::Method::POST, "/repositories", "admin"),
+        (http::Method::POST, "/install", "admin"),
+        (http::Method::POST, "/codex/activate", "admin"),
+        (http::Method::DELETE, "/codex", "admin"),
+        (http::Method::DELETE, "/codex/versions/1.0.0", "admin"),
+    ] {
+        let uri: Uri = format!("/api/admin/provider-plugins{suffix}")
+            .parse()
+            .unwrap();
+        let decision = classify_control_route(&method, &uri, &headers).unwrap();
+        assert_eq!(decision.route_family.as_deref(), Some("provider_plugins"));
+        assert_eq!(
+            management_token_required_permission(&method, &decision),
+            Some(format!("admin:provider_plugins:{access}"))
+        );
+        assert!(validate_management_token_admin_route_permission(
+            &method,
+            &decision,
+            Some(&[
+                "admin:providers:admin".to_owned(),
+                "admin:providers:write".to_owned()
+            ])
+        )
+        .is_err());
+        let context = GatewayPublicRequestContext::from_request_parts(
+            "test",
+            &method,
+            &uri,
+            &headers,
+            Some(decision),
+        );
+        assert_eq!(
+            local_proxy_route_requires_buffered_body(&context),
+            method == http::Method::POST
+        );
+    }
+}
+
+#[test]
 fn classifies_admin_create_provider_as_admin_proxy_route() {
     let headers = headers(&[]);
     let uri: Uri = "/api/admin/providers/".parse().expect("uri should parse");

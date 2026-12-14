@@ -903,6 +903,7 @@ mod tests {
             assert!(plan_body.json_body.is_none());
             assert_eq!(plan_body.body_bytes_b64.as_deref(), Some(encoded.as_str()));
             let usage_plan = ExecutionPlan {
+                target: Default::default(),
                 request_id: "trace-live".to_string(),
                 candidate_id: Some("candidate-live".to_string()),
                 provider_name: Some("codex".to_string()),

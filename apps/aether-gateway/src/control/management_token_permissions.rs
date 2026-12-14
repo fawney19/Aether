@@ -118,6 +118,11 @@ const PERMISSION_GROUPS: &[PermissionGroup] = &[
         assignable: true,
     },
     PermissionGroup {
+        scope: "provider_plugins",
+        label: "反代插件",
+        assignable: true,
+    },
+    PermissionGroup {
         scope: "provider_query",
         label: "Provider 查询",
         assignable: true,
@@ -508,6 +513,16 @@ fn access_for_route(method: &http::Method, decision: &GatewayControlDecision) ->
             )
         ) | (Some("admin:providers"), Some("update_provider"))
             | (
+                Some("admin:provider_plugins"),
+                Some(
+                    "install_plugin"
+                        | "register_plugin_repository"
+                        | "activate_plugin"
+                        | "uninstall_plugin"
+                        | "uninstall_plugin_all_versions"
+                )
+            )
+            | (
                 Some("admin:provider_query"),
                 Some("query_models" | "test_model" | "test_model_failover")
             )
@@ -665,6 +680,9 @@ fn permission_key(scope: &str, access: &str) -> &'static str {
         ("provider_strategy", "write") => "admin:provider_strategy:write",
         ("provider_strategy", "admin") => "admin:provider_strategy:admin",
         ("providers", "read") => "admin:providers:read",
+        ("provider_plugins", "read") => "admin:provider_plugins:read",
+        ("provider_plugins", "write") => "admin:provider_plugins:write",
+        ("provider_plugins", "admin") => "admin:provider_plugins:admin",
         ("providers", "write") => "admin:providers:write",
         ("providers", "admin") => "admin:providers:admin",
         ("proxy_nodes", "read") => "admin:proxy_nodes:read",

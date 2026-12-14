@@ -3,6 +3,24 @@ mod endpoint;
 mod template;
 mod update;
 
+fn validate_plugin_binding(
+    provider_type: &str,
+    config: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(), String> {
+    if let Some(id) = config.get("provider_plugin_id") {
+        if !matches!(provider_type, "custom" | "codex") {
+            return Err("反代插件仅支持 custom 或 codex 类型".into());
+        }
+        if !id
+            .as_str()
+            .is_some_and(crate::provider_plugin::valid_plugin_id)
+        {
+            return Err("无效的反代插件 ID".into());
+        }
+    }
+    Ok(())
+}
+
 fn normalize_provider_request_timeout(value: Option<f64>) -> Result<Option<f64>, String> {
     let max = aether_contracts::MAX_EXECUTION_REQUEST_TIMEOUT_SECS as f64;
     match value {

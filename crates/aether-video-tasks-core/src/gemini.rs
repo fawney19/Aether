@@ -149,6 +149,7 @@ impl GeminiVideoTaskSeed {
         headers.remove("content-length");
 
         Some(ExecutionPlan {
+            target: Default::default(),
             request_id: trace_id.to_string(),
             candidate_id: None,
             provider_name: self.transport.provider_name.clone(),
@@ -213,6 +214,7 @@ impl GeminiVideoTaskSeed {
 
         Some(LocalVideoTaskFollowUpPlan {
             plan: ExecutionPlan {
+                target: Default::default(),
                 request_id: trace_id.to_string(),
                 candidate_id: None,
                 provider_name: self.transport.provider_name.clone(),

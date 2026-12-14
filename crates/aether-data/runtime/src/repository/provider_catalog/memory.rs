@@ -28,6 +28,47 @@ struct MemoryProviderCatalogIndex {
     keys: BTreeMap<String, StoredProviderCatalogKey>,
 }
 
+impl MemoryProviderCatalogIndex {
+    fn check_endpoint_batch(
+        &self,
+        provider_id: &str,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<(), DataLayerError> {
+        for (i, endpoint) in add.iter().enumerate() {
+            if endpoint.provider_id != provider_id
+                || self.endpoints.contains_key(&endpoint.id)
+                || self.endpoints.values().chain(&add[..i]).any(|item| {
+                    item.id == endpoint.id
+                        || (item.provider_id == provider_id
+                            && item.api_format == endpoint.api_format)
+                })
+            {
+                return Err(DataLayerError::InvalidInput(
+                    "duplicate or mismatched endpoint".into(),
+                ));
+            }
+        }
+        if disable.iter().any(|id| {
+            !self
+                .endpoints
+                .get(id)
+                .is_some_and(|e| e.provider_id == provider_id)
+        }) {
+            return Err(DataLayerError::InvalidInput(
+                "endpoint does not belong to provider".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn insert_endpoints(&mut self, endpoints: &[StoredProviderCatalogEndpoint]) {
+        for endpoint in endpoints {
+            self.endpoints.insert(endpoint.id.clone(), endpoint.clone());
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct InMemoryProviderCatalogReadRepository {
     index: RwLock<MemoryProviderCatalogIndex>,
@@ -433,12 +474,23 @@ impl ProviderCatalogWriteRepository for InMemoryProviderCatalogReadRepository {
         shift_existing_priorities_from: Option<i32>,
         routing_group_id: &str,
     ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
-        let groups = self.routing_groups.as_ref().ok_or_else(|| {
-            DataLayerError::InvalidConfiguration(
-                "atomic provider creation requires a shared routing group repository".to_string(),
-            )
-        })?;
-        groups.create_scoped_provider(routing_group_id, &provider.id, || {
+        self.create_provider_with_endpoints(
+            provider,
+            shift_existing_priorities_from,
+            Some(routing_group_id),
+            &[],
+        )
+        .await
+    }
+
+    async fn create_provider_with_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        shift_existing_priorities_from: Option<i32>,
+        routing_group_id: Option<&str>,
+        endpoints: &[StoredProviderCatalogEndpoint],
+    ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
+        let create = || {
             let mut index = self
                 .index
                 .write()
@@ -453,6 +505,7 @@ impl ProviderCatalogWriteRepository for InMemoryProviderCatalogReadRepository {
                     "provider already exists".to_string(),
                 ));
             }
+            index.check_endpoint_batch(&provider.id, endpoints, &[])?;
             if let Some(target_priority) = shift_existing_priorities_from {
                 for existing in index.providers.values_mut() {
                     if existing.provider_priority >= target_priority {
@@ -463,8 +516,47 @@ impl ProviderCatalogWriteRepository for InMemoryProviderCatalogReadRepository {
             index
                 .providers
                 .insert(provider.id.clone(), provider.clone());
+            index.insert_endpoints(endpoints);
             Ok(provider.clone())
-        })
+        };
+        match routing_group_id {
+            None => create(),
+            Some(group_id) => {
+                let groups = self.routing_groups.as_ref().ok_or_else(|| {
+                    DataLayerError::InvalidConfiguration(
+                        "atomic provider creation requires a shared routing group repository"
+                            .into(),
+                    )
+                })?;
+                groups.create_scoped_provider(group_id, &provider.id, create)
+            }
+        }
+    }
+
+    async fn update_provider_with_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<StoredProviderCatalogProvider, DataLayerError> {
+        let mut index = self
+            .index
+            .write()
+            .expect("provider catalog repository lock");
+        index.check_endpoint_batch(&provider.id, add, disable)?;
+        let stored = index.providers.get_mut(&provider.id).ok_or_else(|| {
+            DataLayerError::UnexpectedValue(format!("provider {} not found", provider.id))
+        })?;
+        *stored = provider.clone();
+        index.insert_endpoints(add);
+        for id in disable {
+            index
+                .endpoints
+                .get_mut(id)
+                .expect("checked endpoint")
+                .is_active = false;
+        }
+        Ok(provider.clone())
     }
 
     async fn create_provider(

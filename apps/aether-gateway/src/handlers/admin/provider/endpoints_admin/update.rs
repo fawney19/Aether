@@ -132,10 +132,13 @@ pub(super) async fn maybe_handle(
             ));
         }
     };
-    let Some(updated) = state
-        .update_provider_catalog_endpoint(&updated_record)
-        .await?
-    else {
+    let updated = match crate::handlers::admin::provider_plugins::guard_endpoint_write(
+        state, &provider, &updated_record, state.update_provider_catalog_endpoint(&updated_record),
+    ).await {
+        Ok(result) => result?,
+        Err(response) => return Ok(Some(response)),
+    };
+    let Some(updated) = updated else {
         return Ok(Some(build_admin_endpoints_data_unavailable_response()));
     };
     let now_unix_secs = SystemTime::now()

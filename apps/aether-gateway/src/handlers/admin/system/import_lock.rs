@@ -150,16 +150,16 @@ fn require_successful_admin_system_import_lock_renewal<E>(
 async fn wait_for_admin_system_import_lease_loss(
     runtime_state: Arc<RuntimeState>,
     lease: RuntimeLockLease,
+    ttl: Duration,
+    interval: Duration,
 ) {
-    let mut heartbeat = tokio::time::interval(ADMIN_SYSTEM_IMPORT_LOCK_HEARTBEAT_INTERVAL);
+    let mut heartbeat = tokio::time::interval(interval);
     heartbeat.set_missed_tick_behavior(MissedTickBehavior::Delay);
     heartbeat.tick().await;
     loop {
         heartbeat.tick().await;
         match require_successful_admin_system_import_lock_renewal(
-            runtime_state
-                .lock_renew(&lease, ADMIN_SYSTEM_IMPORT_LOCK_TTL)
-                .await,
+            runtime_state.lock_renew(&lease, ttl).await,
         ) {
             Ok(()) => {}
             Err(AdminSystemImportLockRenewalFailure::Lost) => {
@@ -208,9 +208,33 @@ where
     F: Future<Output = T>,
 {
     let lease = try_acquire_admin_system_import_lease(app).await?;
+    execute_under_admin_lease(
+        app,
+        lease,
+        ADMIN_SYSTEM_IMPORT_LOCK_TTL,
+        ADMIN_SYSTEM_IMPORT_LOCK_HEARTBEAT_INTERVAL,
+        operation,
+    )
+    .await
+}
+
+pub(crate) async fn execute_under_admin_lease<F, T>(
+    app: &AppState,
+    lease: RuntimeLockLease,
+    ttl: Duration,
+    interval: Duration,
+    operation: F,
+) -> Result<T, AdminSystemImportLockError>
+where
+    F: Future<Output = T>,
+{
     let mut guard = AdminSystemImportLeaseGuard::new(app, lease);
-    let lease_loss =
-        wait_for_admin_system_import_lease_loss(guard.runtime_state.clone(), guard.lease().clone());
+    let lease_loss = wait_for_admin_system_import_lease_loss(
+        guard.runtime_state.clone(),
+        guard.lease().clone(),
+        ttl,
+        interval,
+    );
 
     match race_admin_system_import_with_lease_loss(operation, lease_loss).await {
         AdminSystemImportRaceOutcome::OperationCompleted(result) => {

@@ -544,6 +544,31 @@ impl GatewayDataState {
         Ok(created)
     }
 
+    pub(crate) async fn save_provider_with_endpoints(
+        &self,
+        provider: &StoredProviderCatalogProvider,
+        create: Option<(Option<i32>, Option<&str>)>,
+        add: &[StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<Option<StoredProviderCatalogProvider>, DataLayerError> {
+        let Some(repository) = &self.provider_catalog_writer else {
+            return Ok(None);
+        };
+        let saved = match create {
+            Some((shift, group)) => repository
+                .create_provider_with_endpoints(provider, shift, group, add)
+                .await?,
+            None => repository
+                .update_provider_with_endpoints(provider, add, disable)
+                .await?,
+        };
+        self.clear_provider_catalog_cache();
+        if matches!(create, Some((_, Some(_)))) {
+            self.clear_routing_group_cache();
+        }
+        Ok(Some(saved))
+    }
+
     pub(crate) async fn create_provider_catalog_provider(
         &self,
         provider: &StoredProviderCatalogProvider,

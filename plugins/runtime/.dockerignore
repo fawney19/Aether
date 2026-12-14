@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!go.mod
+!go.sum
+!host
+!host/**
+!cmd
+!cmd/plugin-registry
+!cmd/plugin-registry/**
+!internal
+!internal/**

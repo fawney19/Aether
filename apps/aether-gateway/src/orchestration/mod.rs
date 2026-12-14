@@ -269,6 +269,9 @@ fn trace_headers_to_json(headers: &std::collections::BTreeMap<String, String>) -
 }
 
 fn mask_trace_header_value(name: &str, value: &str) -> String {
+    if name.eq_ignore_ascii_case("x-aether-plugin-token") {
+        return "****".to_owned();
+    }
     if !trace_header_is_sensitive(name) {
         return value.to_string();
     }

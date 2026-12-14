@@ -1,0 +1,91 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"slices"
+	"strings"
+	"time"
+)
+
+//go:embed plugin.json
+var metadata []byte
+
+// Set these destinations to the upstreams for which your provider accounts are issued.
+var destinations = map[string]string{
+	"openai:chat":             "https://api.openai.com/v1/chat/completions",
+	"openai:responses":        "https://api.openai.com/v1/responses",
+	"claude:messages":         "https://api.anthropic.com/v1/messages",
+	"gemini:generate_content": "https://generativelanguage.googleapis.com/v1beta/models/",
+}
+
+func forward(w http.ResponseWriter, r *http.Request, formats []string) {
+	format := strings.TrimPrefix(r.URL.Path, "/v1/proxy/")
+	if !slices.Contains(formats, format) || destinations[format] == "" {
+		http.NotFound(w, r)
+		return
+	}
+	target, err := url.Parse(destinations[format])
+	if err != nil {
+		http.Error(w, "invalid upstream configuration", http.StatusInternalServerError)
+		return
+	}
+	if format == "gemini:generate_content" {
+		q := r.URL.Query()
+		model, action := q.Get("model"), q.Get("action")
+		if model == "" || (action != "generateContent" && action != "streamGenerateContent") {
+			http.Error(w, "invalid Gemini model or action", http.StatusBadRequest)
+			return
+		}
+		target.RawPath = target.EscapedPath() + url.PathEscape(model) + ":" + action
+		target.Path += model + ":" + action
+		if action == "streamGenerateContent" {
+			target.RawQuery = "alt=sse"
+		}
+	}
+	proxy := httputil.ReverseProxy{
+		FlushInterval: -1,
+		Rewrite: func(p *httputil.ProxyRequest) {
+			p.Out.URL = target
+			p.Out.Host = target.Host
+			for h := range p.Out.Header {
+				if strings.HasPrefix(strings.ToLower(h), "x-aether-") {
+					p.Out.Header.Del(h)
+				}
+			}
+		},
+	}
+	if r.ProtoMajor == 1 {
+		_ = http.NewResponseController(w).EnableFullDuplex()
+	}
+	proxy.ServeHTTP(w, r)
+}
+
+func main() {
+	var config struct {
+		Formats []string `json:"formats"`
+	}
+	if err := json.Unmarshal(metadata, &config); err != nil {
+		log.Fatal(err)
+	}
+	if os.Getenv("AETHER_PLUGIN_LISTEN_FD") != "3" {
+		log.Fatal("expected the plugin host's listener on fd 3")
+	}
+	file := os.NewFile(3, "plugin-listener")
+	listener, err := net.FileListener(file)
+	file.Close()
+	if err != nil {
+		log.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("POST /v1/proxy/", func(w http.ResponseWriter, r *http.Request) { forward(w, r, config.Formats) })
+	server := http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(server.Serve(listener))
+}

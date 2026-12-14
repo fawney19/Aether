@@ -75,7 +75,7 @@ pub(crate) fn build_gemini_sync_plan_from_decision(
             body: request_body,
             stream,
         },
-    );
+    )?;
 
     Ok(Some(AiSyncAttempt {
         plan,
@@ -146,7 +146,7 @@ pub(crate) fn build_gemini_stream_plan_from_decision(
             body: request_body,
             stream: true,
         },
-    );
+    )?;
 
     Ok(Some(AiStreamAttempt {
         plan,

@@ -1038,3 +1038,49 @@ async fn gateway_handles_admin_default_body_rules_locally_with_trusted_admin_pri
     gateway_handle.abort();
     upstream_handle.abort();
 }
+
+#[test]
+fn provider_plugin_rejects_unavailable_native_format_after_binding() {
+    crate::tests::run_async_test_on_large_stack("provider_plugin_endpoint_validation", 32 * 1024 * 1024, || async {
+    let hits = Arc::new(Mutex::new(0usize));
+    let trace = hits.clone();
+    let plugin=Router::new().route("/v1/plugins",any(move ||{
+        let trace=trace.clone();
+        async move {
+            *trace.lock().unwrap()+=1;
+            axum::Json(json!({"plugins":[{"id":"sample","active_version":"1.0.0","versions":[{"version":"1.0.0","kind":"provider","provider_type":"custom","formats":["openai:responses"]}]}]}))
+        }
+    }));
+    let (plugin_url, plugin_handle) = start_server(plugin).await;
+    let _host =
+        crate::provider_plugin::test_host(&url::Url::parse(&plugin_url).unwrap(), "test-plugin")
+            .await;
+    let mut provider = sample_provider("provider-openai", "openai", 10);
+    provider.config = Some(json!({"provider_plugin_id":"sample"}));
+    let catalog = Arc::new(InMemoryProviderCatalogReadRepository::seed(
+        vec![provider],
+        vec![],
+        vec![],
+    ));
+    let state = AppState::new().unwrap().with_data_state_for_tests(
+        GatewayDataState::with_provider_catalog_repository_for_tests(catalog.clone()),
+    );
+    let (url, gateway) = start_server(build_router_with_state(state)).await;
+    let res=reqwest::Client::new().post(format!("{url}/api/admin/endpoints/providers/provider-openai/endpoints"))
+        .header(GATEWAY_HEADER,"rust-phase3b")
+        .header(TRUSTED_ADMIN_USER_ID_HEADER,"admin-user-123")
+        .header(TRUSTED_ADMIN_USER_ROLE_HEADER,"admin")
+        .header(TRUSTED_ADMIN_SESSION_ID_HEADER,"session-123")
+        .json(&json!({"provider_id":"provider-openai","api_format":"claude:messages","base_url":"https://api.example.test"}))
+        .send().await.unwrap();
+    let endpoints = catalog
+        .list_endpoints_by_provider_ids(&["provider-openai".to_string()])
+        .await
+        .unwrap();
+    assert!(matches!(res.status().as_u16(), 400 | 409), "{}", res.status());
+    assert!(*hits.lock().unwrap() > 0);
+    assert!(endpoints.is_empty());
+    gateway.abort();
+    plugin_handle.abort();
+    });
+}

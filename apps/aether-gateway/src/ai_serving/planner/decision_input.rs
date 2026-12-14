@@ -130,6 +130,17 @@ pub(crate) fn apply_provider_request_routing_policy_to_decision_with_websocket_m
     websocket_continuation: bool,
 ) -> Result<(), GatewayError> {
     let native_memories = decision.decision_kind.as_deref() == Some(OPENAI_MEMORIES_SYNC_PLAN_KIND);
+    if let Some(transport) = transport {
+        // Keep the selected binding with the candidate. Only HTTP plan builders consume it;
+        // a WebSocket turn using the same decision still connects through its own adapter.
+        if !native_memories {
+            decision.target = super::plugin_relay::resolve_provider_target(
+                decision.provider_api_format.as_deref().unwrap_or_default(),
+                transport,
+                input.provider_outbound_context.as_ref().and_then(|context| context.api_operation()),
+            )?;
+        }
+    }
     let provider_api_format = decision
         .provider_api_format
         .clone()
@@ -1691,6 +1702,7 @@ mod tests {
 
     fn sample_decision() -> AiExecutionDecision {
         AiExecutionDecision {
+            target: Default::default(),
             action: "execution_runtime_sync_decision".to_string(),
             decision_kind: Some("openai_chat_sync".to_string()),
             execution_strategy: None,

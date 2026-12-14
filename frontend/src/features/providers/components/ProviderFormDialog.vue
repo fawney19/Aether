@@ -33,90 +33,12 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
-            <Label>{{ t('ui.providerType1103e74') }}</Label>
-            <Select
-              v-model="form.provider_type"
-              :disabled="isEditMode"
-            >
-              <SelectTrigger>
-                <SelectValue :placeholder="t('ui.selectda590a8')" />
-              </SelectTrigger>
-              <SelectContent>
-                <!-- 新建模式：允许自定义及各反代类型 -->
-                <template v-if="!isEditMode">
-                  <SelectItem value="custom">
-                    {{ t('ui.custom4eafa9e') }}
-                  </SelectItem>
-                  <SelectItem value="vertex_ai">
-                    Vertex AI
-                  </SelectItem>
-                  <SelectItem value="claude_code">
-                    {{ t('ui.claudeCodeExperimentalFeature') }}
-                  </SelectItem>
-                  <SelectItem value="codex">
-                    Codex
-                  </SelectItem>
-                  <SelectItem value="chatgpt_web">
-                    ChatGPT Web
-                  </SelectItem>
-                  <SelectItem value="gemini_cli">
-                    Gemini CLI
-                  </SelectItem>
-                  <SelectItem value="grok">
-                    Grok
-                  </SelectItem>
-                  <SelectItem value="xai">
-                    xAI
-                  </SelectItem>
-                  <SelectItem value="kiro">
-                    Kiro
-                  </SelectItem>
-                  <SelectItem value="windsurf">
-                    Windsurf
-                  </SelectItem>
-                  <SelectItem value="antigravity">
-                    Antigravity
-                  </SelectItem>
-                </template>
-                <!-- 编辑模式：显示所有类型（兼容已有数据） -->
-                <template v-else>
-                  <SelectItem value="custom">
-                    {{ t('ui.custom4eafa9e') }}
-                  </SelectItem>
-                  <SelectItem value="vertex_ai">
-                    Vertex AI
-                  </SelectItem>
-                  <SelectItem value="claude_code">
-                    {{ t('ui.claudeCodeExperimentalFeature') }}
-                  </SelectItem>
-                  <SelectItem value="codex">
-                    Codex
-                  </SelectItem>
-                  <SelectItem value="chatgpt_web">
-                    ChatGPT Web
-                  </SelectItem>
-                  <SelectItem value="gemini_cli">
-                    Gemini CLI
-                  </SelectItem>
-                  <SelectItem value="grok">
-                    Grok
-                  </SelectItem>
-                  <SelectItem value="xai">
-                    xAI
-                  </SelectItem>
-                  <SelectItem value="kiro">
-                    Kiro
-                  </SelectItem>
-                  <SelectItem value="windsurf">
-                    Windsurf
-                  </SelectItem>
-                  <SelectItem value="antigravity">
-                    Antigravity
-                  </SelectItem>
-                </template>
-              </SelectContent>
-            </Select>
+          <div class="min-w-0 space-y-1.5">
+            <ProviderTypeSelect
+              v-model:provider-type="form.provider_type"
+              v-model:plugin-id="form.provider_plugin_id"
+              :fixed-type="provider ? provider.provider_type || 'custom' : undefined"
+            />
             <p
               v-if="!isEditMode && form.provider_type !== 'custom'"
               class="text-xs text-muted-foreground"
@@ -340,15 +262,11 @@ import {
   Button,
   Input,
   Label,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
   Switch,
 } from '@/components/ui'
 import { Server, SquarePen } from 'lucide-vue-next'
 import HelpHint from '@/components/common/HelpHint.vue'
+import ProviderTypeSelect from './ProviderTypeSelect.vue'
 import { useToast } from '@/composables/useToast'
 import { useFormDialog } from '@/composables/useFormDialog'
 import { useI18n } from '@/i18n'
@@ -404,6 +322,7 @@ const submitLabel = computed(() => {
 const form = ref({
   name: '',
   provider_type: 'custom' as ProviderType,
+  provider_plugin_id: '',
   description: '',
   website: '',
   provider_priority: 100,
@@ -433,6 +352,7 @@ function resetForm() {
   form.value = {
     name: '',
     provider_type: 'custom',
+    provider_plugin_id: '',
     description: '',
     website: '',
     provider_priority: defaultPriority.value,
@@ -465,6 +385,7 @@ function loadProviderData() {
   form.value = {
     name: props.provider.name,
     provider_type: props.provider.provider_type || 'custom',
+    provider_plugin_id: props.provider.provider_plugin_id ?? '',
     description: props.provider.description || '',
     website: props.provider.website || '',
     provider_priority: props.provider.provider_priority || 999,
@@ -547,6 +468,9 @@ const handleSubmit = async () => {
               },
             },
           }
+        : {}),
+      ...(['custom', 'codex'].includes(form.value.provider_type) && form.value.provider_plugin_id !== (props.provider?.provider_plugin_id ?? '')
+        ? { config: { provider_plugin_id: form.value.provider_plugin_id || null } }
         : {}),
     }
 

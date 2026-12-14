@@ -8,8 +8,9 @@ mod routes;
 pub(super) mod shared;
 
 pub(crate) use self::import_lock::{
-    execute_admin_system_import_exclusively, release_admin_system_import_lease,
-    try_acquire_admin_system_import_lease, AdminSystemImportLockError,
+    execute_admin_system_import_exclusively, execute_under_admin_lease,
+    release_admin_system_import_lease, try_acquire_admin_system_import_lease,
+    AdminSystemImportLockError,
 };
 #[cfg(test)]
 pub(crate) use self::proxy_nodes::{

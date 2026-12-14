@@ -3574,6 +3574,7 @@ mod tests {
 
     fn test_openai_image_plan(stream: bool) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-1".to_string(),
             candidate_id: Some("candidate-1".to_string()),
             provider_name: Some("OpenAI".to_string()),
@@ -3802,6 +3803,7 @@ mod tests {
 
     fn test_kiro_sync_plan() -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-sync-cache-1".to_string(),
             candidate_id: Some("candidate-kiro-sync-cache-1".to_string()),
             provider_name: Some("Kiro".to_string()),

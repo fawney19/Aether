@@ -46,7 +46,7 @@ pub(crate) fn build_passthrough_sync_plan_from_decision(
             body: request_body,
             stream: false,
         },
-    );
+    )?;
 
     Ok(Some(AiSyncAttempt {
         plan,
@@ -87,7 +87,7 @@ pub(crate) fn build_passthrough_stream_plan_from_decision(
             },
             stream,
         },
-    );
+    )?;
 
     Ok(Some(AiStreamAttempt {
         plan,

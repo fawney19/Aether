@@ -197,6 +197,7 @@ async fn admin_gemini_files_upload_single_key(
         .ok_or_else(|| "无法构建 Gemini Files 上传地址".to_string())?;
 
     let mut plan = ExecutionPlan {
+        target: Default::default(),
         request_id: format!("{trace_id}:admin-gemini-upload:{}", key.id),
         candidate_id: None,
         provider_name: Some(transport.provider.name.clone()),

@@ -6,6 +6,9 @@ use super::{
 pub(crate) async fn maybe_build_local_admin_response(
     request: request::AdminRouteRequest<'_>,
 ) -> request::AdminRouteResult {
+    if request.request_context().route_family() == Some("provider_plugins") {
+        return Ok(Some(super::provider_plugins::handle(request).await));
+    }
     if let Some(response) =
         announcements::maybe_build_local_admin_announcements_response(request).await?
     {

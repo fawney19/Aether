@@ -1463,6 +1463,31 @@ pub trait ProviderCatalogReadRepository: Send + Sync {
 
 #[async_trait]
 pub trait ProviderCatalogWriteRepository: Send + Sync {
+    /// Commit a provider and its initial endpoints as one routing change.
+    async fn create_provider_with_endpoints(
+        &self,
+        _provider: &StoredProviderCatalogProvider,
+        _shift_existing_priorities_from: Option<i32>,
+        _routing_group_id: Option<&str>,
+        _endpoints: &[StoredProviderCatalogEndpoint],
+    ) -> Result<StoredProviderCatalogProvider, crate::DataLayerError> {
+        Err(crate::DataLayerError::InvalidConfiguration(
+            "atomic provider and endpoint creation is unavailable".into(),
+        ))
+    }
+
+    /// Add missing endpoints or deactivate plugin-managed endpoints on detach.
+    async fn update_provider_with_endpoints(
+        &self,
+        _provider: &StoredProviderCatalogProvider,
+        _add: &[StoredProviderCatalogEndpoint],
+        _disable: &[String],
+    ) -> Result<StoredProviderCatalogProvider, crate::DataLayerError> {
+        Err(crate::DataLayerError::InvalidConfiguration(
+            "atomic provider and endpoint updates are unavailable".into(),
+        ))
+    }
+
     /// Create a provider and exclude it from every other existing routing group
     /// in one transaction. Implementations must fail closed if unsupported.
     async fn create_provider_in_routing_group(

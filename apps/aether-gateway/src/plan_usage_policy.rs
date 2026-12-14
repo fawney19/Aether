@@ -1689,6 +1689,7 @@ mod tests {
             Some(ReserveUsagePolicyCostOutcome::Allowed { .. })
         ));
         let plan = aether_contracts::ExecutionPlan {
+            target: Default::default(),
             request_id: "request-cost".into(),
             candidate_id: None,
             provider_name: Some("provider".into()),

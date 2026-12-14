@@ -475,6 +475,7 @@ mod tests {
 
     fn decision() -> AiExecutionDecision {
         AiExecutionDecision {
+            target: Default::default(),
             action: "execute".to_string(),
             decision_kind: None,
             execution_strategy: None,

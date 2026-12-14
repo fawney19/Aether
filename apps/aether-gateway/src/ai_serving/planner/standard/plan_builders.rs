@@ -78,7 +78,7 @@ pub(crate) fn build_standard_sync_plan_from_decision(
             body: request_body,
             stream,
         },
-    );
+    )?;
 
     Ok(Some(AiSyncAttempt {
         plan,
@@ -165,7 +165,7 @@ pub(crate) fn build_standard_stream_plan_from_decision(
             body: request_body,
             stream,
         },
-    );
+    )?;
 
     Ok(Some(AiStreamAttempt {
         plan,

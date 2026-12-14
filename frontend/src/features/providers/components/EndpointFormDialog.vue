@@ -60,6 +60,7 @@
                 </span>
                 <!-- 端点代理 -->
                 <Popover
+                  v-if="!pluginId"
                   :open="endpointProxyPopoverOpen[endpoint.id] || false"
                   @update:open="(open: boolean) => handleEndpointProxyPopoverToggle(endpoint.id, open)"
                 >
@@ -145,13 +146,21 @@
 
             <!-- 卡片内容 -->
             <div class="p-4 space-y-4">
-              <!-- URL 配置区 -->
-              <div class="flex items-end gap-3">
+              <p
+                v-if="isManagedFormat(endpoint.api_format)"
+                class="text-sm text-muted-foreground"
+              >
+                {{ t('plugins.managedAddress', { id: pluginId }) }}
+              </p>
+              <div
+                v-else
+                class="flex items-end gap-3"
+              >
                 <div class="flex-1 min-w-0 grid grid-cols-3 gap-3">
                   <div class="col-span-2 space-y-1.5">
                     <Label class="text-xs text-muted-foreground">Base URL</Label>
                     <Input
-                      :model-value="getEndpointEditState(endpoint.id)?.url ?? endpoint.base_url"
+                      :model-value="getEndpointEditState(endpoint.id)?.url ?? editableAddress(endpoint)"
                       :placeholder="getEndpointBaseUrlPlaceholder(endpoint.api_format)"
                       :disabled="isFixedProvider"
                       @update:model-value="(v) => updateEndpointField(endpoint.id, 'url', v)"
@@ -535,14 +544,22 @@
             variant="outline"
             size="sm"
             class="h-7 px-3"
-            :disabled="!newEndpoint.api_format || (!newEndpoint.base_url?.trim() && !provider?.website?.trim()) || addingEndpoint"
+            :disabled="!newEndpoint.api_format || (!pluginId && !newEndpoint.base_url?.trim() && !provider?.website?.trim()) || addingEndpoint"
             @click="handleAddEndpoint"
           >
             {{ t('ui.add') }}
           </Button>
         </div>
-        <!-- 卡片内容：URL 配置 -->
-        <div class="p-4">
+        <p
+          v-if="pluginId"
+          class="p-4 text-sm text-muted-foreground"
+        >
+          {{ t('plugins.nativeEndpoint') }}
+        </p>
+        <div
+          v-else
+          class="p-4"
+        >
           <div class="flex items-end gap-3">
             <div class="flex-1 min-w-0 grid grid-cols-3 gap-3">
               <div class="col-span-2 space-y-1.5">
@@ -614,6 +631,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { getActivePluginCapabilities } from '@/api/providerPlugins'
 import {
   Dialog,
   Button,
@@ -1401,10 +1419,35 @@ const fallbackEndpointBaseUrl = 'https://api.example.com'
 // 本地端点列表
 const localEndpoints = ref<ProviderEndpoint[]>([])
 
+const pluginId = computed(() => props.provider?.provider_plugin_id ?? '')
+const nativeFormats = ref<string[]>([])
+
+function editableAddress(endpoint: ProviderEndpoint) {
+  return endpoint.base_url.replace(/\/+$/, '') === 'https://provider-plugin.invalid' ? '' : endpoint.base_url
+}
+
+function isManagedFormat(format: string) {
+  return !!pluginId.value && (!isFixedProvider.value || format === 'openai:responses')
+}
+watch([internalOpen, pluginId], async ([open, id], _, onCleanup) => {
+  nativeFormats.value = []
+  if (!open || !id || isFixedProvider.value) return
+  let stale = false
+  onCleanup(() => { stale = true })
+  try {
+    const { active_version: version, formats } = await getActivePluginCapabilities(id)
+    if (stale) return
+    nativeFormats.value = version ? formats : []
+    if (!version) showError(t('plugins.pluginUnavailable'))
+  } catch {
+    if (!stale) showError(t('plugins.pluginUnavailable'))
+  }
+}, { immediate: true })
+
 // 可用的格式（未添加的）
 const availableFormats = computed(() => {
   const existingFormats = localEndpoints.value.map(e => e.api_format)
-  return apiFormats.value.filter(f => !existingFormats.includes(f.value))
+  return apiFormats.value.filter(f => !existingFormats.includes(f.value) && (!pluginId.value || nativeFormats.value.includes(f.value)))
 })
 
 // 删除确认弹窗描述
@@ -1470,7 +1513,7 @@ function getDefaultPath(apiFormat: string, baseUrl?: string): string {
 }
 
 function getEndpointDefaultPath(endpoint: ProviderEndpoint): string {
-  return getDefaultPath(endpoint.api_format, getEndpointEditState(endpoint.id)?.url ?? endpoint.base_url)
+  return getDefaultPath(endpoint.api_format, getEndpointEditState(endpoint.id)?.url ?? editableAddress(endpoint))
 }
 
 function getEndpointBaseUrlPlaceholder(apiFormat: string): string {
@@ -1583,7 +1626,7 @@ function initEndpointEditState(endpoint: ProviderEndpoint): EndpointEditState {
   const bodyRules = editableBodyRulesFromRules(endpoint.body_rules)
 
   return {
-    url: endpoint.base_url,
+    url: editableAddress(endpoint),
     path: endpoint.custom_path || '',
     upstreamStreamPolicy: getEndpointUpstreamStreamPolicy(endpoint),
     rules,
@@ -2328,7 +2371,7 @@ function _hasBodyValidationErrorsForEndpoint(endpointId: string): boolean {
 function hasUrlChanges(endpoint: ProviderEndpoint): boolean {
   const state = endpointEditStates.value[endpoint.id]
   if (!state) return false
-  if (state.url !== endpoint.base_url) return true
+  if (state.url !== editableAddress(endpoint)) return true
   if (state.path !== (endpoint.custom_path || '')) return true
   // 注：upstreamStreamPolicy 现在由头部按钮直接保存，无需在此检查
   return false
@@ -2588,7 +2631,7 @@ async function saveEndpoint(endpoint: ProviderEndpoint) {
     const payload: Record<string, unknown> = {}
 
     if (!isFixedProvider.value) {
-      if (state.url !== endpoint.base_url) payload.base_url = state.url
+      if (state.url !== editableAddress(endpoint)) payload.base_url = state.url
     }
     if (state.path !== (endpoint.custom_path || '')) payload.custom_path = state.path || null
 
@@ -2739,8 +2782,8 @@ async function handleAddEndpoint() {
   if (!props.provider || !newEndpoint.value.api_format) return
 
   // 如果没有输入 base_url，使用按格式规范化后的提供商 website 作为默认值。
-  const baseUrl = getNewEndpointBaseUrl()
-  if (!baseUrl) {
+  const baseUrl = pluginId.value ? '' : getNewEndpointBaseUrl()
+  if (!pluginId.value && !baseUrl) {
     showError(t('ui.enterBaseUrl'))
     return
   }
@@ -2751,7 +2794,7 @@ async function handleAddEndpoint() {
       provider_id: props.provider.id,
       api_format: newEndpoint.value.api_format,
       base_url: baseUrl,
-      custom_path: newEndpoint.value.custom_path || undefined,
+      custom_path: pluginId.value ? undefined : newEndpoint.value.custom_path || undefined,
       is_active: true,
     })
     success(t('providers.migration.addedEndpoint07068d', { value: String(formatApiFormat(newEndpoint.value.api_format)) }))

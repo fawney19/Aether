@@ -5270,7 +5270,7 @@ enum SseTerminalPolicy {
 }
 
 pub(crate) struct ClientVisibleStreamCompletionTracker {
-    records: aether_ai_formats::formats::shared::sse::SseRecordReader,
+    records: crate::ai_serving::api::SseRecordReader,
     completed: bool,
     successfully_completed: bool,
 }
@@ -5278,7 +5278,7 @@ pub(crate) struct ClientVisibleStreamCompletionTracker {
 impl Default for ClientVisibleStreamCompletionTracker {
     fn default() -> Self {
         Self {
-            records: aether_ai_formats::formats::shared::sse::SseRecordReader::new(
+            records: crate::ai_serving::api::SseRecordReader::new(
                 SSE_TERMINAL_DETECTOR_MAX_RECORD_BYTES,
             ),
             completed: false,
@@ -8654,6 +8654,7 @@ mod tests {
 
     fn direct_stream_test_plan(request_id: &str, url: String) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: request_id.to_string(),
             candidate_id: Some(format!("candidate-{request_id}")),
             provider_name: Some("codex".to_string()),
@@ -8719,6 +8720,7 @@ mod tests {
 
     fn codex_cyber_policy_plan(request_id: &str) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: request_id.to_string(),
             candidate_id: Some(format!("candidate-{request_id}")),
             provider_name: Some("codex".to_string()),
@@ -9532,6 +9534,7 @@ mod tests {
 
     fn native_anthropic_stream_plan(request_id: &str) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: request_id.to_string(),
             candidate_id: Some(format!("candidate-{request_id}")),
             provider_name: Some("custom".to_string()),
@@ -9564,6 +9567,7 @@ mod tests {
 
     fn antigravity_gemini_stream_plan(request_id: &str) -> ExecutionPlan {
         ExecutionPlan {
+            target: Default::default(),
             request_id: request_id.to_string(),
             candidate_id: Some(format!("candidate-{request_id}")),
             provider_name: Some("antigravity".to_string()),
@@ -12255,6 +12259,7 @@ mod tests {
             "kiro_simulated_cache_enabled": true,
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-cache-stream".into(),
             candidate_id: Some("cand-kiro-cache-stream".into()),
             provider_name: Some("Kiro".into()),
@@ -12371,6 +12376,7 @@ mod tests {
             "messages": second_messages
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-cache-stream-long-tail".into(),
             candidate_id: Some("cand-kiro-cache-stream-long-tail".into()),
             provider_name: Some("Kiro".into()),
@@ -12477,6 +12483,7 @@ mod tests {
             "kiro_simulated_cache_enabled": true,
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-non-cache".into(),
             candidate_id: Some("cand-kiro-non-cache".into()),
             provider_name: Some("Kiro".into()),
@@ -12597,6 +12604,7 @@ mod tests {
             "kiro_simulated_cache_enabled": true,
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-existing-cache".into(),
             candidate_id: Some("cand-kiro-existing-cache".into()),
             provider_name: Some("Kiro".into()),
@@ -12676,6 +12684,7 @@ mod tests {
             "original_request_body": request_body,
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-summary-cache-disabled".into(),
             candidate_id: Some("cand-kiro-summary-cache-disabled".into()),
             provider_name: Some("Kiro".into()),
@@ -12757,6 +12766,7 @@ mod tests {
             "kiro_simulated_cache_enabled": true
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-billed-input".into(),
             candidate_id: Some("cand-kiro-billed-input".into()),
             provider_name: Some("Kiro".into()),
@@ -12836,6 +12846,7 @@ mod tests {
             ]
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-seed".into(),
             candidate_id: Some("cand-kiro-seed".into()),
             provider_name: Some("Kiro".into()),
@@ -12896,6 +12907,7 @@ mod tests {
             ]
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-cache-seed".into(),
             candidate_id: Some("cand-kiro-cache-seed".into()),
             provider_name: Some("Kiro".into()),
@@ -12968,6 +12980,7 @@ mod tests {
             ]
         });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-kiro-cache-disabled".into(),
             candidate_id: Some("cand-kiro-cache-disabled".into()),
             provider_name: Some("Kiro".into()),
@@ -13890,6 +13903,7 @@ mod tests {
     #[test]
     fn openai_client_formats_disallow_proxy_generated_sse_control_blocks() {
         let mut plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-openai-keepalive".into(),
             candidate_id: Some("cand-openai-keepalive".into()),
             provider_name: Some("openai".into()),
@@ -14173,6 +14187,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-responses-tool-midstream-error".into(),
             candidate_id: Some("cand-responses-tool-midstream-error".into()),
             provider_name: Some("openai".into()),
@@ -14311,6 +14326,7 @@ mod tests {
     async fn openai_image_stream_ignores_plan_total_timeout() {
         let state = AppState::new().expect("app state should build");
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-image-stream-timeout".into(),
             candidate_id: Some("cand-image-stream-timeout".into()),
             provider_name: Some("codex".into()),
@@ -14407,6 +14423,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-windsurf-connect-error".into(),
             candidate_id: Some("cand-windsurf-connect-error".into()),
             provider_name: Some("windsurf".into()),
@@ -14546,6 +14563,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-windsurf-connect-429".into(),
             candidate_id: Some("cand-windsurf-connect-429".into()),
             provider_name: Some("windsurf".into()),
@@ -14680,6 +14698,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
             let plan = ExecutionPlan {
+                target: Default::default(),
                 request_id: "req-client-drop-cancels-upstream".into(),
                 candidate_id: Some("cand-client-drop-cancels-upstream".into()),
                 provider_name: Some("openai".into()),
@@ -14896,6 +14915,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-split-done-close-success".into(),
             candidate_id: Some("cand-split-done-close-success".into()),
             provider_name: Some("openai".into()),
@@ -15047,6 +15067,7 @@ mod tests {
                 ..UsageRuntimeConfig::default()
             });
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-image-done-close-success".into(),
             candidate_id: Some("cand-image-done-close-success".into()),
             provider_name: Some("openai".into()),
@@ -15233,6 +15254,7 @@ mod tests {
             })
             .with_execution_runtime_override_base_url(format!("http://{addr}"));
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-live-stream-first-data".into(),
             candidate_id: Some("cand-live-stream-first-data".into()),
             provider_name: Some("openai".into()),
@@ -15398,6 +15420,7 @@ mod tests {
             })
             .with_execution_runtime_override_base_url(format!("http://{addr}"));
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-live-stream-first-event".into(),
             candidate_id: Some("cand-live-stream-first-event".into()),
             provider_name: Some("openai".into()),
@@ -15527,6 +15550,7 @@ mod tests {
             .expect("app state should build")
             .with_execution_runtime_override_base_url(format!("http://{addr}"));
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-remote-runtime-sync-json-stream".into(),
             candidate_id: Some("cand-remote-runtime-sync-json-stream".into()),
             provider_name: Some("openai".into()),
@@ -15649,6 +15673,7 @@ mod tests {
             })
             .with_execution_runtime_override_base_url(format!("http://{addr}"));
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-remote-runtime-stream-redirect".into(),
             candidate_id: Some("cand-remote-runtime-stream-redirect".into()),
             provider_name: Some("ChatGPTWeb".into()),
@@ -15832,6 +15857,7 @@ mod tests {
             .expect("app state should build")
             .with_execution_runtime_override_base_url(format!("http://{addr}"));
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-remote-runtime-image-sync-json-stream".into(),
             candidate_id: Some("cand-remote-runtime-image-sync-json-stream".into()),
             provider_name: Some("openai".into()),
@@ -15932,6 +15958,7 @@ mod tests {
         ));
 
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-client-stream-error-1".into(),
             candidate_id: Some("cand-client-stream-error-1".into()),
             provider_name: Some("openai".into()),
@@ -16063,6 +16090,7 @@ mod tests {
         ));
 
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: "req-client-stream-sse-error-1".into(),
             candidate_id: Some("cand-client-stream-sse-error-1".into()),
             provider_name: Some("openai".into()),

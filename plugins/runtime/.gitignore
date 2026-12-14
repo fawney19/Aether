@@ -1,0 +1,11 @@
+.env
+.env.*
+*.pem
+*.key
+*.seed
+*.zip
+/bin/
+/dist/
+/provider-plugin-host
+/plugin-registry
+/plugin-bundle

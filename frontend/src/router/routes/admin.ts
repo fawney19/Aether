@@ -131,6 +131,11 @@ export const adminRoutes: RouteRecordRaw[] = [
         component: view(() => import('@/views/admin/SystemSettings.vue'))
       },
       {
+        path: 'provider-plugins',
+        name: 'ProviderPluginCenter',
+        component: view(() => import('@/features/providers/components/ProviderPluginManager.vue'))
+      },
+      {
         path: 'modules',
         name: 'ModuleManagement',
         component: view(() => import('@/views/admin/ModuleManagement.vue'))

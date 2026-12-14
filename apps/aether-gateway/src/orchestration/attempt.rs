@@ -298,6 +298,7 @@ mod tests {
     fn next_same_key_retry_attempt_rewrites_candidate_id_and_retry_index() {
         let attempt = AiSyncAttempt {
             plan: aether_contracts::ExecutionPlan {
+                target: Default::default(),
                 request_id: "trace-1".to_string(),
                 candidate_id: Some("candidate-a".to_string()),
                 provider_name: None,

@@ -1964,6 +1964,7 @@ async fn provider_query_execute_kiro_test_candidate(
     .ok_or_else(|| GatewayError::Internal("kiro request headers are unavailable".to_string()))?;
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),
@@ -2457,6 +2458,7 @@ async fn provider_query_execute_openai_image_test_candidate(
     );
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),
@@ -2782,6 +2784,7 @@ async fn provider_query_execute_antigravity_test_candidate(
     );
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),
@@ -2943,6 +2946,7 @@ async fn provider_query_execute_grok_test_candidate(
     };
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),
@@ -3603,6 +3607,7 @@ async fn provider_query_execute_standard_test_candidate(
     }
 
     let plan = ExecutionPlan {
+        target: crate::ai_serving::resolve_provider_target(provider_api_format, &transport, None)?,
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),
@@ -3617,7 +3622,7 @@ async fn provider_query_execute_standard_test_candidate(
         body: RequestBody::from_json(provider_request_body.clone()),
         stream: upstream_is_stream,
         client_api_format: client_api_format.to_string(),
-        provider_api_format: candidate.endpoint.api_format.clone(),
+        provider_api_format: provider_api_format.to_owned(),
         model_name: Some(request_model.to_string()),
         proxy: state
             .resolve_transport_proxy_snapshot_with_tunnel_affinity(&transport)
@@ -3626,6 +3631,8 @@ async fn provider_query_execute_standard_test_candidate(
         timeouts: state.resolve_transport_execution_timeouts(&transport),
     };
 
+    let plan = crate::ai_serving::bind_http_plan(plan, Some(request_model))?;
+    let request_url = plan.url.clone();
     let result = state
         .execute_execution_runtime_sync_plan(Some(trace_id), &plan)
         .await?;
@@ -3775,6 +3782,7 @@ async fn provider_query_execute_windsurf_test_candidate(
     };
 
     let plan = ExecutionPlan {
+        target: Default::default(),
         request_id: trace_id.to_string(),
         candidate_id: Some(format!("provider-query-{}", candidate.key.id)),
         provider_name: Some(provider.name.clone()),

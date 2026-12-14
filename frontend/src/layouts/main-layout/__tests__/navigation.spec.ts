@@ -22,6 +22,20 @@ function route(path: string, name?: string, meta: Record<string, unknown> = {}, 
 }
 
 describe('main layout navigation builder', () => {
+  it('lists the plugin center under System only for admins and builds its breadcrumb', () => {
+    const path = '/admin/provider-plugins'
+    const options = { modules: {}, isModuleActive: () => false, t: translate }
+    const navigation = buildNavigation({ ...options, canAccessAdmin: true })
+    const system = navigation.find(group => group.title === 'tx:nav.group.system')
+    expect(system?.items.find(item => item.href === path)?.name).toBe('tx:nav.providerPluginCenter')
+    expect(buildBreadcrumbs({ ...options, navigation, route: route(path), isNavActive: href => href === path })).toEqual([
+      { label: 'tx:nav.group.system' },
+      { label: 'tx:nav.providerPluginCenter' },
+    ])
+    const user = buildNavigation({ ...options, canAccessAdmin: false })
+    expect(user.flatMap(group => group.items).some(item => item.href === path)).toBe(false)
+  })
+
   it.each([true, false])('shows referral navigation only when the extension is active=%s for administrators and users', active => {
     const referral: ModuleStatus = {
       name: 'referral', available: true, enabled: active, active,

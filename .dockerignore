@@ -1,4 +1,6 @@
 # Build artifacts
+# The Go plugin host has a separate build context in plugins/runtime.
+plugins/runtime/
 build/
 target/
 *.so

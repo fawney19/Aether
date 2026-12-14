@@ -111,6 +111,12 @@ Aether Tunnel 是配套的正向代理节点，部署在海外 VPS 上，为墙�
 - 通过 `aether-tunnel setup` 完成交互式配置，自动注册为系统服务
 - 详细文档见 [apps/aether-tunnel/README.md](apps/aether-tunnel/README.md)
 
+### 提供商插件
+
+[插件宿主](plugins/runtime/README.md)随 Aether 主仓库维护，拥有独立的 Go 模块和 Docker 构建。系统内置提供商可直接使用，只有明确绑定插件的提供商才通过宿主转发。Codex 和 Gemini 插件各自在独立仓库发布。
+
+管理员在「03 系统 → 插件中心」安装官方目录或自定义仓库中的插件。在「提供商管理 → 新增提供商 → 提供商类型」中，「系统内置」下方列出已安装的提供商插件。启用插件版本后即可选择，Codex 插件沿用 Codex 的账号配置，自定义提供商插件使用声明支持的 OpenAI、Claude 或 Gemini 协议。作者可向主仓库提交一份 TOML 申请收录。[官方目录与投稿指南](plugins/catalog/README.md) · [接入独立插件服务](docs/operations/provider-plugin-center.md)
+
 ## API 文档
 
 - Embeddings: [OpenAI compatible `POST /v1/embeddings`](docs/api/embeddings.md)
@@ -120,7 +126,7 @@ Aether Tunnel 是配套的正向代理节点，部署在海外 VPS 上，为墙�
 
 ## 环境变量
 
-- `APP_PORT`：`aether-gateway` 唯一监听端口，固定绑定 `0.0.0.0:${APP_PORT}`
+- `APP_PORT`：`aether-gateway` 唯一监听端口，默认监听 `0.0.0.0`。本机使用时可设置 `AETHER_GATEWAY_LOOPBACK_ONLY=true`，仅监听 `127.0.0.1`。
 - `DATABASE_URL`：PostgreSQL 连接串，例如 `postgresql://USER:PASSWORD@HOST:5432/aether`
 - `AETHER_GATEWAY_DATA_POSTGRES_MIN_CONNECTIONS` / `AETHER_GATEWAY_DATA_POSTGRES_MAX_CONNECTIONS`：数据库连接池手动覆盖值；未配置时 PostgreSQL 按每核 `4` 条自动推导，总池范围为 `32-100`。该预算按进程计算，多实例部署应按数据库连接上限显式分配
 - `AETHER_GATEWAY_DATA_POSTGRES_STATEMENT_TIMEOUT_MS` / `AETHER_GATEWAY_DATA_POSTGRES_LOCK_TIMEOUT_MS`：普通数据库连接的单条 SQL / 锁等待期限，默认 `30000` / `3000` 毫秒，显式 `0` 关闭；不是整个事务总期限。schema 迁移使用独立超时配置，历史 backfill 使用独立连接放宽期限

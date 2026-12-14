@@ -746,6 +746,7 @@ mod tests {
     fn sample_attempt() -> AiStreamAttempt {
         AiStreamAttempt {
             plan: ExecutionPlan {
+                target: Default::default(),
                 request_id: "live-request".to_string(),
                 candidate_id: Some("candidate-live".to_string()),
                 provider_name: Some("Codex".to_string()),

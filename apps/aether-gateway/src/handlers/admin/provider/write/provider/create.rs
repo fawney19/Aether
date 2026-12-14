@@ -185,6 +185,7 @@ pub(crate) async fn build_admin_create_provider_record(
         set_responses_websocket_enabled(&mut config_map, enabled)?;
     }
     validate_responses_websocket_config(&config_map)?;
+    super::validate_plugin_binding(&provider_type, &config_map)?;
     let config = (!config_map.is_empty()).then_some(serde_json::Value::Object(config_map));
     crate::provider_transport::validate_anthropic_compatibility_profile_config(config.as_ref())
         .map_err(|_| "无效的 Anthropic compatibility profile".to_string())?;

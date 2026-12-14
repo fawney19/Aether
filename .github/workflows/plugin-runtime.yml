@@ -1,0 +1,41 @@
+name: Provider plugin runtime
+
+on:
+  pull_request:
+    paths:
+      - "plugins/runtime/**"
+      - "docker-compose.provider-plugins.yml"
+      - ".github/workflows/plugin-runtime.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/runtime/**"
+      - "docker-compose.provider-plugins.yml"
+      - ".github/workflows/plugin-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      GOTOOLCHAIN: go1.26.8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Test the plugin host and distribution tools
+        working-directory: plugins/runtime
+        run: |
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
+      - name: Validate the plugin host and gateway Compose files
+        env:
+          AETHER_PROVIDER_PLUGIN_TOKEN: compose-validation-only
+          AETHER_PLUGIN_REGISTRY_URL: ""
+          DB_PASSWORD: compose-validation-only
+          REDIS_PASSWORD: compose-validation-only
+        run: |
+          docker compose -f plugins/runtime/compose.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.provider-plugins.yml config --no-env-resolution --quiet

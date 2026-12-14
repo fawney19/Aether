@@ -18,6 +18,8 @@ mod materialization_policy;
 mod passthrough;
 mod plan_builders;
 mod pool_scheduler;
+mod plugin_relay;
+pub(crate) use plugin_relay::{bind_http_plan, resolve_provider_target};
 pub(crate) mod pool_scores;
 mod redaction;
 mod report_context;

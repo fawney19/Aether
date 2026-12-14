@@ -51,6 +51,7 @@ fn default_admin_endpoint_max_retries() -> i32 {
 pub(crate) struct AdminProviderEndpointCreateRequest {
     pub(crate) provider_id: String,
     pub(crate) api_format: String,
+    #[serde(default)]
     pub(crate) base_url: String,
     #[serde(default)]
     pub(crate) custom_path: Option<String>,

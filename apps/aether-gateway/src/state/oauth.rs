@@ -3194,6 +3194,7 @@ impl AppState {
             );
         }
         let plan = ExecutionPlan {
+            target: Default::default(),
             request_id: request.request_id.to_string(),
             candidate_id: None,
             provider_name: Some(transport.provider.name.clone()),

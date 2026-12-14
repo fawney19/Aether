@@ -1,0 +1,15 @@
+# 复制到 plugins/catalog/<id>.toml，替换仓库和公钥后提交。
+id = "my-relay"
+kind = "provider"
+provider_type = "custom"
+repository = "https://github.com/your-account/my-relay"
+public_key = "<替换为作者的 Ed25519 原始公钥的标准 Base64 编码>"
+# 实际 formats 写入每个版本的 manifest.json。目录无需固定支持的协议。
+
+name = "My Relay"
+description = "为 Responses 请求提供转发服务。"
+introduction = """
+转发普通 Responses 请求和 SSE 流式响应。
+激活所需版本后，在「提供商管理 → 新增提供商 → 提供商类型 → 已安装插件」选择 My Relay。
+"""
+author = "Your Team"

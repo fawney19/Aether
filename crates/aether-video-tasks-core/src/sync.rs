@@ -281,6 +281,7 @@ pub fn build_internal_finalize_video_plan(
     };
 
     Some(ExecutionPlan {
+        target: Default::default(),
         request_id: context_text("request_id").unwrap_or_else(|| trace_id.to_string()),
         candidate_id: None,
         provider_name: Some(provider_name.clone()),

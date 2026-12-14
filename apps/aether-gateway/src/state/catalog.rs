@@ -616,6 +616,33 @@ impl AppState {
         }
     }
 
+    pub(crate) async fn save_provider_with_endpoints(
+        &self,
+        provider: &provider_catalog::StoredProviderCatalogProvider,
+        create: Option<(Option<i32>, Option<&str>)>,
+        add: &[provider_catalog::StoredProviderCatalogEndpoint],
+        disable: &[String],
+    ) -> Result<Option<provider_catalog::StoredProviderCatalogProvider>, GatewayError> {
+        let protected = self.protect_provider_catalog_provider(provider)?;
+        let add = add.iter().map(|e| self.protect_provider_catalog_endpoint(e))
+            .collect::<Result<Vec<_>, _>>()?;
+        let saved = self.data.save_provider_with_endpoints(&protected, create, &add, disable)
+            .await.map_err(|err| match err {
+                aether_data_contracts::DataLayerError::InvalidInput(ref message)
+                    if message == "routing_group_not_found" =>
+                {
+                    GatewayError::Client {
+                        status: axum::http::StatusCode::NOT_FOUND,
+                        message: "策略分组不存在，请刷新后重试".to_string(),
+                    }
+                }
+                _ => GatewayError::Internal(err.to_string()),
+            })?;
+        let Some(saved) = saved else { return Ok(None) };
+        self.invalidate_provider_routing_caches();
+        self.open_provider_catalog_provider(saved).await.map(Some)
+    }
+
     pub(crate) async fn create_provider_catalog_provider(
         &self,
         provider: &provider_catalog::StoredProviderCatalogProvider,

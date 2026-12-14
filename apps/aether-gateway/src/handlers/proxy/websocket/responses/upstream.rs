@@ -469,6 +469,7 @@ mod tests {
 
     fn sample_decision() -> AiExecutionDecision {
         AiExecutionDecision {
+            target: Default::default(),
             action: "local".to_string(),
             decision_kind: None,
             execution_strategy: None,
