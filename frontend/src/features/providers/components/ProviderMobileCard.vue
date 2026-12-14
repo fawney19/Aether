@@ -1,15 +1,16 @@
 <template>
   <div
-    class="p-4 space-y-3 hover:bg-muted/20 transition-colors cursor-pointer"
+    class="provider-card grid min-w-0 items-center gap-x-3 gap-y-2.5 px-4 py-4 hover:bg-muted/20 transition-colors cursor-pointer"
     @click="$emit('viewDetail', provider.id)"
   >
-    <slot name="scheduling" />
-    <!-- 第一行：名称 + 状态 + 操作 -->
-    <div class="flex items-start justify-between gap-3">
+    <div class="provider-identity flex min-w-0 items-center gap-2">
       <slot name="drag-handle" />
       <div class="flex-1 min-w-0 space-y-0.5">
         <div class="flex items-center gap-1.5">
-          <span class="font-medium text-foreground truncate">{{ provider.name }}</span>
+          <span
+            class="truncate text-sm font-semibold text-foreground"
+            :title="provider.name"
+          >{{ provider.name }}</span>
           <a
             v-if="safeProviderWebsite"
             :href="safeProviderWebsite"
@@ -23,7 +24,7 @@
           </a>
           <Badge
             :variant="provider.is_active ? 'success' : 'secondary'"
-            class="text-xs shrink-0"
+            class="shrink-0 whitespace-nowrap text-xs"
           >
             {{ provider.is_active ? t('ui.enableGlobally') : t('ui.disableGlobally') }}
           </Badge>
@@ -69,61 +70,65 @@
           @click="handleStartEdit"
         >{{ t('ui.addNotes') }}</span>
       </div>
-      <div
-        class="flex items-center gap-0.5 shrink-0"
-        @click.stop
+    </div>
+    <div class="provider-scheduling min-w-0">
+      <slot name="scheduling" />
+    </div>
+    <div
+      class="provider-actions flex items-center gap-0.5 text-muted-foreground"
+      @click.stop
+    >
+      <slot name="group-action" />
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7"
+        :title="t('ui.viewDetails')"
+        @click="$emit('viewDetail', provider.id)"
       >
-        <slot name="group-action" />
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-7 w-7"
-          :title="t('ui.viewDetails')"
-          @click="$emit('viewDetail', provider.id)"
-        >
-          <Eye class="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-7 w-7"
-          :title="t('ui.editProvider')"
-          @click="$emit('editProvider', provider)"
-        >
-          <Edit class="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-7 w-7"
-          :title="t('ui.opsConfiguration')"
-          @click="$emit('openOpsConfig', provider)"
-        >
-          <KeyRound class="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-7 w-7"
-          :title="provider.is_active ? t('ui.disableProviderGlobally') : t('ui.enableProviderGlobally')"
-          :aria-label="provider.is_active ? t('ui.disableProviderGlobally') : t('ui.enableProviderGlobally')"
-          @click="$emit('toggleStatus', provider)"
-        >
-          <Power class="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-7 w-7"
-          @click="$emit('deleteProvider', provider)"
-        >
-          <Trash2 class="h-3.5 w-3.5" />
-        </Button>
-      </div>
+        <Eye class="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7"
+        :title="t('ui.editProvider')"
+        @click="$emit('editProvider', provider)"
+      >
+        <Edit class="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7"
+        :title="t('ui.opsConfiguration')"
+        @click="$emit('openOpsConfig', provider)"
+      >
+        <KeyRound class="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7"
+        :title="provider.is_active ? t('ui.disableProviderGlobally') : t('ui.enableProviderGlobally')"
+        :aria-label="provider.is_active ? t('ui.disableProviderGlobally') : t('ui.enableProviderGlobally')"
+        @click="$emit('toggleStatus', provider)"
+      >
+        <Power class="h-3.5 w-3.5" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-7 w-7"
+        :title="t('ui.deleteProvider')"
+        @click="$emit('deleteProvider', provider)"
+      >
+        <Trash2 class="h-3.5 w-3.5" />
+      </Button>
     </div>
 
-    <!-- 第二行：计费类型 + 余额/配额 + 资源统计 -->
-    <div class="flex flex-wrap items-center gap-3 text-xs">
+    <!-- 计费类型、余额和资源统计 -->
+    <div class="provider-resources flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <Badge
         variant="outline"
         class="text-xs font-normal border-border/50"
@@ -191,10 +196,10 @@
       </span>
     </div>
 
-    <!-- 第三行：端点健康 -->
+    <!-- 端点健康 -->
     <div
       v-if="provider.endpoint_health_details && provider.endpoint_health_details.length > 0"
-      class="grid grid-cols-3 gap-x-3 gap-y-2 max-w-[240px]"
+      class="provider-health grid w-full max-w-[240px] grid-cols-3 gap-x-3 gap-y-2"
     >
       <div
         v-for="endpoint in sortEndpoints(provider.endpoint_health_details)"
@@ -325,3 +330,33 @@ function getCredentialLabel(provider: ProviderWithEndpointsSummary): string {
   return isKeyManagedProviderType(provider.provider_type) ? t('ui.key') : t('ui.account')
 }
 </script>
+
+<style scoped>
+.provider-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container provider-directory (min-width: 32rem) {
+  .provider-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 1.25rem;
+  }
+
+  .provider-identity, .provider-resources, .provider-health {
+    grid-column: 1;
+  }
+
+  .provider-actions, .provider-scheduling {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .provider-actions {
+    grid-row: 1;
+  }
+
+  .provider-scheduling {
+    grid-row: 2;
+  }
+}
+</style>

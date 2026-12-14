@@ -1,7 +1,8 @@
 <template>
   <Teleport to="body">
     <div
-      v-if="isOpen"
+      v-if="isOpen || keepMounted"
+      v-show="isOpen"
       class="fixed inset-0 overflow-hidden pointer-events-none"
       :style="{ zIndex: containerZIndex }"
     >
@@ -37,12 +38,12 @@
           :leave-to-class="isDrawer ? 'translate-x-full' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'"
         >
           <div
-            v-if="isOpen"
+            v-if="isOpen || keepMounted"
             class="relative flex max-h-[100dvh] w-full transform flex-col overflow-hidden border-border bg-background text-left shadow-2xl transition-all pointer-events-auto"
             :style="{ zIndex: contentZIndex }"
             :class="[maxWidthClass, isDrawer ? 'h-full border-l' : 'rounded-t-xl border border-x-0 border-b-0 sm:my-8 sm:w-full sm:max-h-[calc(100dvh-4rem)] sm:rounded-lg sm:border']"
-            role="dialog"
-            aria-modal="true"
+            :role="isOpen ? 'dialog' : undefined"
+            :aria-modal="isOpen || undefined"
             :aria-label="title"
             @click.stop
           >
@@ -107,6 +108,7 @@ import { DIALOG_CONTEXT_KEY } from './context'
 const props = defineProps<{
   open?: boolean
   modelValue?: boolean
+  keepMounted?: boolean // Keep stateful editors connected to their parent while hidden.
   placement?: 'center' | 'right'
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl'
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl'

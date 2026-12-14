@@ -1,132 +1,125 @@
 <template>
-  <div class="px-4 sm:px-6 py-3 sm:py-3.5 border-b border-border/50">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-      <!-- 左侧：标题 -->
-      <div class="flex shrink-0 items-center gap-2">
-        <Button
-          v-if="policyPanelCollapsed !== undefined"
-          variant="ghost"
-          size="icon"
-          class="-ml-2 h-8 w-8 shrink-0"
-          :class="policyPanelCollapsed ? 'text-muted-foreground' : 'text-primary'"
-          :title="policyPanelCollapsed ? t('ui.expandPolicyGroups') : t('ui.collapsePolicyGroups')"
-          :aria-label="policyPanelCollapsed ? t('ui.expandPolicyGroups') : t('ui.collapsePolicyGroups')"
-          :aria-expanded="!policyPanelCollapsed"
-          aria-controls="provider-policy-editor"
-          @click="$emit('togglePolicyPanel')"
-        >
-          <SlidersHorizontal class="h-4 w-4" />
-        </Button>
-        <h3 class="text-sm sm:text-base font-semibold text-foreground">
-          {{ t('ui.providerManagement') }}
-        </h3>
-      </div>
+  <div class="provider-header grid min-h-[65px] items-center gap-x-3 border-b border-border px-4 sm:px-5">
+    <div class="flex min-h-16 min-w-0 items-center gap-2">
+      <h3 class="min-w-0 text-sm font-semibold text-foreground sm:text-base">
+        {{ t('ui.providerManagement') }}
+      </h3>
+      <span
+        v-if="total !== undefined && !loading"
+        class="hidden rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-foreground min-[360px]:inline"
+      >{{ total }}</span>
+    </div>
 
-      <!-- 右侧：操作区 -->
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- 搜索框 -->
-        <div class="relative">
-          <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70 z-10 pointer-events-none" />
-          <Input
-            id="provider-search"
-            :model-value="searchQuery"
-            type="text"
-            :placeholder="t('ui.searchProviders')"
-            class="w-32 sm:w-44 pl-8 pr-3 h-8 text-sm bg-muted/30 border-border/50 focus:border-primary/50 transition-colors"
-            @update:model-value="$emit('update:searchQuery', $event)"
-          />
-        </div>
-
-        <!-- API 格式筛选 -->
-        <div class="xl:hidden">
-          <Select
-            :model-value="filterApiFormat"
-            @update:model-value="$emit('update:filterApiFormat', $event)"
-          >
-            <SelectTrigger class="w-20 sm:w-28 h-8 text-xs border-border/60">
-              <SelectValue :placeholder="t('ui.allFormats')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="fmt in apiFormatFilters"
-                :key="fmt.value"
-                :value="fmt.value"
-              >
-                {{ fmt.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <!-- 模型筛选 -->
-        <div
-          v-if="showModelFilter !== false"
-          class="xl:hidden"
-        >
-          <Select
-            :model-value="filterModel"
-            @update:model-value="$emit('update:filterModel', $event)"
-          >
-            <SelectTrigger class="w-20 sm:w-36 h-8 text-xs border-border/60">
-              <SelectValue :placeholder="t('ui.allModels')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="model in modelFilters"
-                :key="model.value"
-                :value="model.value"
-              >
-                {{ model.label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <!-- 重置筛选 -->
-        <Button
-          v-if="hasActiveFilters"
-          variant="ghost"
-          size="icon"
-          class="h-8 w-8"
-          :title="t('ui.resetFilters')"
-          @click="$emit('resetFilters')"
-        >
-          <FilterX class="w-3.5 h-3.5" />
-        </Button>
-
-        <div class="hidden sm:block h-4 w-px bg-border" />
-
-        <!-- 操作按钮 -->
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-8 w-8"
-          :title="t('ui.batchProcessProviders')"
-          :disabled="loading"
-          @click="$emit('batchProcess')"
-        >
-          <Users class="w-3.5 h-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="h-8 w-8"
-          :title="t('ui.addProvider')"
-          @click="$emit('addProvider')"
-        >
-          <Plus class="w-3.5 h-3.5" />
-        </Button>
-        <RefreshButton
-          :loading="loading"
-          @click="$emit('refresh')"
+    <div
+      v-if="hasProviders || hasActiveFilters"
+      class="provider-filters flex min-w-0 items-center gap-2"
+    >
+      <!-- 搜索框 -->
+      <div class="relative min-w-0 flex-1">
+        <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70 z-10 pointer-events-none" />
+        <Input
+          id="provider-search"
+          :model-value="searchQuery"
+          type="search"
+          :aria-label="t('ui.searchProviders')"
+          :placeholder="t('ui.searchProviders')"
+          class="h-9 w-full rounded-lg bg-background pl-8 pr-2 text-sm"
+          @update:model-value="$emit('update:searchQuery', $event)"
         />
       </div>
+
+      <!-- API 格式筛选 -->
+      <div class="provider-format-filter">
+        <Select
+          :model-value="filterApiFormat"
+          @update:model-value="$emit('update:filterApiFormat', $event)"
+        >
+          <SelectTrigger
+            class="h-9 w-28 rounded-lg bg-background px-2.5 text-xs shadow-none"
+            :aria-label="t('ui.filterApiFormat')"
+          >
+            <SelectValue :placeholder="t('ui.allFormats')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="fmt in apiFormatFilters"
+              :key="fmt.value"
+              :value="fmt.value"
+            >
+              {{ fmt.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <!-- 模型筛选 -->
+      <div
+        v-if="showModelFilter !== false"
+        class="provider-format-filter"
+      >
+        <Select
+          :model-value="filterModel"
+          @update:model-value="$emit('update:filterModel', $event)"
+        >
+          <SelectTrigger class="h-9 w-28 rounded-lg px-2.5 text-xs shadow-none">
+            <SelectValue :placeholder="t('ui.allModels')" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="model in modelFilters"
+              :key="model.value"
+              :value="model.value"
+            >
+              {{ model.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <!-- 重置筛选 -->
+      <Button
+        v-if="hasActiveFilters"
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 rounded-lg"
+        :title="t('ui.resetFilters')"
+        @click="$emit('resetFilters')"
+      >
+        <FilterX class="w-3.5 h-3.5" />
+      </Button>
+    </div>
+
+    <div class="provider-actions -mr-1 flex items-center gap-1 text-foreground">
+      <Button
+        v-if="hasProviders"
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 rounded-lg"
+        :title="t('ui.batchProcessProviders')"
+        :disabled="loading || total === 0"
+        @click="$emit('batchProcess')"
+      >
+        <Users class="h-4 w-4" />
+      </Button>
+      <RefreshButton
+        :loading="loading"
+        @click="$emit('refresh')"
+      />
+      <Button
+        v-if="hasProviders"
+        size="icon"
+        class="ml-1 h-8 w-8 rounded-lg"
+        :title="t('ui.addProvider')"
+        @click="$emit('addProvider')"
+      >
+        <Plus class="h-4 w-4" />
+      </Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Search, Plus, FilterX, SlidersHorizontal, Users } from 'lucide-vue-next'
+import { Search, Plus, FilterX, Users } from 'lucide-vue-next'
 import Button from '@/components/ui/button.vue'
 import Input from '@/components/ui/input.vue'
 import Select from '@/components/ui/select.vue'
@@ -139,7 +132,8 @@ import type { FilterOption } from '@/features/providers/composables/useProviderF
 import { useI18n } from '@/i18n'
 
 withDefaults(defineProps<{
-  policyPanelCollapsed?: boolean
+  hasProviders?: boolean
+  total?: number
   searchQuery: string
   filterApiFormat: string
   showModelFilter?: boolean
@@ -148,10 +142,9 @@ withDefaults(defineProps<{
   modelFilters: FilterOption[]
   hasActiveFilters: boolean
   loading: boolean
-}>(), { showModelFilter: true, policyPanelCollapsed: undefined })
+}>(), { showModelFilter: true, hasProviders: true, total: undefined })
 
 defineEmits<{
-  'togglePolicyPanel': []
   'update:searchQuery': [value: string]
   'update:filterApiFormat': [value: string]
   'update:filterModel': [value: string]
@@ -164,3 +157,42 @@ defineEmits<{
 const { t } = useI18n()
 
 </script>
+
+<style scoped>
+.provider-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.provider-filters {
+  grid-area: 2 / 1 / auto / -1;
+  padding-bottom: 1rem;
+}
+
+@container provider-directory (min-width: 40rem) {
+  .provider-header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .provider-filters {
+    grid-area: auto;
+    width: clamp(17rem, 46cqi, 22rem);
+    padding-bottom: 0;
+  }
+
+  .provider-actions {
+    grid-column: -2;
+  }
+}
+
+@container provider-directory (min-width: 40rem) and (max-width: 48rem) {
+  .provider-filters:lang(en) {
+    width: 15rem;
+  }
+}
+
+@container provider-directory (min-width: 64rem) {
+  .provider-format-filter {
+    display: none;
+  }
+}
+</style>

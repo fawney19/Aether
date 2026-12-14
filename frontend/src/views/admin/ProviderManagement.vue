@@ -1,7 +1,6 @@
 <template>
   <ProviderSchedulingView
     ref="schedulingWorkspace"
-    v-slot="{ panelCollapsed, togglePanel }"
     :provider-revision="providerRevision"
     @inspect-provider="openProviderDrawer"
     @context-change="updateSchedulingContext"
@@ -25,11 +24,10 @@
       <!-- 提供商表格 -->
       <Card
         variant="default"
-        class="flex-1"
+        class="provider-directory flex min-w-0 flex-1 flex-col bg-transparent"
       >
         <!-- 标题和操作栏 -->
         <ProviderTableHeader
-          :policy-panel-collapsed="panelCollapsed"
           :search-query="searchQuery"
           :filter-api-format="filterApiFormat"
           filter-model="all"
@@ -38,7 +36,8 @@
           :model-filters="[]"
           :has-active-filters="hasActiveFilters"
           :loading="loading"
-          @toggle-policy-panel="togglePanel"
+          :has-providers="providers.length > 0"
+          :total="total"
           @update:search-query="searchQuery = $event"
           @update:filter-api-format="filterApiFormat = $event"
           @reset-filters="resetFilters"
@@ -50,26 +49,25 @@
         <!-- 加载状态 -->
         <div
           v-if="loading"
-          class="flex items-center justify-center py-12"
+          class="flex min-h-80 flex-1 items-center justify-center py-12"
         >
           <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
         </div>
 
         <!-- 空状态 -->
-        <div
+        <ProviderEmptyState
           v-else-if="displayedProviders.length === 0"
-          class="contents"
-        >
-          <ProviderEmptyState
-            :has-active-filters="hasActiveFilters"
-            @reset-filters="resetFilters"
-          />
-        </div>
+          :has-active-filters="hasActiveFilters"
+          :load-failed="loadFailed"
+          @reset-filters="resetFilters"
+          @add-provider="openAddProviderDialog"
+          @retry="loadProviders"
+        />
 
         <!-- 桌面端表格 -->
         <div
           v-else
-          class="hidden xl:block overflow-x-auto"
+          class="provider-table hidden"
         >
           <Table>
             <TableHeader>
@@ -77,17 +75,17 @@
                 <TableHead class="w-px px-2 text-center">
                   <span class="sr-only">{{ t('ui.priority565d646') }}</span>
                 </TableHead>
-                <TableHead class="w-[18%] min-w-[200px]">
+                <TableHead class="w-[18%] min-w-[170px]">
                   {{ t('nav.providers') }}
                 </TableHead>
-                <TableHead class="w-[20%] min-w-[180px]">
+                <TableHead class="w-[20%] min-w-[140px]">
                   {{ t('guide.nav.advanced.balanceMonitor') }}
                 </TableHead>
                 <TableHead class="w-[12%] min-w-[100px] text-center">
                   {{ t('ui.resourceStats') }}
                 </TableHead>
                 <SortableTableHead
-                  class="w-[22%] min-w-[240px]"
+                  class="w-[22%] min-w-[210px]"
                   column-key="api_format"
                   :sortable="false"
                   :filter-active="filterApiFormat !== 'all'"
@@ -185,7 +183,7 @@
         <!-- 移动端卡片列表 -->
         <div
           v-if="!loading && displayedProviders.length > 0"
-          class="xl:hidden divide-y divide-border/40"
+          class="provider-cards divide-y divide-border"
         >
           <ProviderMobileCard
             v-for="provider in displayedProviders"
@@ -244,6 +242,7 @@
         <!-- 分页 -->
         <Pagination
           v-if="!loading && total > 0"
+          class="mt-auto rounded-b-2xl"
           :current="currentPage"
           :total="total"
           :page-size="pageSize"
@@ -414,6 +413,7 @@ function showLegacyError(err: unknown, fallback: string, title = t('ui.error')) 
 
 // 状态
 const loading = ref(false)
+const loadFailed = ref(false)
 const providers = ref<ProviderWithEndpointsSummary[]>([])
 let providersRequestId = 0
 const providerDialogOpen = ref(false)
@@ -708,6 +708,7 @@ const maxProviderPriority = computed(() => {
 async function loadProviders(options: { cacheTtlMs?: number } = {}) {
   const requestId = ++providersRequestId
   loading.value = true
+  loadFailed.value = false
   try {
     const response = await getProvidersSummary({ page: 1, page_size: 10_000 }, {
       cacheTtlMs: options.cacheTtlMs ?? 0,
@@ -735,6 +736,7 @@ async function loadProviders(options: { cacheTtlMs?: number } = {}) {
     loadBalances(providers.value)
   } catch (err: unknown) {
     if (requestId !== providersRequestId) return
+    loadFailed.value = providers.value.length === 0
     showLegacyError(err, t('ui.failedToLoadProviderList'))
   } finally {
     if (requestId === providersRequestId) {
@@ -932,3 +934,20 @@ onUnmounted(() => {
   stopTick()
 })
 </script>
+
+<style scoped>
+.provider-directory {
+  container: provider-directory / inline-size;
+}
+
+/* The navigation rail and policy editor both change the space left for the table. */
+@container provider-directory (min-width: 64rem) {
+  .provider-table {
+    display: block;
+  }
+
+  .provider-cards {
+    display: none;
+  }
+}
+</style>

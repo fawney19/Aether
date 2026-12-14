@@ -1,7 +1,8 @@
 <template>
   <section
     :class="[
-      layout === 'config-only' ? 'config-only-editor space-y-2' : 'space-y-4',
+      layout === 'config-only' ? 'config-only-editor' : 'space-y-4',
+      { 'policy-dialog': dialog, 'space-y-2': layout === 'config-only' && !dialog },
       { 'config-only-editor--sidebar': layout === 'config-only' && sidebar },
     ]"
   >
@@ -44,7 +45,21 @@
         <slot name="toolbar-leading" />
       </div>
       <div class="scheduling-toolbar__scope min-w-0 space-y-1.5">
-        <span class="flex h-6 items-center text-xs font-medium text-muted-foreground">{{ t('ui.modelConfiguration') }}</span>
+        <div
+          v-if="dialog"
+          class="flex items-center gap-1 text-sm font-medium"
+        >
+          {{ t('nav.routing') }}
+          <HelpHint
+            :label="t('nav.routing')"
+            :text="schedulingDescription"
+            portal
+          />
+        </div>
+        <span
+          v-else
+          class="flex h-6 items-center text-xs font-medium text-muted-foreground"
+        >{{ t('ui.modelConfiguration') }}</span>
         <div
           role="group"
           :aria-label="t('ui.schedulingScope')"
@@ -58,9 +73,9 @@
             :aria-label="mode.label"
             :aria-pressed="scopeMode === mode.value"
             :disabled="disabled"
-            @click="setScopeMode(mode.value)"
+            @click="chooseScope(mode.value)"
           >
-            {{ mode.value === 'all' ? t('ui.globalConfiguration') : mode.label }}
+            {{ !dialog && mode.value === 'all' ? t('ui.globalConfiguration') : mode.label }}
           </button>
         </div>
       </div>
@@ -92,10 +107,51 @@
     </div>
 
     <div
-      v-if="layout === 'config-only' && scopeMode === 'all' && selectedEntry"
-      class="min-w-0 space-y-1.5 border-t border-border/50 pt-2"
+      v-if="dialog && modelNotice"
+      role="status"
+      class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2 text-xs"
     >
-      <div class="flex h-6 items-center gap-1 text-xs font-medium text-muted-foreground">
+      <span class="min-w-0 flex-1">
+        {{ modelNotice }}
+      </span>
+      <a
+        v-if="!loadingModels && !modelsError"
+        :href="modelManagementUrl"
+        target="_blank"
+        rel="noopener"
+        class="inline-flex items-center gap-1 font-medium hover:underline"
+      >
+        {{ t('nav.modelManagement') }}
+        <ExternalLink class="size-3" />
+      </a>
+      <Button
+        v-if="!loadingModels"
+        variant="ghost"
+        size="sm"
+        class="h-7 gap-1 px-1.5 text-xs"
+        :disabled="disabled"
+        :aria-label="t('ui.refresh')"
+        @click="emit('reload-models')"
+      >
+        <RefreshCw class="size-3" />{{ t('ui.refresh') }}
+      </Button>
+    </div>
+    <p
+      v-if="dialog && scopeMode === 'all' && initiallyScoped && selectedModelsDraft"
+      class="mt-2 flex items-start gap-1.5 text-xs leading-5 text-muted-foreground"
+      role="status"
+    >
+      <Info class="mt-0.5 size-4 shrink-0 text-primary" />
+      {{ t('ui.removeModelRulesOnSave') }}
+    </p>
+    <div
+      v-if="layout === 'config-only' && scopeMode === 'all' && selectedEntry"
+      :class="dialog ? 'mt-3' : 'min-w-0 space-y-1.5 border-t border-border/50 pt-2'"
+    >
+      <div
+        v-if="!dialog"
+        class="flex h-6 items-center gap-1 text-xs font-medium text-muted-foreground"
+      >
         <span>{{ t('nav.routing') }}</span>
         <HelpHint
           :label="t('nav.routing')"
@@ -106,18 +162,36 @@
       <div
         role="group"
         :aria-label="t('nav.routing')"
-        class="scheduling-switch w-full grid-cols-3"
+        :class="dialog ? 'strategy-list' : 'scheduling-switch w-full grid-cols-3'"
       >
         <button
           v-for="mode in schedulingModes"
           :key="mode.value"
           type="button"
-          class="scheduling-switch__option"
+          :class="dialog ? 'strategy-choice' : 'scheduling-switch__option'"
+          :aria-label="mode.label"
+          :aria-description="dialog ? mode.description : undefined"
           :aria-pressed="selectedEntry.schedulingMode === mode.value"
           :disabled="disabled"
           @click="updateEntry(selectedEntry.id, { schedulingMode: mode.value })"
         >
-          {{ mode.label }}
+          <template v-if="dialog">
+            <component
+              :is="mode.icon"
+              class="size-[18px] shrink-0"
+            />
+            <span class="text-sm font-medium">{{ mode.label }}</span>
+            <span class="strategy-description text-xs leading-5 text-muted-foreground">{{ mode.description }}</span>
+            <Check
+              v-if="selectedEntry.schedulingMode === mode.value"
+              aria-hidden="true"
+              class="choice-indicator size-4"
+              :stroke-width="2.5"
+            />
+          </template>
+          <template v-else>
+            {{ mode.label }}
+          </template>
         </button>
       </div>
     </div>
@@ -127,30 +201,58 @@
       :disabled="disabled"
       :inert="disabled"
       class="min-w-0 space-y-2 border-t border-border/50 pt-2"
+      :class="{ 'mt-3': dialog }"
     >
       <div
+        v-if="dialog"
+        class="flex flex-wrap items-center justify-between gap-2 pt-1"
+      >
+        <span class="text-xs leading-5 text-muted-foreground">
+          {{ t('ui.otherModelStrategy', { mode: schedulingModeLabel(defaultMode) }) }}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-8 gap-1 px-2 text-xs"
+          :disabled="!canAddEntry"
+          :title="addEntryHint"
+          :aria-label="t('ui.addSchedulingConfiguration')"
+          @click="addEntry"
+        >
+          <Plus class="size-4" />{{ t('ui.addRule') }}
+        </Button>
+      </div>
+      <div
+        ref="ruleList"
         role="group"
         :aria-label="t('ui.modelSchedulingConfiguration')"
-        class="divide-y divide-border/60 border-b border-border/60"
+        :class="dialog ? 'space-y-2' : 'divide-y divide-border/60 border-b border-border/60'"
       >
         <section
           v-for="(entry, index) in entries"
           :key="entry.id"
           class="min-w-0"
+          :class="{ 'model-rule': dialog, 'model-rule--selected': dialog && selectedEntryId === entry.id }"
           :aria-label="t('ui.schedulingConfigurationValue', { value: index + 1 })"
         >
           <div class="flex min-w-0 items-center">
             <button
               type="button"
               class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
-              :class="selectedEntryId === entry.id ? 'text-primary' : 'text-foreground'"
+              :class="selectedEntryId === entry.id && !dialog ? 'text-primary' : 'text-foreground'"
               :aria-label="t('ui.selectSchedulingConfigurationValue', { value: index + 1 })"
               :aria-pressed="selectedEntryId === entry.id"
-              :aria-expanded="expandedId === entry.id"
+              :aria-expanded="dialog ? undefined : expandedId === entry.id"
+              :title="dialog ? t('ui.selectRuleForPriority') : undefined"
               :disabled="disabled"
-              @click="toggleEntry(entry.id)"
+              @click="dialog ? selectEntry(entry.id) : toggleEntry(entry.id)"
             >
+              <span
+                v-if="dialog"
+                class="rule-number"
+              >{{ index + 1 }}</span>
               <ChevronRight
+                v-else
                 class="h-3.5 w-3.5 shrink-0 transition-transform"
                 :class="expandedId === entry.id ? 'rotate-90' : ''"
               />
@@ -158,10 +260,14 @@
                 class="min-w-0 flex-1 truncate font-medium"
                 :title="entry.scope === 'selected' ? entry.models.join('、') : t('ui.defaultConfiguration')"
               >{{ scopeSummary(entry) }}</span>
-              <span class="shrink-0 text-muted-foreground">{{ schedulingModeLabel(entry.schedulingMode) }}</span>
+              <span
+                v-if="!dialog"
+                class="shrink-0 text-muted-foreground"
+              >{{ schedulingModeLabel(entry.schedulingMode) }}</span>
             </button>
             <RoutingModelSelectionPopover
               v-if="entry.scope === 'selected'"
+              :show-label="dialog"
               :open="editingModelsId === entry.id"
               :model-value="entry.models"
               :models="globalModels"
@@ -187,7 +293,7 @@
             </Button>
           </div>
           <div
-            v-if="selectedEntryId === entry.id && expandedId === entry.id"
+            v-if="!dialog && selectedEntryId === entry.id && expandedId === entry.id"
             role="region"
             :aria-label="t('ui.applicableModelsForThisConfiguration')"
             class="min-w-0 px-1 pb-2"
@@ -222,10 +328,13 @@
             </p>
           </div>
           <div
-            v-if="selectedEntryId === entry.id && expandedId === entry.id"
-            class="min-w-0 space-y-1.5 px-1 pb-3 pt-1"
+            v-if="dialog || (selectedEntryId === entry.id && expandedId === entry.id)"
+            :class="dialog ? 'min-w-0' : 'min-w-0 space-y-1.5 px-1 pb-3 pt-1'"
           >
-            <div class="flex h-6 items-center gap-1 text-xs font-medium text-muted-foreground">
+            <div
+              v-if="!dialog"
+              class="flex h-6 items-center gap-1 text-xs font-medium text-muted-foreground"
+            >
               <span>{{ t('nav.routing') }}</span>
               <HelpHint
                 :label="t('nav.routing')"
@@ -243,6 +352,9 @@
                 :key="mode.value"
                 type="button"
                 class="scheduling-switch__option"
+                :aria-label="mode.label"
+                :aria-description="mode.description"
+                :title="mode.description"
                 :aria-pressed="entry.schedulingMode === mode.value"
                 :disabled="disabled"
                 @click="updateEntry(entry.id, { schedulingMode: mode.value })"
@@ -254,6 +366,7 @@
         </section>
       </div>
       <Button
+        v-if="!dialog"
         type="button"
         variant="ghost"
         size="sm"
@@ -440,6 +553,8 @@ const props = defineProps<{
   disabled?: boolean
   layout?: 'embedded' | 'config-only'
   sidebar?: boolean
+  dialog?: boolean
+  hidden?: boolean
   initialSelection?: {
     id?: string | null
     scope: SchedulingPolicy['scope']
@@ -464,8 +579,8 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 
-import { computed, ref, watch } from 'vue'
-import { ChevronRight, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
+import { Check, ChevronRight, DatabaseZap, ExternalLink, Info, ListOrdered, Plus, RefreshCw, Split, Trash2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui'
 import HelpHint from '@/components/common/HelpHint.vue'
 import type { GlobalModelResponse } from '@/api/global-models'
@@ -486,11 +601,23 @@ const scopeModes = [
   { value: 'all' as const, get label() { return t('ui.allModels') } },
   { value: 'selected' as const, get label() { return t('ui.perModelRouting') } },
 ]
-const schedulingModes: Array<{ value: RoutingSchedulingMode; label: string }> = [
-  { value: 'cache_affinity', get label() { return t('ui.cacheAffinity951ca1e') } },
-  { value: 'load_balance', get label() { return t('ui.loadBalancing9550295') } },
-  { value: 'fixed_order', get label() { return t('ui.fixedOrder2d32d74') } },
-]
+const schedulingModes = [
+  {
+    value: 'cache_affinity', icon: DatabaseZap,
+    get label() { return t('ui.cacheAffinity951ca1e') },
+    get description() { return t('ui.cacheAffinitySummary') },
+  },
+  {
+    value: 'load_balance', icon: Split,
+    get label() { return t('ui.loadBalancing9550295') },
+    get description() { return t('ui.loadBalancingSummary') },
+  },
+  {
+    value: 'fixed_order', icon: ListOrdered,
+    get label() { return t('ui.fixedOrder2d32d74') },
+    get description() { return t('ui.fixedOrderSummary') },
+  },
+] as const
 const entries = ref(readSchedulingPolicies(props.config))
 const initialSelection = props.initialSelection
 const initialSelectedEntry = entries.value.find(entry => entry.id === initialSelection?.id)
@@ -502,13 +629,28 @@ const initialSelectedEntry = entries.value.find(entry => entry.id === initialSel
 const config = computed(() => normalizeRoutingGroupConfig(props.config))
 const layout = computed(() => props.layout ?? 'embedded')
 const selectedEntryId = ref<string | null>(initialSelectedEntry?.id ?? null)
-const scopeMode = ref<SchedulingPolicy['scope']>(entries.value.some(entry => entry.scope === 'selected') ? 'selected' : 'all')
+const initiallyScoped = entries.value.some(entry => entry.scope === 'selected')
+const scopeMode = ref<SchedulingPolicy['scope']>(initiallyScoped ? 'selected' : 'all')
+const ruleList = ref<HTMLElement | null>(null)
+const modelManagementUrl = `${import.meta.env.BASE_URL}admin/models`
+const requestedModels = ref(false)
+const modelNotice = computed(() => {
+  if (!requestedModels.value && scopeMode.value !== 'selected') return ''
+  if (props.loadingModels) return t('ui.loadingGlobalModels')
+  if (props.modelsError) return props.modelsError
+  if (!props.globalModels.length) return t('ui.noActiveSchedulingModels')
+  return ''
+})
 let allModelsDraft: SchedulingPolicy[] | null = null
 let selectedModelsDraft: SchedulingPolicy[] | null = null
+let lastRuleId: string | null = null
+let newRule: { id: string; previousId: string | null; config: RoutingGroupConfig } | null = null
 const fallbackScheduling = {
   priority_mode: 'provider' as const,
   scheduling_mode: props.config.default_policy.scheduling_mode,
 }
+const defaultMode = computed(() => entries.value.find(entry => entry.scope === 'all')?.schedulingMode
+  ?? fallbackScheduling.scheduling_mode)
 const expandedId = ref<string | null>(initialSelectedEntry?.id ?? null)
 const editingModelsId = ref<string | null>(null)
 const validationError = computed(() => validateSchedulingPolicies(entries.value))
@@ -578,7 +720,25 @@ function selectEntry(id: string): void {
 
 function setModelEditorOpen(id: string, open: boolean): void {
   if (!open) {
-    if (editingModelsId.value === id) editingModelsId.value = null
+    if (editingModelsId.value !== id) return
+    editingModelsId.value = null
+    if (newRule?.id === id) {
+      const previous = newRule
+      newRule = null
+      if (!entries.value.find(entry => entry.id === id)?.models.length) {
+        // Dismissing an empty new rule restores the exact draft and directory target.
+        if (entries.value.length === 1 && allModelsDraft) {
+          entries.value = allModelsDraft
+          scopeMode.value = 'all'
+          selectedModelsDraft = null
+        } else {
+          entries.value = entries.value.filter(entry => entry.id !== id)
+        }
+        selectedEntryId.value = previous.previousId
+        expandedId.value = previous.previousId
+        emit('update:config', previous.config)
+      }
+    }
     return
   }
   if (props.disabled) return
@@ -596,6 +756,11 @@ defineExpose({ updateSelectedPolicy, selectEntry })
 
 watch(validationError, error => emit('validity-change', !error), { immediate: true })
 watch([selectedEntry, entries, scopeMode], emitSelection, { immediate: true, deep: true })
+watch(() => props.hidden, hidden => {
+  if (!hidden) return
+  requestedModels.value = false
+  if (editingModelsId.value) setModelEditorOpen(editingModelsId.value, false)
+})
 
 function schedulingModeLabel(mode: RoutingSchedulingMode): string {
   return schedulingModes.find(item => item.value === mode)?.label ?? mode
@@ -636,11 +801,35 @@ function publish(): void {
   }, entries.value))
 }
 
+function openRulePicker(id: string, previousId: string | null): void {
+  newRule = { id, previousId, config: props.config }
+  editingModelsId.value = id
+  void nextTick(() => {
+    ruleList.value?.querySelector('.model-rule--selected')?.scrollIntoView?.({ block: 'nearest' })
+  })
+}
+
+function chooseScope(scope: SchedulingPolicy['scope']): void {
+  if (props.disabled) return
+  requestedModels.value = Boolean(props.dialog && scope === 'selected')
+  // An empty catalog must not turn a valid global draft into an invalid model rule.
+  if (requestedModels.value && modelNotice.value && !selectedModelsDraft) return
+  const firstRule = props.dialog && scopeMode.value === 'all' && scope === 'selected' && !selectedModelsDraft
+  const previousId = selectedEntryId.value
+  setScopeMode(scope)
+  if (firstRule && selectedEntryId.value) {
+    openRulePicker(selectedEntryId.value, previousId)
+  }
+}
+
 function setScopeMode(scope: SchedulingPolicy['scope']): void {
   if (props.disabled || scopeMode.value === scope) return
   editingModelsId.value = null
   if (scopeMode.value === 'all') allModelsDraft = entries.value
-  else selectedModelsDraft = entries.value
+  else {
+    selectedModelsDraft = entries.value
+    lastRuleId = selectedEntryId.value
+  }
 
   const saved = scope === 'all' ? allModelsDraft : selectedModelsDraft
   if (saved) {
@@ -656,8 +845,11 @@ function setScopeMode(scope: SchedulingPolicy['scope']): void {
     }]
   }
   scopeMode.value = scope
-  expandedId.value = entries.value[0]?.id ?? null
-  selectedEntryId.value = entries.value[0]?.id ?? null
+  const restored = props.dialog && scope === 'selected' && saved
+    ? entries.value.find(entry => entry.id === lastRuleId)
+    : null
+  selectedEntryId.value = restored?.id ?? entries.value[0]?.id ?? null
+  expandedId.value = selectedEntryId.value
   publish()
 }
 
@@ -680,12 +872,14 @@ function updateEntry(id: string, patch: Partial<SchedulingPolicy>): void {
 
 function addEntry(): void {
   if (!canAddEntry.value) return
+  const previousId = selectedEntryId.value
   editingModelsId.value = null
   const entry = createSchedulingPolicy(props.config)
   entries.value.push(entry)
   selectedEntryId.value = entry.id
   expandedId.value = entry.id
   publish()
+  if (props.dialog) openRulePicker(entry.id, previousId)
 }
 
 function removeEntry(id: string): void {
@@ -821,7 +1015,138 @@ function removeEntry(id: string): void {
   cursor: not-allowed;
 }
 
+.policy-dialog .scheduling-toolbar__scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.policy-dialog .scheduling-toolbar__scope > * {
+  margin: 0;
+}
+
+.policy-dialog .scheduling-toolbar__scope .scheduling-switch {
+  width: auto;
+  min-width: min(13rem, 100%);
+}
+
+.policy-dialog .scheduling-switch__option {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding-inline: 0.625rem;
+  color: var(--policy-caption, var(--muted-foreground));
+}
+
+.policy-dialog .scheduling-switch {
+  background: var(--muted);
+  border-color: transparent;
+}
+
+.policy-dialog .scheduling-switch__option:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--background) 50%, transparent);
+  color: var(--foreground);
+}
+
+.policy-dialog .scheduling-switch .scheduling-switch__option[aria-pressed='true'] {
+  color: var(--card-foreground);
+  background: color-mix(in oklab, var(--background) 75%, var(--popover));
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
+}
+
+.policy-dialog [aria-pressed='true'][aria-expanded] > svg {
+  color: var(--primary);
+}
+
+.strategy-list {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.strategy-choice {
+  display: grid;
+  grid-template-columns: auto minmax(5rem, auto) minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  text-align: left;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.strategy-choice > svg {
+  color: var(--policy-caption, var(--muted-foreground));
+}
+
+.strategy-choice[aria-pressed='false']:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+  border-color: var(--input);
+}
+
+.strategy-choice[aria-pressed='true'] {
+  color: var(--card-foreground);
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
+  border-color: color-mix(in oklab, var(--primary) 65%, var(--border));
+}
+
+.strategy-choice[aria-pressed='true'] > svg {
+  color: var(--primary);
+}
+
+.model-rule {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.625rem 0.625rem;
+}
+
+.rule-number {
+  flex-shrink: 0;
+  min-width: 1.25rem;
+  padding: 0.125rem;
+  border-radius: 0.375rem;
+  background: var(--muted);
+  text-align: center;
+}
+
+.model-rule--selected {
+  border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+}
+
+.model-rule--selected .rule-number {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+@media (max-width: 639px) {
+  .strategy-choice {
+    grid-template-columns: auto minmax(0, 1fr) 1rem;
+    row-gap: 0.125rem;
+  }
+
+  .strategy-choice > svg {
+    grid-row: 1 / 3;
+  }
+
+  .strategy-description {
+    grid-area: 2 / 2;
+  }
+
+  .choice-indicator {
+    grid-column: 3;
+  }
+
+  .policy-dialog .scheduling-switch__option {
+    padding-inline: 0.25rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .strategy-choice,
   .scheduling-switch__option {
     transition: none;
   }

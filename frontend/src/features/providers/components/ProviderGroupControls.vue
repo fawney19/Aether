@@ -1,7 +1,7 @@
 <template>
   <div
     class="flex items-center text-xs"
-    :class="showPriority ? 'flex-wrap gap-x-4 gap-y-2 rounded-lg bg-muted/30 px-2.5 py-2' : 'justify-center'"
+    :class="showPriority ? 'flex-wrap gap-x-3 gap-y-1' : 'justify-center'"
     @click.stop
     @mousedown.stop
     @pointerdown.stop
@@ -20,8 +20,9 @@
       />
     </label>
     <Badge
-      :variant="enabled ? 'success' : 'secondary'"
+      :variant="enabled ? 'outline' : 'secondary'"
       class="whitespace-nowrap text-xs"
+      :class="enabled ? 'text-primary' : ''"
     >
       {{ enabled ? t('ui.enabledInGroup') : t('ui.disabledInGroup') }}
     </Badge>

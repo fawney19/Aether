@@ -11,7 +11,7 @@
     </div>
     <div
       class="grid min-w-0 gap-3"
-      :class="sidebar ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2'"
+      :class="sidebar ? 'grid-cols-1 min-[480px]:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'"
     >
       <label
         class="min-w-0 space-y-1.5"
@@ -19,6 +19,7 @@
       >
         <span>{{ t('ui.globalMaximumFailovers') }}</span>
         <Input
+          :class="{ 'rounded-lg bg-transparent': sidebar }"
           :model-value="modelValue.max_transfer_count"
           :disabled="disabled"
           type="number"
@@ -34,6 +35,7 @@
       >
         <span>{{ t('ui.globalMaximumFailoverTimeSeconds') }}</span>
         <Input
+          :class="{ 'rounded-lg bg-transparent': sidebar }"
           :model-value="modelValue.max_transfer_timeout_seconds"
           :disabled="disabled"
           type="number"

@@ -133,7 +133,6 @@ vi.mock('@/features/providers/components/ProviderSchedulingView.vue', async () =
         const groupId = computed(() => typeof route.query.group === 'string' ? route.query.group : 'group-a')
         const config = shallowRef<RoutingGroupConfig>(createEmptyRoutingGroupConfig())
         const selectedPolicyIndex = ref(0)
-        const panelCollapsed = ref(false)
         watch(groupId, id => { config.value = workspace.groups[id] ?? createEmptyRoutingGroupConfig(); selectedPolicyIndex.value = 0 }, { immediate: true })
         const policies = computed(() => readSchedulingPolicies(config.value))
         const activePolicy = computed(() => {
@@ -175,13 +174,13 @@ vi.mock('@/features/providers/components/ProviderSchedulingView.vue', async () =
           refreshGroups: workspace.refreshGroups,
           ensureSaved: workspace.ensureSaved,
         })
-        return () => h('section', { 'data-scheduling-group': groupId.value, 'data-panel-collapsed': String(panelCollapsed.value) }, [
+        return () => h('section', { 'data-scheduling-group': groupId.value }, [
           h('button', {
             'data-inspect-scheduled-provider': '',
             onClick: () => emit('inspect-provider', 'provider-1'),
           }, '查看调度提供商'),
           ...policies.value.map((_entry, index) => h('button', { 'data-select-policy': index, onClick: () => { selectedPolicyIndex.value = index } }, `配置 ${index + 1}`)),
-          slots.default?.({ panelCollapsed: panelCollapsed.value, togglePanel: () => { panelCollapsed.value = !panelCollapsed.value } }),
+          slots.default?.(),
         ])
       },
     }),
@@ -305,23 +304,6 @@ afterEach(() => {
 })
 
 describe('ProviderManagement provider directory', () => {
-  it('toggles the policy panel from the provider management header', async () => {
-    const root = await mountView()
-    const panel = root.querySelector<HTMLElement>('[data-scheduling-group]')!
-    const collapse = findButton(root, '收起策略分组')
-    expect(panel.dataset.panelCollapsed).toBe('false')
-    expect(collapse.getAttribute('aria-controls')).toBe('provider-policy-editor')
-    expect(collapse.getAttribute('aria-expanded')).toBe('true')
-    collapse.click()
-    await settle()
-    expect(panel.dataset.panelCollapsed).toBe('true')
-    const expand = findButton(root, '展开策略分组')
-    expect(expand.getAttribute('aria-expanded')).toBe('false')
-    expand.click()
-    await settle()
-    expect(panel.dataset.panelCollapsed).toBe('false')
-  })
-
   it('filters and paginates the current search locally', async () => {
     apiMocks.getProvidersSummary.mockResolvedValue({ items: Array.from({ length: 30 }, (_, index) => createProvider({ id: `provider-${index + 1}` })), total: 30 })
     const root = await mountView()
@@ -391,11 +373,42 @@ describe('ProviderManagement provider directory', () => {
     resolveRequest({ items: [], total: 0 })
     await settle()
     expect(root.querySelector('[data-provider-sort-id]')).toBeNull()
-    expect(root.textContent).toContain('暂无提供商，点击右上角添加')
+    expect(root.textContent).toContain('暂无提供商')
     expect(findButton(root, '刷新').disabled).toBe(false)
+    expect(root.querySelector('#provider-search')).toBeNull()
+    const add = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === '新增提供商')
+    add!.click()
+    await settle()
+    expect(root.querySelector('[data-routing-group-id="group-a"]')).not.toBeNull()
   })
 
+  it('clears a search with no matches without reloading the directory', async () => {
+    const root = await mountView()
+    const search = root.querySelector<HTMLInputElement>('#provider-search')!
+    search.value = 'no-such-provider'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    expect(root.textContent).toContain('未找到匹配的提供商')
+    expect(root.textContent).not.toContain('暂无提供商')
+    const clear = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === '清除筛选')
+    clear!.click()
+    await settle()
+    expect(search.value).toBe('')
+    expect(providerOrder(root)).toEqual(['provider-1'])
+    expect(apiMocks.getProvidersSummary).toHaveBeenCalledOnce()
+  })
 
+  it('retries an initial failure without suggesting a new provider', async () => {
+    apiMocks.getProvidersSummary.mockRejectedValueOnce(new Error('offline'))
+    const root = await mountView()
+    expect(root.textContent).toContain('加载提供商列表失败')
+    expect(root.textContent).not.toContain('暂无提供商')
+    const retry = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === '重新加载')
+    retry!.click()
+    await settle()
+    expect(providerOrder(root)).toEqual(['provider-1'])
+    expect(apiMocks.getProvidersSummary).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('ProviderManagement group directory', () => {

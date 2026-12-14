@@ -1,446 +1,549 @@
 <template>
   <section
     class="min-w-0"
+    :inert="settingsOpen"
     :aria-label="t('ui.providerSchedulingWorkspace')"
   >
     <div
-      class="grid min-w-0 items-stretch transition-[grid-template-columns,gap] duration-200 ease-out motion-reduce:transition-none"
-      :class="panelCollapsed ? 'gap-0 xl:grid-cols-[0px_minmax(0,1fr)]' : 'gap-4 xl:grid-cols-[400px_minmax(0,1fr)]'"
+      v-if="groupTabs.length || (!loading && !loadingError)"
+      class="group-navigation -mt-2 mb-5 flex min-w-0 items-center gap-3"
     >
-      <Transition
-        name="policy-panel"
-        @before-enter="setPanelHeight($event, true)"
-        @enter="setPanelHeight($event, false)"
-        @before-leave="setPanelHeight($event, false)"
-        @leave="setPanelHeight($event, true)"
-        @after-enter="clearPanelHeight"
-        @after-leave="clearPanelHeight"
-        @enter-cancelled="clearPanelHeight"
-        @leave-cancelled="clearPanelHeight"
-      >
-        <aside
-          v-show="!panelCollapsed"
-          id="provider-policy-editor"
-          class="flex min-w-0 flex-col gap-3 xl:min-h-0 xl:[contain:size]"
-          :aria-label="t('ui.policyGroupSettings')"
-          :inert="panelCollapsed"
-        >
-          <Card
-            class="flex min-w-0 flex-1 flex-col xl:h-0 xl:min-h-full"
-            :aria-label="t('ui.policyGroupsAndSchedulingConfiguration')"
-          >
-            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 px-3 py-3 sm:py-3.5">
-              <h3 class="sr-only">
-                {{ t('ui.policyGroups') }}
-              </h3>
-              <Select
-                :model-value="selectedValue"
-                :disabled="busy"
-                @update:model-value="changeGroup"
-              >
-                <SelectTrigger
-                  class="h-8 min-w-0 flex-1 px-3 text-sm"
-                  :title="draft?.name || t('ui.selectPolicyGroup')"
-                  :aria-label="t('ui.currentSchedulingPolicy')"
-                >
-                  <span class="min-w-0 truncate">
-                    <SelectValue :placeholder="loading ? t('ui.loadingGroups') : t('ui.selectPolicyGroup')" />
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem
-                    v-if="isNewDraft"
-                    value="new"
-                  >
-                    {{ t('ui.createPolicy') }}
-                  </SelectItem>
-                  <SelectItem
-                    v-for="group in groups"
-                    :key="group.id"
-                    :value="group.id"
-                  >
-                    {{ group.name }}{{ group.is_system_default ? " " + t('ui.defaulte99c9aa') : '' }}{{ !group.enabled ? " " + t('ui.disabled9868d7d') : '' }}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <div class="flex shrink-0 items-center gap-0.5">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8"
-                  :disabled="busy || isNewDraft"
-                  :title="t('ui.createGroup')"
-                  :aria-label="t('ui.createPolicy')"
-                  @click="openCreate"
-                >
-                  <Plus class="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  v-if="draft?.id"
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8 text-muted-foreground hover:text-destructive"
-                  :disabled="busy"
-                  :title="t('ui.deletePolicyGroup')"
-                  :aria-label="t('ui.deletePolicy')"
-                  @click="deleteDialogOpen = true"
-                >
-                  <Trash2 class="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  v-if="draft"
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8"
-                  :class="{ 'text-primary': draft.is_system_default }"
-                  :disabled="busy"
-                  :title="draft.is_system_default ? t('ui.removeAsSystemDefaultTakesEffectAfterSaving') : t('ui.setAsSystemDefaultTakesEffectAfterSaving')"
-                  :aria-label="t('ui.setAsSystemDefault')"
-                  :aria-pressed="draft.is_system_default"
-                  @click="draft.is_system_default = !draft.is_system_default"
-                >
-                  <Star
-                    class="h-3.5 w-3.5"
-                    :class="{ 'fill-current': draft.is_system_default }"
-                  />
-                </Button>
-                <Button
-                  v-if="draft"
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8"
-                  :class="{ 'text-primary': draftDirty }"
-                  :disabled="!canSaveDraft"
-                  :title="saving ? t('ui.saving6bdb443') : billingMultiplierError ?? (!routingSchedulingValid ? t('ui.selectTheApplicableModelsFirst') : draftDirty ? t('ui.saveChanges') : t('ui.saved1bd91a7'))"
-                  :aria-label="t('ui.saveScheduling')"
-                  :aria-busy="saving"
-                  @click="saveDraft"
-                >
-                  <Save
-                    class="h-3.5 w-3.5"
-                    :class="{ 'animate-pulse': saving }"
-                  />
-                </Button>
-              </div>
-            </div>
-            <div class="min-h-0 flex-1 xl:overflow-y-auto">
-              <div
-                v-if="draft"
-                ref="groupMetadata"
-                class="min-w-0 space-y-2 border-b border-border/50 p-3"
-                :aria-label="t('ui.groupInformation')"
-                :inert="busy"
-              >
-                <div class="flex min-w-0 items-center gap-2">
-                  <label class="block min-w-0 flex-1">
-                    <span class="sr-only">{{ t('ui.policyName') }}</span>
-                    <Input
-                      v-model="draft.name"
-                      size="sm"
-                      class="min-w-0"
-                      :aria-label="t('ui.policyName')"
-                      :placeholder="t('ui.groupName')"
-                      :disabled="busy"
-                    />
-                  </label>
-                  <label class="flex shrink-0 items-center gap-1 text-xs">
-                    <span>{{ t('ui.enablef4f0ead') }}</span>
-                    <Switch
-                      v-model="draft.enabled"
-                      :disabled="busy"
-                      :aria-label="t('ui.enablePolicy')"
-                    />
-                  </label>
-                </div>
-                <div class="flex min-w-0 items-center justify-between gap-3">
-                  <label class="flex min-w-0 items-center gap-2 text-xs">
-                    <span class="shrink-0">{{ t('ui.groupMultiplier') }}</span>
-                    <Input
-                      :model-value="billingMultiplierInput"
-                      type="number"
-                      min="0"
-                      step="any"
-                      size="sm"
-                      class="w-24 min-w-0"
-                      :aria-label="t('ui.groupMultiplier')"
-                      :aria-invalid="Boolean(billingMultiplierError)"
-                      :aria-describedby="billingMultiplierError ? 'group-billing-multiplier-error' : undefined"
-                      :disabled="busy"
-                      @update:model-value="updateBillingMultiplier"
-                    />
-                    <span class="shrink-0 text-muted-foreground">{{ t('ui.multiplierSuffix') }}</span>
-                  </label>
-                  <label class="flex shrink-0 items-center gap-1 text-xs">
-                    <span>{{ t('ui.visibleToUsers') }}</span>
-                    <Switch
-                      v-model="draft.config_json.user_visible"
-                      :disabled="busy"
-                      :aria-label="t('ui.visibleToUsers')"
-                    />
-                  </label>
-                </div>
-                <p
-                  v-if="billingMultiplierError"
-                  id="group-billing-multiplier-error"
-                  class="text-xs text-destructive"
-                >
-                  {{ billingMultiplierError }}
-                </p>
-              </div>
-              <RoutingSchedulingPolicyEditor
-                v-if="draft"
-                :key="draftGeneration"
-                ref="routingSchedulingPolicyEditor"
-                :config="draft.config_json"
-                :initial-selection="initialSchedulingSelection ?? undefined"
-                :refresh-revision="providerRevision"
-                :global-models="globalModels"
-                :loading-models="loadingGlobalModels"
-                :models-error="globalModelsError"
-                :disabled="busy"
-                :aria-busy="saving"
-                class="p-3"
-                :aria-label="t('ui.policySchedulingConfiguration')"
-                layout="config-only"
-                sidebar
-                @update:config="updateDraftConfig"
-                @validity-change="routingSchedulingValid = $event"
-                @selection-change="activePolicy = $event"
-                @reload-models="loadGlobalModels()"
-                @inspect-provider="emit('inspect-provider', $event)"
-              />
-
-              <div
-                v-if="draft"
-                class="min-w-0"
-                :inert="busy"
-              >
-                <section
-                  class="min-w-0 border-t border-border/50"
-                  :inert="busy"
-                >
-                  <button
-                    type="button"
-                    class="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
-                    :aria-expanded="advancedOpen"
-                    :aria-label="t('ui.advancedSettings')"
-                    @click="advancedOpen = !advancedOpen"
-                  >
-                    <span class="text-sm font-medium">{{ t('ui.advancedSettings') }}</span>
-                    <ChevronRight
-                      class="h-4 w-4 shrink-0 text-muted-foreground transition-transform"
-                      :class="{ 'rotate-90': advancedOpen }"
-                    />
-                  </button>
-                  <div
-                    v-show="advancedOpen"
-                    class="min-w-0 space-y-4 px-3 pb-3"
-                  >
-                    <section class="min-w-0 space-y-2">
-                      <div>
-                        <h3 class="text-sm font-medium">
-                          {{ t('ui.systemConfiguration') }}
-                        </h3>
-                      </div>
-                      <div class="grid min-w-0 grid-cols-1 gap-2">
-                        <div
-                          class="order-1 flex min-w-0 min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-2 text-xs"
-                          data-testid="keep-priority-on-conversion"
-                        >
-                          <div class="flex min-w-0 items-center gap-1.5">
-                            <span class="font-medium">{{ t('ui.keepPriorityOnFormatConversion') }}</span>
-                            <HelpHint
-                              portal
-                              :label="t('ui.keepPriorityOnFormatConversion')"
-                              :text="t('ui.whenEnabledCandidatesRequiringApiFormatConversionAreNotRanked')"
-                            />
-                          </div>
-                          <Switch
-                            :model-value="keepPriorityOnConversion"
-                            :disabled="saving"
-                            :aria-label="t('ui.keepPriorityOnFormatConversion')"
-                            @update:model-value="updateKeepPriorityOnConversion"
-                          />
-                        </div>
-                        <div
-                          class="order-1 flex min-w-0 min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-2 text-xs"
-                          data-testid="strict-format-conversion"
-                        >
-                          <div class="flex min-w-0 items-center gap-1.5">
-                            <span class="font-medium">{{ t('ui.strictFormatConversion') }}</span>
-                            <HelpHint
-                              portal
-                              :label="t('ui.strictFormatConversion')"
-                              :text="t('ui.strictFormatConversionHelp')"
-                            />
-                          </div>
-                          <Switch
-                            :model-value="draft.config_json.default_policy.strict_format_conversion"
-                            :disabled="saving"
-                            :aria-label="t('ui.strictFormatConversion')"
-                            @update:model-value="updateExecutionPolicy('strict_format_conversion', $event)"
-                          />
-                        </div>
-                        <div
-                          class="order-3 flex min-w-0 min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-2 text-xs"
-                          data-testid="cf-heartbeat"
-                        >
-                          <div class="flex min-w-0 items-center gap-1.5">
-                            <span class="font-medium">{{ t('ui.cfKeepalive') }}</span>
-                            <HelpHint
-                              portal
-                              :label="t('ui.cfKeepalive')"
-                              :text="t('ui.forSynchronousImageGenerationAndStandardNonStreamingTextFailures')"
-                            />
-                          </div>
-                          <Switch
-                            :model-value="cfHeartbeat"
-                            :disabled="saving"
-                            :aria-label="t('ui.cfKeepalive')"
-                            @update:model-value="updateExecutionPolicy('enable_cf_heartbeat', $event)"
-                          />
-                        </div>
-                        <div
-                          class="order-2 flex min-w-0 min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-2 text-xs"
-                          data-testid="cyber-continue-failover"
-                        >
-                          <div class="flex min-w-0 items-center gap-1.5">
-                            <span class="font-medium">{{ t('ui.failOverOnCyberErrors') }}</span>
-                            <HelpHint
-                              portal
-                              :label="t('ui.failOverOnCyberErrors')"
-                              :text="t('ui.continueFailoverIfACyberPolicyErrorOccursBeforeThe')"
-                            />
-                          </div>
-                          <Switch
-                            :model-value="cyberContinueFailover"
-                            :disabled="saving"
-                            :aria-label="t('ui.failOverOnCyberErrors')"
-                            @update:model-value="updateExecutionPolicy('cyber_continue_failover', $event)"
-                          />
-                        </div>
-                        <div
-                          class="order-5 flex min-w-0 min-h-10 items-center justify-between gap-2 rounded-md border border-border/60 px-2 py-2 text-xs"
-                          data-testid="cancel-on-client-disconnect"
-                        >
-                          <div class="flex min-w-0 items-center gap-1.5">
-                            <span class="font-medium">{{ t('ui.abortImmediatelyOnClientCancellation') }}</span>
-                            <HelpHint
-                              portal
-                              :label="t('ui.abortImmediatelyOnClientCancellation')"
-                              :text="t('ui.offByDefaultAfterClientCancellationOrDisconnectionTheServer')"
-                            />
-                          </div>
-                          <Switch
-                            :model-value="cancelOnClientDisconnect"
-                            :disabled="saving"
-                            :aria-label="t('ui.abortImmediatelyOnClientCancellation')"
-                            @update:model-value="updateExecutionPolicy('cancel_on_client_disconnect', $event)"
-                          />
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                </section>
-                <section class="min-w-0 border-t border-border/50">
-                  <button
-                    type="button"
-                    class="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
-                    :aria-expanded="failoverOpen"
-                    :aria-label="t('ui.failover')"
-                    @click="failoverOpen = !failoverOpen"
-                  >
-                    <span class="text-sm font-medium">{{ t('ui.failover') }}</span>
-                    <ChevronRight
-                      class="h-4 w-4 shrink-0 text-muted-foreground transition-transform"
-                      :class="{ 'rotate-90': failoverOpen }"
-                    />
-                  </button>
-                  <div
-                    v-show="failoverOpen"
-                    class="min-w-0 px-3 pb-3"
-                  >
-                    <RoutingFailoverPolicyEditor
-                      :key="draftGeneration"
-                      ref="routingFailoverPolicyEditor"
-                      :model-value="draft.config_json.default_policy"
-                      :disabled="saving"
-                      sidebar
-                      @update:model-value="updateRoutingFailoverPolicy"
-                      @pending-change="routingFailoverPending = $event"
-                    >
-                      <template #limits-extra>
-                        <label
-                          class="min-w-0 space-y-1.5 text-xs"
-                          data-testid="sticky-key-attempts"
-                        >
-                          <span>{{ t('ui.errorRetryCount') }}</span>
-                          <Input
-                            :model-value="invalidStickyKeyInput ?? stickyKeyAttempts"
-                            type="number"
-                            min="0"
-                            :max="MAX_STICKY_KEY_ATTEMPTS"
-                            :aria-invalid="invalidStickyKeyInput !== null"
-                            :aria-describedby="invalidStickyKeyInput !== null ? 'sticky-key-attempts-error' : undefined"
-                            :disabled="saving"
-                            :aria-label="t('ui.errorRetryCount')"
-                            @update:model-value="updateStickyKeyAttempts"
-                          />
-                          <span v-if="invalidStickyKeyInput !== null" id="sticky-key-attempts-error" class="text-destructive" role="alert">
-                            {{ t('ui.invalidStickyKeyAttempts') }}
-                          </span>
-                        </label>
-                      </template>
-                    </RoutingFailoverPolicyEditor>
-                  </div>
-                </section>
-              </div>
-              <div
-                v-if="saveConflict"
-                role="alert"
-                class="m-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
-              >
-                <span>{{ t('ui.theGroupWasUpdatedByAnotherOperationYourChangesHave') }}</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  :disabled="busy"
-                  :aria-label="t('ui.reloadGroup')"
-                  @click="reloadCurrentGroup"
-                >
-                  {{ t('ui.reloadGroup') }}
-                </Button>
-              </div>
-              <div
-                v-if="!draft"
-                class="p-8 text-center"
-              >
-                <p class="text-sm text-muted-foreground">
-                  {{ emptyMessage }}
-                </p>
-                <Button
-                  v-if="!loading"
-                  variant="outline"
-                  class="mt-4"
-                  @click="loadingError ? refreshGroups() : groups.length ? openGroup(defaultGroupId) : openCreate()"
-                >
-                  {{ loadingError ? t('ui.reload') : groups.length ? t('ui.openDefaultGroup') : t('ui.createPolicyGroup') }}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        </aside>
-      </Transition>
       <div
-        class="min-w-0 xl:col-start-2"
-        :aria-label="t('ui.providerDirectory')"
+        v-if="groupTabs.length"
+        ref="groupTabList"
+        role="tablist"
+        :aria-label="t('ui.policyGroups')"
+        class="scrollbar-thin flex min-w-0 items-center gap-5 overflow-x-auto sm:gap-7"
       >
-        <slot
-          :panel-collapsed="panelCollapsed"
-          :toggle-panel="togglePanel"
-        />
+        <button
+          v-for="(tab, index) in groupTabs"
+          :id="`provider-group-tab-${tab.id}`"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          aria-controls="provider-group-panel"
+          :aria-selected="selectedValue === tab.id"
+          :tabindex="selectedValue === tab.id || (!selectedValue && index === 0) ? 0 : -1"
+          :disabled="busy"
+          :title="tab.isDefault ? `${tab.name} ${t('ui.defaulte99c9aa')}` : tab.name"
+          class="group-tab relative inline-flex h-11 max-w-full shrink-0 items-center gap-2 px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 aria-selected:text-foreground"
+          @click="changeGroup(tab.id)"
+          @keydown="navigateTabs($event, index, 'groups')"
+        >
+          <Star
+            v-if="tab.isDefault"
+            aria-hidden="true"
+            class="h-3.5 w-3.5 shrink-0 fill-current text-primary"
+          />
+          <span class="max-w-56 truncate">{{ tab.name }}</span>
+          <span
+            v-if="tab.isDefault"
+            class="sr-only"
+          >{{ ' ' + t('ui.defaulte99c9aa') }}</span>
+          <span
+            v-if="!tab.enabled"
+            class="shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+          >{{ ' ' + t('ui.disabled9868d7d') }}</span>
+          <span
+            v-if="selectedValue === tab.id && draftDirty"
+            class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+            :title="t('ui.unsavedChanges')"
+          />
+        </button>
+      </div>
+      <div class="ml-auto flex shrink-0 items-center gap-1">
+        <Button
+          v-if="draft?.id"
+          variant="ghost"
+          class="h-9 gap-1.5 rounded-lg px-2 font-medium text-muted-foreground hover:text-primary"
+          :disabled="busy"
+          :aria-label="t('ui.policyConfiguration')"
+          :title="t('ui.policyConfiguration')"
+          aria-haspopup="dialog"
+          @click="settingsOpen = true"
+        >
+          <SlidersHorizontal class="h-4 w-4" />
+          <span class="hidden sm:inline">{{ t('ui.policyConfiguration') }}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          class="h-9 shrink-0 gap-1.5 rounded-lg px-2 font-medium text-muted-foreground hover:text-primary"
+          :disabled="busy || isNewDraft"
+          :title="t('ui.createGroup')"
+          :aria-label="t('ui.createPolicy')"
+          @click="openCreate"
+        >
+          <Plus class="h-4 w-4" />
+          <span class="hidden sm:inline">{{ t('ui.createGroup') }}</span>
+        </Button>
+        <Button
+          v-if="draft?.id && draftDirty && !settingsOpen"
+          size="sm"
+          class="ml-1 gap-1.5 px-2 sm:px-3"
+          :disabled="busy"
+          :aria-label="t('ui.saveChanges')"
+          :title="t('ui.saveChanges')"
+          @click="saveDraft"
+        >
+          <Save class="h-4 w-4" />
+          <span class="hidden sm:inline">{{ t('ui.saveChanges') }}</span>
+        </Button>
       </div>
     </div>
+    <div
+      id="provider-group-panel"
+      :role="selectedValue ? 'tabpanel' : undefined"
+      :aria-labelledby="selectedValue ? `provider-group-tab-${selectedValue}` : undefined"
+      class="min-w-0"
+    >
+      <div
+        v-if="!draft"
+        class="p-8 text-center"
+      >
+        <p class="text-sm text-muted-foreground">
+          {{ emptyMessage }}
+        </p>
+        <Button
+          v-if="!loading"
+          variant="outline"
+          class="mt-4"
+          @click="loadingError ? refreshGroups() : groups.length ? openGroup(defaultGroupId) : openCreate()"
+        >
+          {{ loadingError ? t('ui.reload') : groups.length ? t('ui.openDefaultGroup') : t('ui.createPolicyGroup') }}
+        </Button>
+      </div>
+      <div
+        class="min-w-0"
+        :aria-label="t('ui.providerDirectory')"
+      >
+        <slot />
+      </div>
+    </div>
+
+    <!-- The directory updates the selected model's policy even when the dialog is closed. -->
+    <Dialog
+      :open="settingsOpen"
+      :title="isNewDraft ? t('ui.createGroup') : t('ui.policyConfiguration')"
+      :persistent="busy || deleteDialogOpen"
+      size="3xl"
+      keep-mounted
+      no-padding
+      @update:open="closeSettings"
+    >
+      <template #header>
+        <header class="policy-header flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
+          <span class="hidden size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground sm:flex">
+            <SlidersHorizontal class="size-[18px]" />
+          </span>
+          <h2 class="shrink-0 text-base font-semibold sm:text-lg">
+            {{ isNewDraft ? t('ui.createGroup') : t('ui.policyConfiguration') }}
+          </h2>
+          <span
+            v-if="activeSection !== 'basic'"
+            class="hidden min-w-0 truncate text-sm text-muted-foreground sm:block"
+          >{{ draft?.name }}</span>
+          <label
+            v-if="draft"
+            class="ml-auto flex shrink-0 cursor-pointer items-center gap-2 text-sm"
+          >
+            <span>{{ draft.enabled ? t('ui.enableddfb8022') : t('ui.disabled') }}</span>
+            <Switch
+              v-model="draft.enabled"
+              :disabled="busy"
+              :aria-label="t('ui.enablePolicy')"
+            />
+          </label>
+          <span class="h-4 w-px bg-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            class="size-8 shrink-0 rounded-lg text-muted-foreground"
+            :disabled="busy"
+            :aria-label="t('ui.close')"
+            @click="closeSettings"
+          >
+            <X class="size-4" />
+          </Button>
+        </header>
+      </template>
+      <div
+        v-if="draft"
+        id="provider-policy-editor"
+        class="policy-workspace"
+        :aria-label="t('ui.policyGroupsAndSchedulingConfiguration')"
+      >
+        <div
+          ref="settingsTabList"
+          role="tablist"
+          class="policy-tabs"
+          :aria-orientation="wideSettings ? 'vertical' : 'horizontal'"
+          :aria-label="t('ui.policyConfiguration')"
+        >
+          <button
+            v-for="(section, index) in settingsSections"
+            :id="`policy-tab-${section.id}`"
+            :key="section.id"
+            type="button"
+            role="tab"
+            class="policy-tab"
+            :aria-label="section.label"
+            :aria-selected="activeSection === section.id"
+            :aria-controls="`policy-panel-${section.id}`"
+            :tabindex="activeSection === section.id ? 0 : -1"
+            @click="activeSection = section.id"
+            @keydown="navigateTabs($event, index, 'settings')"
+          >
+            <component
+              :is="section.icon"
+              class="hidden size-4 shrink-0 sm:block"
+            />
+            {{ section.label }}
+            <span
+              v-if="section.invalid"
+              class="size-1.5 shrink-0 rounded-full bg-[var(--color-error)]"
+              :title="section.invalid"
+            />
+          </button>
+        </div>
+        <section
+          v-show="activeSection === 'basic'"
+          id="policy-panel-basic"
+          class="policy-panel"
+          role="tabpanel"
+          aria-labelledby="policy-tab-basic"
+        >
+          <div
+            ref="groupMetadata"
+            class="min-w-0 space-y-4 border-b border-border pb-4"
+            :aria-label="t('ui.groupInformation')"
+            :inert="busy"
+          >
+            <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(6rem,30%)] items-end gap-4">
+              <label class="min-w-0 space-y-1.5 text-sm font-medium text-foreground">
+                <span>{{ t('ui.policyName') }}</span>
+                <Input
+                  v-model="draft.name"
+                  size="sm"
+                  class="h-9 min-w-0 rounded-lg bg-transparent font-normal"
+                  :aria-label="t('ui.policyName')"
+                  :placeholder="t('ui.groupName')"
+                  :disabled="busy"
+                />
+              </label>
+              <label class="min-w-0 space-y-1.5 text-sm font-medium text-foreground">
+                <span>{{ t('ui.groupMultiplier') }}</span>
+                <span class="relative block">
+                  <Input
+                    :model-value="billingMultiplierInput"
+                    type="number"
+                    min="0"
+                    step="any"
+                    size="sm"
+                    class="h-9 min-w-0 rounded-lg bg-transparent pr-7 font-normal tabular-nums"
+                    :aria-label="t('ui.groupMultiplier')"
+                    :aria-invalid="Boolean(billingMultiplierError)"
+                    :aria-describedby="billingMultiplierError ? 'group-billing-multiplier-error' : undefined"
+                    :disabled="busy"
+                    @update:model-value="updateBillingMultiplier"
+                  />
+                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{{ t('ui.multiplierSuffix') }}</span>
+                </span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-foreground">
+              <label class="flex cursor-pointer items-center gap-2">
+                <span>{{ t('ui.visibleToUsers') }}</span>
+                <Switch
+                  v-model="draft.config_json.user_visible"
+                  :disabled="busy"
+                  :aria-label="t('ui.visibleToUsers')"
+                />
+              </label>
+              <Button
+                variant="ghost"
+                class="h-8 gap-1.5 rounded-lg px-2 text-[13px] font-medium"
+                :disabled="busy"
+                :title="draft.is_system_default ? t('ui.removeAsSystemDefaultTakesEffectAfterSaving') : t('ui.setAsSystemDefaultTakesEffectAfterSaving')"
+                :aria-label="t('ui.setAsSystemDefault')"
+                :aria-pressed="draft.is_system_default"
+                @click="draft.is_system_default = !draft.is_system_default"
+              >
+                <Star
+                  class="h-4 w-4"
+                  :class="draft.is_system_default ? 'fill-current text-primary' : 'text-muted-foreground'"
+                />
+                {{ draft.is_system_default ? t('ui.systemDefault') : t('ui.setAsSystemDefault') }}
+              </Button>
+            </div>
+            <p
+              v-if="billingMultiplierError"
+              id="group-billing-multiplier-error"
+              class="text-xs text-destructive"
+            >
+              {{ billingMultiplierError }}
+            </p>
+          </div>
+          <RoutingSchedulingPolicyEditor
+            :key="draftGeneration"
+            ref="routingSchedulingPolicyEditor"
+            :config="draft.config_json"
+            :initial-selection="initialSchedulingSelection ?? undefined"
+            :refresh-revision="providerRevision"
+            :global-models="globalModels"
+            :loading-models="loadingGlobalModels"
+            :models-error="globalModelsError"
+            :disabled="busy"
+            :hidden="!settingsOpen || activeSection !== 'basic'"
+            :aria-busy="saving"
+            class="mt-5"
+            dialog
+            :aria-label="t('ui.policySchedulingConfiguration')"
+            layout="config-only"
+            sidebar
+            @update:config="updateDraftConfig"
+            @validity-change="routingSchedulingValid = $event"
+            @selection-change="activePolicy = $event"
+            @reload-models="loadGlobalModels()"
+            @inspect-provider="emit('inspect-provider', $event)"
+          />
+        </section>
+        <section
+          v-show="activeSection === 'advanced'"
+          id="policy-panel-advanced"
+          class="policy-panel"
+          role="tabpanel"
+          aria-labelledby="policy-tab-advanced"
+          :inert="busy"
+        >
+          <div class="divide-y divide-border">
+            <div
+              class="flex items-center justify-between gap-4 py-4 text-sm first:pt-0 last:pb-0"
+              data-testid="keep-priority-on-conversion"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium">{{ t('ui.keepPriorityOnFormatConversion') }}</span>
+                  <HelpHint
+                    portal
+                    :label="t('ui.keepPriorityOnFormatConversion')"
+                    :text="t('ui.whenEnabledCandidatesRequiringApiFormatConversionAreNotRanked')"
+                  />
+                </div>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{ t('ui.formatConversionPrioritySummary') }}
+                </p>
+              </div>
+              <Switch
+                :model-value="keepPriorityOnConversion"
+                :disabled="saving"
+                :aria-label="t('ui.keepPriorityOnFormatConversion')"
+                @update:model-value="updateKeepPriorityOnConversion"
+              />
+            </div>
+            <div
+              class="flex items-center justify-between gap-4 py-4 text-sm first:pt-0 last:pb-0"
+              data-testid="strict-format-conversion"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium">{{ t('ui.strictFormatConversion') }}</span>
+                  <HelpHint
+                    portal
+                    :label="t('ui.strictFormatConversion')"
+                    :text="t('ui.strictFormatConversionHelp')"
+                  />
+                </div>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{ t('ui.strictConversionSummary') }}
+                </p>
+              </div>
+              <Switch
+                :model-value="draft.config_json.default_policy.strict_format_conversion"
+                :disabled="saving"
+                :aria-label="t('ui.strictFormatConversion')"
+                @update:model-value="updateExecutionPolicy('strict_format_conversion', $event)"
+              />
+            </div>
+            <div
+              class="flex items-center justify-between gap-4 py-4 text-sm first:pt-0 last:pb-0"
+              data-testid="cf-heartbeat"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium">{{ t('ui.cfKeepalive') }}</span>
+                  <HelpHint
+                    portal
+                    :label="t('ui.cfKeepalive')"
+                    :text="t('ui.forSynchronousImageGenerationAndStandardNonStreamingTextFailures')"
+                  />
+                </div>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{ t('ui.heartbeatSummary') }}
+                </p>
+              </div>
+              <Switch
+                :model-value="cfHeartbeat"
+                :disabled="saving"
+                :aria-label="t('ui.cfKeepalive')"
+                @update:model-value="updateExecutionPolicy('enable_cf_heartbeat', $event)"
+              />
+            </div>
+            <div
+              class="flex items-center justify-between gap-4 py-4 text-sm first:pt-0 last:pb-0"
+              data-testid="cyber-continue-failover"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium">{{ t('ui.failOverOnCyberErrors') }}</span>
+                  <HelpHint
+                    portal
+                    :label="t('ui.failOverOnCyberErrors')"
+                    :text="t('ui.continueFailoverIfACyberPolicyErrorOccursBeforeThe')"
+                  />
+                </div>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{ t('ui.cyberFailoverSummary') }}
+                </p>
+              </div>
+              <Switch
+                :model-value="cyberContinueFailover"
+                :disabled="saving"
+                :aria-label="t('ui.failOverOnCyberErrors')"
+                @update:model-value="updateExecutionPolicy('cyber_continue_failover', $event)"
+              />
+            </div>
+            <div
+              class="flex items-center justify-between gap-4 py-4 text-sm first:pt-0 last:pb-0"
+              data-testid="cancel-on-client-disconnect"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-medium">{{ t('ui.abortImmediatelyOnClientCancellation') }}</span>
+                  <HelpHint
+                    portal
+                    :label="t('ui.abortImmediatelyOnClientCancellation')"
+                    :text="t('ui.offByDefaultAfterClientCancellationOrDisconnectionTheServer')"
+                  />
+                </div>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{ t('ui.clientCancellationSummary') }}
+                </p>
+              </div>
+              <Switch
+                :model-value="cancelOnClientDisconnect"
+                :disabled="saving"
+                :aria-label="t('ui.abortImmediatelyOnClientCancellation')"
+                @update:model-value="updateExecutionPolicy('cancel_on_client_disconnect', $event)"
+              />
+            </div>
+          </div>
+        </section>
+        <section
+          v-show="activeSection === 'failover'"
+          id="policy-panel-failover"
+          class="policy-panel"
+          role="tabpanel"
+          aria-labelledby="policy-tab-failover"
+          :inert="busy"
+        >
+          <RoutingFailoverPolicyEditor
+            :key="draftGeneration"
+            ref="routingFailoverPolicyEditor"
+            :model-value="draft.config_json.default_policy"
+            :disabled="saving"
+            sidebar
+            @update:model-value="updateRoutingFailoverPolicy"
+            @pending-change="routingFailoverPending = $event"
+          >
+            <template #limits-extra>
+              <label
+                class="min-w-0 space-y-1.5 text-xs"
+                data-testid="sticky-key-attempts"
+              >
+                <span>{{ t('ui.errorRetryCount') }}</span>
+                <Input
+                  :model-value="invalidStickyKeyInput ?? stickyKeyAttempts"
+                  class="rounded-lg bg-transparent"
+                  type="number"
+                  min="0"
+                  :max="MAX_STICKY_KEY_ATTEMPTS"
+                  :aria-invalid="invalidStickyKeyInput !== null"
+                  :aria-describedby="invalidStickyKeyInput !== null ? 'sticky-key-attempts-error' : undefined"
+                  :disabled="saving"
+                  :aria-label="t('ui.errorRetryCount')"
+                  @update:model-value="updateStickyKeyAttempts"
+                />
+                <span
+                  v-if="invalidStickyKeyInput !== null"
+                  id="sticky-key-attempts-error"
+                  class="text-destructive"
+                  role="alert"
+                >
+                  {{ t('ui.invalidStickyKeyAttempts') }}
+                </span>
+              </label>
+            </template>
+          </RoutingFailoverPolicyEditor>
+        </section>
+      </div>
+      <div
+        v-if="saveConflict"
+        role="alert"
+        class="m-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
+      >
+        <span>{{ t('ui.theGroupWasUpdatedByAnotherOperationYourChangesHave') }}</span>
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="busy"
+          :aria-label="t('ui.reloadGroup')"
+          @click="reloadCurrentGroup"
+        >
+          {{ t('ui.reloadGroup') }}
+        </Button>
+      </div>
+      <template #footer>
+        <div class="policy-actions flex w-full min-w-0 items-center gap-2">
+          <Button
+            v-if="draft?.id"
+            variant="ghost"
+            size="sm"
+            class="gap-1.5 px-2 text-[var(--policy-caption)] hover:text-[var(--color-error)]"
+            :disabled="busy"
+            :title="t('ui.deletePolicyGroup')"
+            :aria-label="t('ui.deletePolicy')"
+            @click="deleteDialogOpen = true"
+          >
+            <Trash2 class="h-4 w-4" />
+            <span class="hidden sm:inline">{{ t('ui.deleteGroup') }}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="ml-auto font-medium"
+            :disabled="busy"
+            @click="closeSettings"
+          >
+            {{ isNewDraft ? t('common.cancel') : t('ui.returnToProviderList') }}
+          </Button>
+          <Button
+            size="sm"
+            class="gap-1.5 px-4 disabled:bg-muted disabled:text-[var(--policy-caption)] disabled:opacity-100"
+            :disabled="!canSaveDraft"
+            :title="billingMultiplierError ?? (!routingSchedulingValid ? t('ui.selectTheApplicableModelsFirst') : undefined)"
+            :aria-label="t('ui.saveScheduling')"
+            :aria-busy="saving"
+            @click="saveDraft"
+          >
+            <Save
+              class="h-4 w-4"
+              :class="{ 'animate-pulse': saving }"
+            />
+            {{ saving ? t('ui.saving6bdb443') : isNewDraft ? t('ui.createGroup') : t('ui.saveChanges') }}
+          </Button>
+        </div>
+      </template>
+    </Dialog>
     <AlertDialog
       v-model="deleteDialogOpen"
       type="destructive"
@@ -457,14 +560,16 @@
 import { useI18n } from '@/i18n'
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
-import { ChevronRight, Plus, Save, Star, Trash2 } from 'lucide-vue-next'
-import { Button, Card, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@/components/ui'
+import { useMediaQuery } from '@vueuse/core'
+import { GitBranch, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Star, Trash2, X } from 'lucide-vue-next'
+import { Button, Dialog, Input, Switch } from '@/components/ui'
 import { AlertDialog } from '@/components/common'
 import HelpHint from '@/components/common/HelpHint.vue'
 import {
   DEFAULT_STICKY_KEY_ATTEMPTS,
+  DEFAULT_ROUTING_POLICY_MODEL,
+  createEmptyModelPolicy,
   createEmptyRoutingGroupConfig,
   MAX_STICKY_KEY_ATTEMPTS,
   parseStickyKeyAttempts,
@@ -542,9 +647,11 @@ const billingMultiplierInput = ref('1')
 const invalidStickyKeyInput = ref<string | null>(null)
 const draftGeneration = ref(0)
 const groupMetadata = ref<HTMLElement | null>(null)
-const panelCollapsed = useLocalStorage('aether-provider-policy-collapsed', false)
-const advancedOpen = ref(false)
-const failoverOpen = ref(false)
+const settingsOpen = ref(false)
+let previousGroupId: string | null = null
+const settingsTabList = ref<HTMLElement | null>(null)
+const wideSettings = useMediaQuery('(min-width: 700px)')
+const activeSection = ref<'basic' | 'advanced' | 'failover'>('basic')
 const deleteDialogOpen = ref(false)
 let internalNavigation = false
 let discardConfirmation: Promise<boolean> | null = null
@@ -553,6 +660,17 @@ const routeGroupId = computed(() => queryToString(route.query.group))
 const defaultGroupId = computed(() => groups.value.find(group => group.is_system_default)?.id ?? groups.value[0]?.id ?? null)
 const isNewDraft = computed(() => draft.value != null && !draft.value.id)
 const selectedValue = computed(() => isNewDraft.value ? 'new' : draft.value?.id ?? '')
+const groupTabList = ref<HTMLElement | null>(null)
+const groupTabs = computed(() => {
+  const tabs = groups.value.map(group => ({
+    id: group.id,
+    name: group.name,
+    isDefault: group.is_system_default,
+    enabled: group.enabled,
+  }))
+  if (isNewDraft.value) tabs.push({ id: 'new', name: t('ui.createPolicy'), isDefault: false, enabled: true })
+  return tabs
+})
 const priorityMode = 'provider' as const
 const schedulingMode = computed(() => activePolicy.value?.schedulingMode ?? draft.value?.config_json.default_policy.scheduling_mode ?? 'cache_affinity')
 const emptyMessage = computed(() => loading.value ? t('ui.loadingRoutingPolicies') : loadingError.value ?? (groups.value.length ? t('ui.routingPolicyNotFound') : t('providers.migration.noSchedulingPoliciesYetf0577d')))
@@ -565,19 +683,43 @@ const billingMultiplierError = computed(() => parseBillingMultiplier(billingMult
 const draftDirty = computed(() => draft.value != null && (Boolean(billingMultiplierError.value) || invalidStickyKeyInput.value !== null || routingFailoverPending.value || savedDraftSnapshot.value !== draftSnapshotValue(draft.value)))
 const canSaveDraft = computed(() => Boolean(draft.value) && !busy.value && draftDirty.value && routingSchedulingValid.value && !billingMultiplierError.value && invalidStickyKeyInput.value === null)
 
-function togglePanel(): void {
-  panelCollapsed.value = !panelCollapsed.value
+const settingsSections = computed(() => [
+  {
+    id: 'basic', label: t('ui.basicSettings'), icon: LayoutGrid,
+    invalid: billingMultiplierError.value ?? (!routingSchedulingValid.value && t('ui.selectTheApplicableModelsFirst')),
+  },
+  { id: 'advanced', label: t('ui.advancedSettings'), icon: Settings2, invalid: false },
+  {
+    id: 'failover', label: t('ui.failover'), icon: GitBranch,
+    invalid: invalidStickyKeyInput.value !== null && t('ui.invalidStickyKeyAttempts'),
+  },
+] as const)
+
+async function closeSettings(): Promise<void> {
+  if (busy.value || deleteDialogOpen.value) return
+  if (!isNewDraft.value) {
+    settingsOpen.value = false
+    return
+  }
+  // Cancel a new draft through the same guard as a tab switch, returning to the original group.
+  const previous = groups.value.find(group => group.id === previousGroupId)
+  await router.replace({
+    name: 'ProviderManagement',
+    query: { ...route.query, group: previous?.id ?? defaultGroupId.value ?? undefined },
+  })
 }
 
-function setPanelHeight(element: Element, collapsed: boolean): void {
-  if (window.matchMedia('(min-width: 1280px)').matches) return
-  const panel = element as HTMLElement
-  panel.style.height = collapsed ? '0px' : `${panel.scrollHeight}px`
-}
-
-function clearPanelHeight(element: Element): void {
-  (element as HTMLElement).style.height = ''
-}
+watch(settingsOpen, open => {
+  if (open) {
+    settingsTabList.value?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+    settingsTabList.value?.parentElement?.querySelectorAll('[role="tabpanel"]').forEach(panel => {
+      panel.scrollTop = 0
+    })
+  } else {
+    activeSection.value = 'basic'
+    groupTabList.value?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+  }
+}, { flush: 'post' })
 
 function queryToString(value: unknown): string | null {
   if (Array.isArray(value)) return typeof value[0] === 'string' ? value[0] : null
@@ -600,7 +742,12 @@ function cloneConfig(config: RoutingGroupConfig): RoutingGroupConfig {
 }
 
 function draftSnapshotValue(value: RoutingGroupDraft): string {
-  return JSON.stringify({ name: value.name.trim(), enabled: value.enabled, is_system_default: value.is_system_default, config_json: cloneConfig(value.config_json) })
+  const config = cloneConfig(value.config_json)
+  // The editor materializes the implicit all-models policy on the first strategy change.
+  if (!config.model_policies.length) {
+    config.model_policies.push(createEmptyModelPolicy(DEFAULT_ROUTING_POLICY_MODEL))
+  }
+  return JSON.stringify({ name: value.name.trim(), enabled: value.enabled, is_system_default: value.is_system_default, config_json: config })
 }
 
 function resetEditors(): void {
@@ -631,11 +778,12 @@ function openCreate(): void {
 }
 
 function startNewDraft(): void {
-  panelCollapsed.value = false
+  previousGroupId = draft.value?.id ?? null
+  settingsOpen.value = true
   resetEditors()
   draft.value = { version: 0, name: '', enabled: true, is_system_default: groups.value.length === 0, config_json: createEmptyRoutingGroupConfig() }
   billingMultiplierInput.value = '1'
-  savedDraftSnapshot.value = null
+  savedDraftSnapshot.value = draftSnapshotValue(draft.value)
   void nextTick(() => {
     groupMetadata.value?.scrollIntoView?.({ block: 'nearest' })
     groupMetadata.value?.querySelector<HTMLInputElement>(`[aria-label="${t('ui.policyName')}"]`)?.focus()
@@ -643,6 +791,7 @@ function startNewDraft(): void {
 }
 
 function clearDraft(): void {
+  settingsOpen.value = false
   resetEditors()
   draft.value = null
   savedDraftSnapshot.value = null
@@ -656,7 +805,10 @@ function syncRouteState(): void {
   }
   const group = groups.value.find(item => item.id === (routeGroupId.value ?? defaultGroupId.value))
   if (!group) { clearDraft(); return }
-  if (draft.value?.id !== group.id) selectGroup(group)
+  if (draft.value?.id !== group.id) {
+    settingsOpen.value = false
+    selectGroup(group)
+  }
 }
 function openGroup(groupId: string | null): void {
   if (busy.value) return
@@ -665,8 +817,34 @@ function openGroup(groupId: string | null): void {
 
 function changeGroup(value: string): void {
   // The route guard owns the switch; keep the controlled value until navigation succeeds.
-  openGroup(value)
+  if (value !== selectedValue.value) openGroup(value)
 }
+
+function navigateTabs(event: KeyboardEvent, index: number, list: 'groups' | 'settings'): void {
+  const vertical = list === 'settings' && wideSettings.value
+  const tabList = list === 'settings' ? settingsTabList.value : groupTabList.value
+  const tabs = tabList?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+  if (!tabs?.length) return
+  const count = tabs.length
+  let target: number
+  switch (event.key) {
+    case vertical ? 'ArrowUp' : 'ArrowLeft': target = (index + count - 1) % count; break
+    case vertical ? 'ArrowDown' : 'ArrowRight': target = (index + 1) % count; break
+    case 'Home': target = 0; break
+    case 'End': target = count - 1; break
+    default: return
+  }
+  event.preventDefault()
+  // Only Enter or Space activates the focused group and can prompt to discard a draft.
+  tabs[target]?.focus()
+  if (list === 'settings') tabs[target]?.click()
+}
+
+watch([selectedValue, groupTabs], () => {
+  const list = groupTabList.value
+  if (!list || list.scrollWidth <= list.clientWidth) return
+  list.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}, { flush: 'post' })
 
 async function confirmDiscard(): Promise<boolean> {
   if (!draftDirty.value) return true
@@ -789,7 +967,8 @@ async function saveDraft(): Promise<boolean> {
   if (!draft.value || busy.value) return false
   const name = draft.value.name.trim()
   if (!name) {
-    panelCollapsed.value = false
+    settingsOpen.value = true
+    activeSection.value = 'basic'
     await nextTick()
     groupMetadata.value?.scrollIntoView?.({ block: 'nearest' })
     groupMetadata.value?.querySelector<HTMLInputElement>(`[aria-label="${t('ui.policyName')}"]`)?.focus()
@@ -797,7 +976,8 @@ async function saveDraft(): Promise<boolean> {
     return false
   }
   if (billingMultiplierError.value) {
-    panelCollapsed.value = false
+    settingsOpen.value = true
+    activeSection.value = 'basic'
     await nextTick()
     groupMetadata.value?.scrollIntoView?.({ block: 'nearest' })
     groupMetadata.value?.querySelector<HTMLInputElement>(`[aria-label="${t('ui.groupMultiplier')}"]`)?.focus()
@@ -805,19 +985,20 @@ async function saveDraft(): Promise<boolean> {
     return false
   }
   if (routingFailoverPolicyEditor.value && !routingFailoverPolicyEditor.value.commitJsonDrafts()) {
-    panelCollapsed.value = false
-    failoverOpen.value = true
+    settingsOpen.value = true
+    activeSection.value = 'failover'
     return false
   }
   const failoverError = validateRoutingFailoverPolicy(draft.value.config_json.default_policy)
   if (failoverError || invalidStickyKeyInput.value !== null) {
-    panelCollapsed.value = false
-    failoverOpen.value = true
+    settingsOpen.value = true
+    activeSection.value = 'failover'
     showError(failoverError ?? t('ui.invalidStickyKeyAttempts'))
     return false
   }
   if (!routingSchedulingValid.value) {
-    panelCollapsed.value = false
+    settingsOpen.value = true
+    activeSection.value = 'basic'
     showError(t('providers.migration.selectApplicableModelsForEverycdf617'))
     return false
   }
@@ -848,10 +1029,11 @@ async function saveDraft(): Promise<boolean> {
       finally { internalNavigation = false }
     }
     success(targetGroupId ? t('ui.routingPolicySaved') : t('providers.migration.policyGroupCreatedde1b43'))
+    if (unchanged) settingsOpen.value = false
     emit('saved')
     return unchanged
   } catch (err) {
-    panelCollapsed.value = false
+    settingsOpen.value = true
     const status = (err as { response?: { status?: number } })?.response?.status
     saveConflict.value = Boolean(targetGroupId) && status === 409
     showError(saveConflict.value ? t('providers.migration.thisGroupWasUpdatedElsewherea29490') : parseApiError(err, targetGroupId ? t('providers.migration.failedToSaveSchedulingPolicyd47258') : t('providers.migration.failedToCreatePolicyGroup58a204')))
@@ -861,7 +1043,7 @@ async function saveDraft(): Promise<boolean> {
 }
 async function ensureSaved(): Promise<boolean> {
   if (busy.value || !draft.value) return false
-  if (!draftDirty.value) return true
+  if (!draftDirty.value) return !isNewDraft.value
   const approved = await confirm({ title: t('providers.migration.saveTheCurrentGroupFirstf30a4f'), message: t('providers.migration.thisGroupHasUnsavedChangesa09432'), confirmText: t('providers.migration.saveAndContinue4e2605'), cancelText: t('providers.migration.continueEditing3a481b'), variant: 'question' })
   return approved && await saveDraft()
 }
@@ -904,22 +1086,161 @@ defineExpose({ updateDraftConfig, updatePriorityPolicy, refreshGroups, ensureSav
 </script>
 
 <style scoped>
-.policy-panel-enter-active,
-.policy-panel-leave-active {
-  overflow: hidden;
-  transition: height 200ms ease-out, opacity 200ms ease-out, transform 200ms ease-out;
+.policy-header,
+.policy-workspace,
+.policy-actions {
+  --policy-caption: light-dark(
+    color-mix(in oklab, var(--foreground) 38%, var(--muted-foreground)),
+    color-mix(in oklab, var(--muted-foreground) 86%, var(--background))
+  );
+  color: var(--foreground);
 }
 
-.policy-panel-enter-from,
-.policy-panel-leave-to {
-  opacity: 0;
-  transform: translateX(-8px);
+.policy-header h2 {
+  color: var(--card-foreground);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .policy-panel-enter-active,
-  .policy-panel-leave-active {
-    transition: none;
+.policy-header :deep([role='switch'][aria-checked='false']),
+.policy-workspace :deep([role='switch'][aria-checked='false']) {
+  background-color: var(--input);
+}
+
+.policy-workspace :deep(.text-muted-foreground),
+.policy-header :deep(.text-muted-foreground) {
+  color: var(--policy-caption);
+}
+
+.policy-workspace :deep(input),
+.policy-workspace :deep(textarea) {
+  background-color: transparent;
+  border-color: color-mix(in oklab, var(--input) 45%, var(--border));
+}
+
+.policy-workspace :deep(input:focus-visible),
+.policy-workspace :deep(textarea:focus-visible) {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 15%, transparent);
+}
+
+.policy-workspace :deep(button:focus-visible),
+.policy-header :deep(button:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.policy-workspace :deep(.text-destructive) {
+  color: color-mix(in oklab, var(--color-error) 75%, var(--foreground));
+}
+
+.policy-workspace {
+  display: grid;
+  grid-template-columns: 9.75rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: min(26rem, 100dvh - 13rem);
+}
+
+.policy-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 1.25rem 0.75rem;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+  overflow-y: auto;
+}
+
+.policy-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--policy-caption);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.policy-tab[aria-selected='false']:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.policy-tab[aria-selected='true'] {
+  color: var(--card-foreground);
+  background: color-mix(in oklab, var(--foreground) 8%, var(--sidebar));
+}
+
+.policy-tab[aria-selected='true'] svg {
+  color: var(--primary);
+}
+
+.policy-panel {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1.75rem;
+}
+
+@media (width < 700px) {
+  .policy-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: min(35rem, 100dvh - 13rem);
+  }
+
+  .policy-tabs {
+    flex-direction: row;
+    padding: 0.5rem 0.75rem;
+    gap: 0.25rem;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .policy-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+
+  .policy-tab[aria-selected='true'] {
+    box-shadow: inset 0 -2px var(--primary);
+  }
+
+  .policy-panel {
+    padding: 1.25rem 1rem;
+  }
+}
+
+@media (width < 640px) {
+  .policy-workspace {
+    height: min(35rem, 100dvh - 9rem);
+  }
+}
+
+.group-navigation {
+  box-shadow: inset 0 -1px var(--border);
+}
+
+.group-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+  transform: scaleX(0);
+}
+
+.group-tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .group-tab::after {
+    transition: transform 160ms ease-out;
   }
 }
 </style>
