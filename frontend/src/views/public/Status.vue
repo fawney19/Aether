@@ -4,9 +4,9 @@
       <div class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
         <RouterLink
           to="/"
-          class="flex items-center gap-3 font-semibold"
+          class="flex min-w-0 items-center text-xl font-semibold text-black dark:text-white"
         >
-          <HeaderLogo size="h-8 w-8" />{{ siteName }}
+          <SiteBrand :name="siteName" />
         </RouterLink>
         <RouterLink
           to="/"
@@ -27,7 +27,7 @@ import { useI18n } from '@/i18n'
 const { t } = useI18n()
 
 import { ArrowLeft } from 'lucide-vue-next'
-import HeaderLogo from '@/components/brand/HeaderLogo.vue'
+import SiteBrand from '@/components/brand/SiteBrand.vue'
 import { useSiteInfo } from '@/composables/useSiteInfo'
 import HealthMonitorView from '@/features/health-monitor/HealthMonitorView.vue'
 

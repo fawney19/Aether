@@ -8,7 +8,7 @@
       <!-- Logo -->
       <HeaderLogo
         size="h-16 w-16"
-        class-name="text-primary"
+        class-name="text-black dark:text-white"
       />
 
       <!-- Reconnecting State -->

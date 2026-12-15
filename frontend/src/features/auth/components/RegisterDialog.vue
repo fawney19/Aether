@@ -7,11 +7,10 @@
       <!-- Logo 和标题 -->
       <div class="flex flex-col items-center text-center">
         <div class="mb-4 rounded-3xl border border-primary/30 dark:border-[#cc785c]/30 bg-primary/5 dark:bg-transparent p-4 shadow-inner shadow-white/40 dark:shadow-[#cc785c]/10">
-          <img
-            :src="logoPath"
-            alt="Logo"
-            class="h-16 w-16"
-          >
+          <HeaderLogo
+            size="h-16 w-16"
+            class-name="text-black dark:text-white"
+          />
         </div>
         <h2 class="text-2xl font-semibold text-slate-900 dark:text-white">
           {{ registerUi.title }}
@@ -347,6 +346,7 @@ import {
   type PasswordPolicyLevel,
 } from '@/utils/passwordPolicy'
 import { Dialog } from '@/components/ui'
+import HeaderLogo from '@/components/brand/HeaderLogo.vue'
 import Button from '@/components/ui/button.vue'
 import Checkbox from '@/components/ui/checkbox.vue'
 import Input from '@/components/ui/input.vue'
@@ -370,7 +370,6 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
-const logoPath = '/aether_adaptive.svg'
 const INVITE_CODE_STORAGE_KEY = 'aether_invite_code'
 
 interface Props {

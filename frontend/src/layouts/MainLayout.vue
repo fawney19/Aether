@@ -54,13 +54,9 @@
               to="/"
               class="group flex w-full min-w-0 items-center gap-3 pr-10 transition-opacity hover:opacity-80"
             >
-              <HeaderLogo
-                size="h-9 w-9"
-                class-name="shrink-0 text-[#191919] dark:text-white"
-              />
               <div class="flex min-w-0 flex-col justify-center">
-                <h1 class="truncate text-lg font-bold leading-none text-[#191919] dark:text-white">
-                  {{ siteName }}
+                <h1 class="truncate text-xl font-bold leading-none text-black dark:text-white">
+                  <SiteBrand :name="siteName" />
                 </h1>
                 <span class="mt-1.5 truncate text-[10px] font-medium leading-none tracking-wide text-[#91918d] dark:text-muted-foreground">{{ siteSubtitle }}</span>
               </div>
@@ -74,7 +70,7 @@
             >
               <HeaderLogo
                 size="h-8 w-8"
-                class-name="shrink-0 text-[#191919] dark:text-white"
+                class-name="shrink-0 text-black dark:text-white"
               />
             </div>
           </Transition>
@@ -200,13 +196,9 @@
               to="/"
               class="group flex min-w-0 items-center gap-2 sm:gap-3"
             >
-              <HeaderLogo
-                size="h-9 w-9"
-                class-name="shrink-0 text-[#191919] dark:text-white"
-              />
               <div class="flex min-w-0 flex-col justify-center">
-                <h1 class="truncate text-lg font-bold text-[#191919] dark:text-white leading-none">
-                  {{ siteName }}
+                <h1 class="truncate text-xl font-bold text-black dark:text-white leading-none">
+                  <SiteBrand :name="siteName" />
                 </h1>
                 <span class="mt-1.5 truncate text-[10px] font-medium leading-none tracking-normal text-[#91918d] dark:text-muted-foreground">{{ siteSubtitle }}</span>
               </div>
@@ -528,6 +520,7 @@ import Button from '@/components/ui/button.vue'
 import AppShell from '@/components/layout/AppShell.vue'
 import SidebarNav from '@/components/layout/SidebarNav.vue'
 import HeaderLogo from '@/components/brand/HeaderLogo.vue'
+import SiteBrand from '@/components/brand/SiteBrand.vue'
 import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import ThemeModeButton from '@/components/common/ThemeModeButton.vue'
 import UpdateDialog from '@/components/common/UpdateDialog.vue'

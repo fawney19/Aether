@@ -601,9 +601,7 @@
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   AETHER_FULL_PATH,
-  AETHER_LOGO_CENTER,
-  AETHER_LOGO_PATH,
-  AETHER_LOGO_VIEWBOX,
+  AETHER_SVG_CENTER,
   AETHER_SVG_VIEWBOX
 } from '@/constants/logoPaths'
 
@@ -649,8 +647,8 @@ const adaptiveStrokeComplete = ref(false)
 const adaptiveFillComplete = ref(false)
 const adaptiveStrokeDuration = 1500 // ms for stroke drawing
 const adaptiveFillDuration = 600 // ms for fill fade-in (shorter for smoother transition)
-const aetherPath = AETHER_LOGO_PATH
-const aetherCenter = `${AETHER_LOGO_CENTER.x}px ${AETHER_LOGO_CENTER.y}px`
+const aetherPath = AETHER_FULL_PATH
+const aetherCenter = `${AETHER_SVG_CENTER.x}px ${AETHER_SVG_CENTER.y}px`
 const adaptiveAetherPath = AETHER_FULL_PATH
 const adaptiveAetherViewBox = AETHER_SVG_VIEWBOX
 const aetherPathRef = ref<SVGPathElement | null>(null)
@@ -813,11 +811,10 @@ defineExpose({
 const pathId = computed(() => `${props.type}-ripple-path`)
 
 // Different viewBox for each logo to center them properly
-// Aether logo viewBox: original is "419 249 954 933", center around (896, 715)
 // Smaller viewBox = larger icon appearance
 const viewBox = computed(() => {
   const viewBoxes: Record<LogoType, string> = {
-    aether: AETHER_LOGO_VIEWBOX, // Original Aether logo viewBox
+    aether: AETHER_SVG_VIEWBOX,
     claude: '0 0 24 24', // Original Claude viewBox
     openai: '0 0 24 24', // Original OpenAI viewBox
     gemini: '-4 -4 32 32'

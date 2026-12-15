@@ -4,19 +4,14 @@
       <div class="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
         <RouterLink
           to="/"
-          class="flex items-center gap-3"
+          class="flex min-w-0 flex-col gap-1"
         >
-          <HeaderLogo
-            size="h-9 w-9"
-            class-name="text-[#191919] dark:text-white"
+          <SiteBrand
+            :name="siteName"
+            class="text-xl font-semibold text-black dark:text-white"
           />
-          <div>
-            <div class="text-sm font-semibold">
-              {{ siteName }}
-            </div>
-            <div class="text-xs text-muted-foreground">
-              {{ t('site.privacy.title') }}
-            </div>
+          <div class="text-xs text-muted-foreground">
+            {{ t('site.privacy.title') }}
           </div>
         </RouterLink>
         <RouterLink
@@ -66,7 +61,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { marked } from 'marked'
 import { authApi, type RegistrationPrivacyPolicySettings } from '@/api/auth'
-import HeaderLogo from '@/components/brand/HeaderLogo.vue'
+import SiteBrand from '@/components/brand/SiteBrand.vue'
 import { useSiteInfo } from '@/composables/useSiteInfo'
 import { useI18n } from '@/i18n'
 import { sanitizeHtml, sanitizeMarkdown } from '@/utils/sanitize'

@@ -7,11 +7,10 @@
     <div class="px-6 py-6 sm:px-8 sm:py-8">
       <!-- Logo 和标题 -->
       <div class="flex flex-col items-center text-center mb-8">
-        <img
-          src="/aether_adaptive.svg"
-          :alt="siteName"
-          class="h-16 w-16 mb-4"
-        >
+        <HeaderLogo
+          size="h-16 w-16"
+          class-name="mb-4 text-black dark:text-white"
+        />
         <h2 class="text-2xl font-semibold text-foreground">
           {{ t('auth.login.title', { siteName }) }}
         </h2>
@@ -251,6 +250,7 @@
 import { ref, watch, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Dialog } from '@/components/ui'
+import HeaderLogo from '@/components/brand/HeaderLogo.vue'
 import Button from '@/components/ui/button.vue'
 import Input from '@/components/ui/input.vue'
 import Label from '@/components/ui/label.vue'

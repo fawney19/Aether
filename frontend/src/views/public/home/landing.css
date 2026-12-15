@@ -1,0 +1,423 @@
+.landing {
+  --monospace: var(--mono);
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  background: #07111e;
+  color: #fcfcff;
+  font: 400 16px/1.42 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft Yahei', sans-serif;
+  letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.landing::-webkit-scrollbar { display: none; }
+.landing button { font-family: inherit; }
+.landing button:focus-visible, .landing a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.scroll-track { height: 320%; }
+.stage {
+  --entry: 1;
+  --intro: 1;
+  --arrive: 0;
+  --leave: 0;
+  --reveal: 0;
+  --sunset: 0;
+  --night: 0;
+  --label-y: 83%;
+  --clip-0: polygon(0 0, 34.9% 0, 29.1% 100%, 0 100%);
+  --clip-1: polygon(34.9% 0, 70.9% 0, 65.1% 100%, 29.1% 100%);
+  --clip-2: polygon(70.9% 0, 100% 0, 100% 100%, 65.1% 100%);
+  --center-0: 20%;
+  --center-1: 50%;
+  --center-2: 80%;
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  --color-code-text: var(--tint);
+}
+.landscape, .posters, .poster, .mountains, .exposure, .skies, .sky, .landscape::before, .landscape::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.landscape::before, .landscape::after { content: ''; z-index: 1; }
+.landscape::before {
+  background: linear-gradient(180deg, #030b19a6, #09111c4d 11%, transparent 23%, transparent 56%, #06122228 79%, #060d1990);
+}
+.exposure {
+  background: linear-gradient(90deg, #060e21ed, #141128b3 36%, transparent 70%);
+  opacity: min(1, calc(1.65 * var(--arrive) * (1 - var(--leave))));
+}
+.landscape::after {
+  background:
+    linear-gradient(270deg, #030b1ce6, #061027a6 37%, transparent 77%),
+    linear-gradient(#040b19, transparent 37%);
+  opacity: min(1, calc(1.8 * var(--reveal)));
+}
+@media (max-aspect-ratio: 4 / 5), (max-width: 760px) and (min-height: 521px) {
+  .exposure {
+    background:
+      linear-gradient(90deg, #0a0b1d9e, transparent 78%),
+      linear-gradient(#0711263d, #090d22b8 49%, transparent 61%);
+  }
+  .landscape::after { background: linear-gradient(180deg, #040c2040, #061127d4 47%, #030b1c91); }
+}
+.is-expanded .landscape::after {
+  background: radial-gradient(ellipse 87% 28% at 50% var(--label-y), #070f1d, transparent);
+  opacity: var(--veil);
+}
+.mountains { opacity: 0; transition: opacity .36s; }
+.has-scene .mountains { opacity: 1; }
+.has-scene .posters { visibility: hidden; transition: visibility 0s .4s; }
+/* Show one continuous horizon until WebGL is ready. The individual
+   skies are only fetched for an expanded or scrolled fallback view. */
+.posters {
+  --panorama: url('./landscape/poster-horizon.webp');
+  --dawn: url('./landscape/poster-morning.webp');
+  --dusk: url('./landscape/poster-dusk.webp');
+  --night-image: url('./landscape/poster-night.webp');
+  background: var(--panorama) center 57% / cover no-repeat;
+}
+.at-start:not(.is-expanded) .poster, .has-scene .poster { display: none; }
+.landing:not(.at-start) .poster { clip-path: none; }
+.landing:not(.at-start) .poster:nth-child(1) { display: none; }
+.landing:not(.at-start) .poster:nth-child(2) { opacity: var(--sunset); }
+.landing:not(.at-start) .poster:nth-child(3) { opacity: var(--night); transform: scaleX(-1); }
+/* Low-cost sky motion for the static panorama on devices without WebGL 2. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing:not(.at-start) .poster { scale: calc(1 + .09 * var(--sunset) + .08 * var(--night)); }
+  .at-start:not(.has-scene, .is-expanded) .posters::before,
+  .at-start:not(.has-scene, .is-expanded) .posters::after {
+    content: '';
+    position: absolute;
+    opacity: 0;
+    animation: sunlight 10s ease-in-out infinite;
+  }
+  .posters::before {
+    inset: 0;
+    background: radial-gradient(ellipse 27% 15% at 39% 58%, #ffcc8170, transparent);
+  }
+  .at-start:not(.has-scene, .is-expanded) .posters::after {
+    top: 13%;
+    left: 96%;
+    width: min(13vw, 17vh);
+    height: 1px;
+    background: linear-gradient(90deg, #fff, #badbff7d 32%, transparent);
+    filter: drop-shadow(0 0 3px #95ceff);
+    transform-origin: left;
+    animation: shooting-star 20s linear infinite;
+  }
+  @keyframes sunlight {
+    50% { opacity: .8; }
+  }
+  @keyframes shooting-star {
+    10% { opacity: 0; transform: rotate(-19deg) translateX(0); }
+    13% { opacity: 1; }
+    18% { opacity: 0; transform: rotate(-19deg) translateX(-152%); }
+  }
+}
+.poster {
+  background-size: cover;
+  background-position: 50% 57%;
+  background-repeat: no-repeat;
+}
+.poster:nth-child(1) {
+  background-image: var(--dawn);
+  clip-path: var(--clip-0);
+}
+.poster:nth-child(2) {
+  background-image: var(--dusk);
+  clip-path: var(--clip-1);
+}
+.poster:nth-child(3) {
+  background-image: var(--night-image);
+  clip-path: var(--clip-2);
+}
+@media (max-aspect-ratio: 13 / 10) {
+  .posters {
+    --panorama: url('./landscape/poster-tablet-horizon.webp');
+    --dawn: url('./landscape/poster-tablet-morning.webp');
+    --dusk: url('./landscape/poster-tablet-dusk.webp');
+    --night-image: url('./landscape/poster-tablet-night.webp');
+  }
+}
+@media (max-aspect-ratio: 2 / 3) {
+  .posters {
+    --panorama: url('./landscape/poster-tall-horizon.webp');
+    --dawn: url('./landscape/poster-tall-morning.webp');
+    --dusk: url('./landscape/poster-tall-dusk.webp');
+    --night-image: url('./landscape/poster-tall-night.webp');
+  }
+}
+
+.intro {
+  --title-y: 30.4%;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  text-align: center;
+  opacity: var(--intro);
+  color: #fffcf6;
+  background:
+    radial-gradient(ellipse 45% 13% at 50% 44%, #16122b9c, transparent),
+    radial-gradient(ellipse 39% 22% at 50% 32%, #1a0e2129, transparent);
+}
+.intro-title {
+  position: absolute;
+  margin: 0;
+  width: 100%;
+  transform: translateY(calc(-50% - (1 - var(--intro)) * 3vh));
+  top: var(--title-y);
+  font: 400 min(7vw, 8vh, 97px)/1.12 'TiemposText', serif;
+}
+.custom-title {
+  display: block;
+  max-width: 90%;
+  margin-inline: auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  letter-spacing: -.05em;
+}
+@keyframes reveal-brands {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-aspect-ratio: 4 / 5) {
+  .intro {
+    --title-y: 29%;
+    background:
+      radial-gradient(ellipse 78% 15% at 50% 43%, #120d2894, transparent),
+      linear-gradient(transparent 19%, #12122e35 31%, #1b102d54 45%, transparent 56%);
+  }
+}
+.skies { z-index: 2; }
+.sky:nth-child(1) { --cut: var(--clip-0); --x: var(--center-0); --scale: var(--scale-0); --visible: var(--visible-0); }
+.sky:nth-child(2) { --cut: var(--clip-1); --x: var(--center-1); --scale: var(--scale-1); --visible: var(--visible-1); }
+.sky:nth-child(3) { --cut: var(--clip-2); --x: var(--center-2); --scale: var(--scale-2); --visible: var(--visible-2); }
+.at-start .sky { clip-path: var(--cut); pointer-events: auto; }
+.landing .sky:focus-visible { outline: none; }
+.sky:focus-visible .sky-name { outline: 2px solid; outline-offset: .26em; border-radius: 2px; }
+.sky-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: min(26vw, 350px);
+  top: var(--label-y);
+  left: var(--x);
+  opacity: calc(var(--visible, 1) * var(--sky-opacity, 1));
+  font-size: clamp(21px, min(1.72vw, 3.16vh), 36px);
+  white-space: nowrap;
+  line-height: 1.18;
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+}
+.sky-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .31em;
+  font-weight: 500;
+  letter-spacing: -.041em;
+  position: relative;
+  transition: color .28s ease;
+}
+.sky-icon {
+  width: 1.015em;
+  height: 1.015em;
+  mask: center / contain no-repeat;
+  background: currentColor;
+}
+.sky-name::before, .sky-name::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - .12em);
+  width: .24em;
+  height: .24em;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  opacity: 0;
+  transition: opacity .2s, transform .32s ease-out;
+}
+.sky-name::before {
+  --travel: -.16em;
+  right: calc(100% + .58em);
+  transform: translateX(.24em) rotate(-135deg);
+}
+.sky-name::after {
+  --travel: .16em;
+  left: calc(100% + .58em);
+  transform: translateX(-.24em) rotate(45deg);
+}
+.lit .sky-name { color: var(--highlight); }
+.lit .sky-name::before { opacity: .8; transform: rotate(-135deg); }
+.lit .sky-name::after { opacity: .8; transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .lit .sky-name::before, .lit .sky-name::after {
+    opacity: .54;
+    animation: preview-arrows 3.2s ease-in-out .2s infinite;
+  }
+  @keyframes preview-arrows {
+    0%, 100% { translate: 0; opacity: .54; }
+    45% { translate: var(--travel); opacity: .94; }
+  }
+}
+.opening-nav {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), 3.1%);
+  z-index: 3;
+  left: 4.6%;
+  width: 90.8%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  pointer-events: none;
+  font-size: clamp(13px, 1.1vw, 19px);
+  color: #f3f6ffeb;
+  text-shadow: 0 2px 14px #07101991;
+}
+.opening-nav { opacity: var(--entry); }
+.opening-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  gap: .55em;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.opening-nav button:first-child { justify-self: start; }
+.opening-nav button:last-child { justify-self: end; }
+.opening-nav button.descend { grid-column: 2; justify-self: center; }
+.opening-nav svg { width: 1.17em; height: 1.17em; transition: transform .3s; }
+.opening-nav button.descend svg { width: 1.36em; height: 1.36em; }
+.opening-nav button:hover svg { transform: translateX(.22em); }
+.opening-nav button:first-child:hover svg { transform: translateX(-.22em); }
+.opening-nav button.descend:hover svg { transform: translateY(.24em); }
+.at-start:not(.is-expanded) .descend svg { animation: breathe 4s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: translateY(-2px); opacity: .61; }
+  50% { transform: translateY(4px); opacity: 1; }
+}
+
+.agents {
+  --brand-top: 43.5%;
+  --brand-width: clamp(768px, 57vw, 1270px);
+  position: absolute;
+  z-index: 3;
+  top: var(--brand-top);
+  width: var(--brand-width);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  justify-items: stretch;
+  opacity: var(--intro);
+  translate: 0 calc(-5vh * (1 - var(--entry)));
+}
+.agents::before {
+  content: '';
+  position: absolute;
+  inset: -6vh -12%;
+  background: radial-gradient(ellipse closest-side, #090e21b0 42%, transparent);
+  opacity: calc(1 - .78 * var(--sky-opacity, 1));
+  z-index: -1;
+  pointer-events: none;
+}
+.agent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  min-height: 48px;
+  justify-content: center;
+  color: #fff;
+  gap: clamp(6px, .96vh, 12px);
+  font-size: clamp(13px, min(.99vw, 1.63vh), 20px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  text-shadow: 0 1px 6px #060b1e99, 0 2px 16px #09152b66;
+}
+.agent svg {
+  width: clamp(23px, min(1.85vw, 3.1vh), 40px);
+  height: auto;
+  transition: transform .39s cubic-bezier(.19,1,.22,1);
+  filter: drop-shadow(0 2px 6px #10102973);
+}
+.agent span { white-space: nowrap; max-width: none; }
+.agent > * { animation: reveal-brands .78s .2s ease-out backwards; }
+.agent:is(:hover, :focus-visible) svg {
+  transform: translateY(-3px) scale(1.12);
+}
+[inert], [inert] * { pointer-events: none !important; }
+
+@media (max-width: 910px) and (min-height: 501px), (max-width: 559px) {
+  .agents {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --brand-top: 42%;
+    --brand-width: min(96%, 548px);
+  }
+  .intro { --title-y: 27%; }
+  .agent { height: clamp(48px, 8.7dvh, 74px); font-size: clamp(10.5px, 3vw, 14px); gap: 5px; }
+  .agent svg { width: clamp(18px, 2.9vh, 26px); }
+}
+
+@media (max-width: 650px) {
+  .opening-nav { bottom: max(env(safe-area-inset-bottom), 2%); width: 94%; left: 3%; }
+  .sky-label { font-size: clamp(17px, 3.24vw, 21px); }
+}
+@media (max-width: 559px) {
+  .sky-label { font-size: clamp(15px, 4.2vw, 19px); }
+  .sky-name { flex-direction: column; gap: .37em; letter-spacing: -.032em; }
+  .sky-icon { width: 1.32em; height: 1.32em; }
+  .opening-nav button { gap: .32em; }
+}
+@media (max-width: 389px) {
+  .opening-nav { font-size: 12px; }
+  .opening-nav button { gap: .16em; }
+}
+@media (max-height: 600px) {
+  .opening-nav { bottom: 1%; }
+}
+@media (max-height: 500px) {
+  .sky-label { font-size: clamp(16px, 4.85vh, 22px); }
+  .sky-name { flex-direction: row; gap: .32em; }
+  .sky-icon { width: 1.06em; height: 1.06em; }
+  .opening-nav { font-size: 12px; bottom: .3%; }
+  .opening-nav button { min-height: 38px; }
+}
+@media (min-width: 560px) and (max-height: 500px) {
+  .agents { --brand-width: min(97%, 720px); --brand-top: 44%; }
+  .intro { --title-y: 28%; }
+  .agent { font-size: clamp(10px, 1.46vw, 13px); gap: 4px; min-height: 38px; }
+  .agent svg { width: clamp(15px, 4.8vh, 22px); }
+}
+@media (max-width: 559px) and (max-height: 500px) {
+  .agents { --brand-top: 40.5%; }
+  .intro { --title-y: 24%; }
+  .agent { height: 9.5dvh; min-height: 36px; gap: 3px; }
+  .agent svg { width: 16px; }
+  .sky-name { font-size: clamp(13px, 4vw, 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-title { transform: translateY(-50%); }
+  .agents { translate: none; }
+  .landing *, .landing *::before, .landing *::after { animation: none !important; transition: none !important; }
+}
