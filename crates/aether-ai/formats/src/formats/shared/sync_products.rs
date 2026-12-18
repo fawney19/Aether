@@ -30,15 +30,15 @@ use crate::formats::context::strict_format_conversion;
 use crate::formats::gemini::generate_content::stream::GeminiProviderState;
 use crate::formats::openai::chat::response::openai_chat_reasoning_texts;
 use crate::formats::openai::chat::stream::{OpenAIChatProviderState, OpenAIResponsesProviderState};
-use crate::formats::shared::model_directives::model_directive_display_model_from_report_context;
-use crate::formats::shared::response::sanitize_claude_read_tool_inputs;
-use crate::formats::shared::sse::{SseRecord, SseRecordReader};
-use crate::formats::shared::stream_core::common::{
+use crate::formats::shared::canonical_stream::common::{
     content_part_from_openai_image_generation_item, gemini_usage_metadata_from_usage,
     map_openai_finish_reason_to_gemini, openai_stream_payload_is_terminal_error,
     parse_json_arguments_value, unsupported_stream_event_message, CanonicalContentPart,
     CanonicalStreamEvent, CanonicalStreamFrame, CanonicalUsage,
 };
+use crate::formats::shared::model_directives::model_directive_display_model_from_report_context;
+use crate::formats::shared::response::sanitize_claude_read_tool_inputs;
+use crate::formats::shared::sse::{SseRecord, SseRecordReader};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StandardCrossFormatSyncProduct {
@@ -98,7 +98,7 @@ pub fn maybe_build_standard_cross_format_sync_product_from_normalized_payload(
                 &body_bytes,
                 &provider_stream_event_api_format,
                 strict_format_conversion(report_context).unwrap_or(false),
-                crate::formats::shared::stream_core::common::required_stream_end(
+                crate::formats::shared::canonical_stream::common::required_stream_end(
                     &provider_stream_event_api_format,
                     report_context,
                 ),
@@ -828,7 +828,7 @@ fn maybe_build_standard_same_format_stream_sync_body(
         &body_bytes,
         &provider_stream_event_api_format,
         strict_format_conversion(report_context).unwrap_or(false),
-        crate::formats::shared::stream_core::common::required_stream_end(
+        crate::formats::shared::canonical_stream::common::required_stream_end(
             &provider_stream_event_api_format,
             report_context,
         ),
@@ -1079,7 +1079,7 @@ fn maybe_build_openai_cross_format_provider_body_from_normalized_payload(
                 &body_bytes,
                 &normalized_provider_api_format,
                 strict,
-                crate::formats::shared::stream_core::common::required_stream_end(
+                crate::formats::shared::canonical_stream::common::required_stream_end(
                     &normalized_provider_api_format,
                     report_context,
                 ),
@@ -3876,10 +3876,10 @@ fn try_aggregate_gemini_stream_sync_response(
             model_version = Some(Value::String(frame.model.clone()));
         }
         match frame.event {
-            CanonicalStreamEvent::UnknownEvent(payload) => {
-                if strict || openai_stream_payload_is_terminal_error(&payload) {
-                    return Err(unsupported_stream_event_finalize_error(&payload));
-                }
+            CanonicalStreamEvent::UnknownEvent(payload)
+                if strict || openai_stream_payload_is_terminal_error(&payload) =>
+            {
+                return Err(unsupported_stream_event_finalize_error(&payload));
             }
             CanonicalStreamEvent::Finish {
                 finish_reason: frame_finish_reason,

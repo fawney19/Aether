@@ -4,7 +4,6 @@ use aether_ai_formats::UPSTREAM_IS_STREAM_KEY;
 use aether_billing::{
     normalize_input_tokens_for_billing, normalize_total_input_context_for_cache_hit_rate,
 };
-use aether_data::repository::users::StoredUserSummary;
 use aether_data_contracts::repository::{
     provider_catalog::{StoredProviderCatalogEndpoint, StoredProviderCatalogProvider},
     usage::{
@@ -12,6 +11,7 @@ use aether_data_contracts::repository::{
         LIVE_SESSION_METADATA_KEY, REALTIME_SESSION_METADATA_KEY,
     },
 };
+use aether_data_runtime::repository::users::StoredUserSummary;
 use axum::{
     body::Body,
     http,
@@ -4285,7 +4285,7 @@ mod tests {
         };
         let users_by_id = BTreeMap::from([(
             "user-1".to_string(),
-            aether_data::repository::users::StoredUserSummary::new(
+            aether_data_runtime::repository::users::StoredUserSummary::new(
                 "user-1".to_string(),
                 "fresh-alice".to_string(),
                 Some("fresh-alice@example.com".to_string()),

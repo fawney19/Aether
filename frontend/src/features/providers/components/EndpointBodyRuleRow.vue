@@ -244,15 +244,15 @@ import {
 } from '@/components/ui'
 import { useI18n } from '@/i18n'
 import EndpointConditionEditor from './EndpointConditionEditor.vue'
-import { getBodyRuleConditionPathPlaceholder } from './endpoint-rule-condition'
-import type { EditableConditionNode } from './endpoint-rule-condition'
+import { getBodyRuleConditionPathPlaceholder } from '../utils/endpointRuleCondition'
+import type { EditableConditionNode } from '../utils/endpointRuleCondition'
 import {
   getBodySetValueValidation,
   getRegexPatternValidation,
   prepareValueForJsonParse,
   restoreOriginalPlaceholder,
-} from './endpoint-rule-editing'
-import type { BodyRuleAction, BodyRuleEditableField, EditableBodyRule } from './endpoint-rule-editing'
+} from '../utils/endpointRuleEditing'
+import type { BodyRuleAction, BodyRuleEditableField, EditableBodyRule } from '../utils/endpointRuleEditing'
 
 /**
  * 单条请求体规则的编辑行：拖拽把手、启用开关、动作选择、条件触发、

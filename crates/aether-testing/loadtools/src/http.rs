@@ -8,7 +8,7 @@ pub fn test_http_client_config() -> HttpClientConfig {
     HttpClientConfig {
         connect_timeout_ms: Some(1_000),
         request_timeout_ms: Some(5_000),
-        user_agent: Some("aether-testkit".to_string()),
+        user_agent: Some("aether-testing-harness".to_string()),
         ..HttpClientConfig::default()
     }
 }

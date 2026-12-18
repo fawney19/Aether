@@ -14,26 +14,29 @@ use aether_data_contracts::repository::provider_catalog::{
 };
 use aether_data_contracts::repository::quota::StoredProviderQuotaSnapshot;
 use aether_data_contracts::DataLayerError;
-use aether_model_fetch::{
+use aether_provider_models::{
     aggregate_models_for_cache, build_antigravity_load_code_assist_plan,
     fetch_models_from_transports, merge_upstream_metadata, model_fetch_interval_minutes,
     ModelFetchAssociationStore, ModelFetchTransportRuntime,
 };
-use aether_scheduler_core::SchedulerAffinityTarget;
+use aether_scheduling_selection::SchedulerAffinityTarget;
 use async_trait::async_trait;
 use serde_json::Value;
 use tracing::{debug, warn};
 
 use super::{AppState, GatewayError};
-use crate::clock::current_unix_secs;
-use crate::model_fetch::{safe_model_fetch_error, CodexCatalogRuntime, ModelFetchRuntimeState};
-use crate::provider_transport::{GatewayProviderTransportSnapshot, LocalResolvedOAuthRequestAuth};
-use crate::request_candidate_runtime::{
+use crate::dispatch::candidates::runtime::{
     RequestCandidateRuntimeCapabilityReader, RequestCandidateRuntimeReader,
     RequestCandidateRuntimeWriter,
 };
-use crate::scheduler::state::SchedulerRuntimeState;
-use crate::{execution_runtime, provider_transport};
+use crate::dispatch::scheduler::state::SchedulerRuntimeState;
+use crate::execution::runtime as execution_runtime;
+use crate::infrastructure::clock::current_unix_secs;
+use crate::provider_transport;
+use crate::provider_transport::{GatewayProviderTransportSnapshot, LocalResolvedOAuthRequestAuth};
+use crate::providers::model_fetch::{
+    safe_model_fetch_error, CodexCatalogRuntime, ModelFetchRuntimeState,
+};
 
 const MODEL_FETCH_RESPONSE_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 
@@ -103,20 +106,19 @@ impl AppState {
                 return None;
             }
         };
-        let result =
-            match execution_runtime::execute_execution_runtime_sync_plan(self, None, &plan).await {
-                Ok(result) => result,
-                Err(err) => {
-                    warn!(
-                        provider_id = %transport.provider.id,
-                        endpoint_id = %transport.endpoint.id,
-                        key_id = %transport.key.id,
-                        error = ?err,
-                        "antigravity project metadata hydration request failed"
-                    );
-                    return None;
-                }
-            };
+        let result = match execution_runtime::execute_sync_plan(self, None, &plan).await {
+            Ok(result) => result,
+            Err(err) => {
+                warn!(
+                    provider_id = %transport.provider.id,
+                    endpoint_id = %transport.endpoint.id,
+                    key_id = %transport.key.id,
+                    error = ?err,
+                    "antigravity project metadata hydration request failed"
+                );
+                return None;
+            }
+        };
         if !(200..300).contains(&result.status_code) {
             warn!(
                 provider_id = %transport.provider.id,
@@ -327,7 +329,7 @@ impl ModelFetchTransportRuntime for AppState {
             plan,
             MODEL_FETCH_RESPONSE_BODY_LIMIT_BYTES,
         );
-        execution_runtime::execute_execution_runtime_sync_plan(self, None, &bounded_plan)
+        execution_runtime::execute_sync_plan(self, None, &bounded_plan)
             .await
             .map_err(GatewayError::into_message)
     }
@@ -366,7 +368,9 @@ impl CodexCatalogRuntime for AppState {
         };
 
         if let Some(scope) =
-            crate::model_fetch::codex_catalog_credential_scope_from_stored_key(&key, None, None)
+            crate::providers::model_fetch::codex_catalog_credential_scope_from_stored_key(
+                &key, None, None,
+            )
         {
             return Ok(Some(scope));
         }
@@ -379,7 +383,7 @@ impl CodexCatalogRuntime for AppState {
             .map_err(GatewayError::into_message)?;
 
         Ok(
-            crate::model_fetch::codex_catalog_credential_scope_from_stored_key(
+            crate::providers::model_fetch::codex_catalog_credential_scope_from_stored_key(
                 &key,
                 decrypted_auth_config.as_deref(),
                 decrypted_api_key.as_deref(),
@@ -451,11 +455,11 @@ impl ModelFetchRuntimeState for AppState {
         AppState::read_provider_transport_snapshot(self, provider_id, endpoint_id, key_id).await
     }
 
-    async fn execute_execution_runtime_sync_plan(
+    async fn execute_sync_plan(
         &self,
         plan: &ExecutionPlan,
     ) -> Result<ExecutionResult, GatewayError> {
-        execution_runtime::execute_execution_runtime_sync_plan(self, None, plan).await
+        execution_runtime::execute_sync_plan(self, None, plan).await
     }
 
     async fn read_recent_codex_catalog_client_version(
@@ -463,7 +467,7 @@ impl ModelFetchRuntimeState for AppState {
         provider_id: &str,
         key_id: &str,
     ) -> Option<String> {
-        crate::model_fetch::read_codex_management_catalog(self, provider_id, key_id)
+        crate::providers::model_fetch::read_codex_management_catalog(self, provider_id, key_id)
             .await
             .map(|catalog| catalog.client_version)
     }

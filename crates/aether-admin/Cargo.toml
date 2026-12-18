@@ -4,14 +4,14 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Shared admin contracts and pure helpers for Aether"
+description = "Administration services for provider management, system settings and observability"
 
 [dependencies]
 aether-ai-formats.workspace = true
 aether-billing.workspace = true
 aether-contracts.workspace = true
-aether-data.workspace = true
 aether-data-contracts.workspace = true
+aether-data-runtime.workspace = true
 aether-provider-pool.workspace = true
 aether-provider-transport.workspace = true
 axum.workspace = true

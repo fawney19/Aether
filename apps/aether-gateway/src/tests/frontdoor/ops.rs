@@ -8,11 +8,11 @@ use crate::tests::{
     FrontdoorCorsConfig, Mutex, Request, Router, StatusCode, FRONTDOOR_MANIFEST_PATH, READYZ_PATH,
 };
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::auth::InMemoryAuthApiKeySnapshotRepository;
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::auth::InMemoryAuthApiKeySnapshotRepository;
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
 use axum::Json;
 
 use crate::data::GatewayDataState;

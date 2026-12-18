@@ -1,8 +1,7 @@
-pub mod database;
-mod error;
-pub mod migration;
+//! Repository facade. Domain crates can use the narrower contracts directly.
 pub mod repository;
 
-pub use database::{DatabaseDriver, PostgresPoolConfig, SqlDatabaseConfig, SqlPoolConfig};
-pub use error::DataLayerError;
-pub use migration::PendingMigrationInfo;
+pub use aether_data_types::{
+    database, migration, DataLayerError, DatabaseDriver, PendingMigrationInfo, PostgresPoolConfig,
+    SqlDatabaseConfig, SqlPoolConfig,
+};

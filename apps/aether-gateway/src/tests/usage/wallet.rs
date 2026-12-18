@@ -9,7 +9,7 @@ use super::{
     StoredBillingModelContext, StoredWalletSnapshot, UsageReadRepository, UsageRuntimeConfig,
     WalletLookupKey, WalletReadRepository, DEVELOPMENT_ENCRYPTION_KEY, TRACE_ID_HEADER,
 };
-use aether_data::repository::settlement::InMemorySettlementRepository;
+use aether_data_runtime::repository::settlement::InMemorySettlementRepository;
 
 fn run_async_test_on_large_stack<F>(name: &'static str, future: F)
 where

@@ -268,7 +268,7 @@ import {
 import { getProviderKeys, type EndpointAPIKey } from '@/api/endpoints/keys'
 import { updateModel } from '@/api/endpoints/models'
 import { parseApiError } from '@/utils/errorParser'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import type { ProviderWithEndpointsSummary } from '@/api/endpoints'
 import ModelTestDialog from './ModelTestDialog.vue'
 import {
@@ -282,7 +282,7 @@ import {
   parseModelTestRequestBodyDraft,
   selectPreferredModelTestEndpoint,
   syncModelTestRequestBodyDraft,
-} from './model-test-request'
+} from '../../utils/model-test/modelTestRequest'
 
 const props = defineProps<{
   provider: ProviderWithEndpointsSummary

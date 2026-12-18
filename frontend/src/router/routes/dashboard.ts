@@ -10,68 +10,74 @@ export const dashboardRoutes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'Dashboard',
-        component: view(() => import('@/views/shared/Dashboard.vue'))
+        component: view(() => import('@/features/dashboard/pages/Dashboard.vue'))
       },
       {
         path: 'api-keys',
         name: 'MyApiKeys',
-        component: view(() => import('@/views/user/MyApiKeys.vue'))
+        component: view(() => import('@/features/api-keys/pages/MyApiKeys.vue'))
       },
       {
         path: 'management-tokens',
         name: 'ManagementTokens',
-        component: view(() => import('@/views/user/ManagementTokens.vue')),
+        component: view(() => import('@/features/api-keys/pages/ManagementTokens.vue')),
         meta: { module: 'management_tokens' }
       },
       {
         path: 'announcements',
         name: 'Announcements',
-        component: view(() => import('@/views/user/Announcements.vue'))
+        component: view(() => import('@/features/announcements/pages/Announcements.vue'))
+      },
+      {
+        path: 'daily',
+        name: 'MyDailyReport',
+        component: view(() => import('@/features/analytics/pages/ReportCenter.vue')),
+        props: { admin: false }
       },
       {
         path: 'usage',
         name: 'MyUsage',
-        component: view(() => import('@/views/shared/Usage.vue'))
+        component: view(() => import('@/features/usage/pages/Usage.vue'))
       },
       {
         path: 'endpoint-status',
         name: 'EndpointStatus',
-        component: view(() => import('@/views/shared/HealthMonitor.vue'))
+        component: view(() => import('@/features/health-monitor/pages/HealthMonitor.vue'))
       },
       {
         path: 'settings',
         name: 'Settings',
-        component: view(() => import('@/views/user/Settings.vue'))
+        component: view(() => import('@/features/users/pages/Settings.vue'))
       },
       {
         path: 'wallet',
         name: 'WalletCenter',
-        component: view(() => import('@/views/user/WalletCenter.vue'))
+        component: view(() => import('@/features/wallet/pages/WalletCenter.vue'))
       },
       {
         path: 'billing',
         name: 'BillingPlans',
-        component: view(() => import('@/views/user/BillingPlans.vue'))
+        component: view(() => import('@/features/billing/pages/BillingPlans.vue'))
       },
       {
         path: 'referral',
         name: 'ReferralCenter',
-        component: view(() => import('@/views/user/ReferralCenter.vue'))
+        component: view(() => import('@/features/referrals/pages/ReferralCenter.vue'))
       },
       {
         path: 'models',
         name: 'ModelCatalog',
-        component: view(() => import('@/views/user/ModelCatalog.vue'))
+        component: view(() => import('@/features/models/pages/ModelCatalog.vue'))
       },
       {
         path: 'vscodex',
         name: 'VscodeControl',
-        component: view(() => import('@/views/user/VscodeControl.vue'))
+        component: view(() => import('@/features/vscode/pages/VscodeControl.vue'))
       },
       {
         path: 'async-tasks',
         name: 'UserAsyncTasks',
-        component: view(() => import('@/views/admin/AsyncTasks.vue'))
+        component: view(() => import('@/features/tasks/pages/AsyncTasks.vue'))
       }
     ]
   }

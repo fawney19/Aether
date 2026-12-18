@@ -6,12 +6,12 @@ use serde_json::{json, Map, Value};
 use crate::formats::openai::image::stream::{OpenAiImageChatStreamState, OpenAiImageStreamState};
 use crate::formats::openai::responses::history::ResponseHistoryRecord;
 use crate::formats::openai::responses::response::ensure_modern_openai_responses_response_fields;
+use crate::formats::shared::canonical_stream::StreamingStandardFormatMatrix;
 use crate::formats::shared::model_directives::model_directive_display_model_from_report_context;
 use crate::formats::shared::response::{
     remove_empty_pages_from_tool_arguments, remove_empty_pages_from_tool_input_value,
 };
 use crate::formats::shared::sse::{encode_json_sse, SseRecordReader};
-use crate::formats::shared::stream_core::StreamingStandardFormatMatrix;
 use crate::formats::shared::sync_products::anthropic_legacy_compatibility_enabled;
 use crate::formats::shared::AiSurfaceFinalizeError;
 use crate::provider_compat::kiro_stream::KiroToClaudeCliStreamState;

@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogReadRepository, StoredProviderCatalogKey,
 };
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use axum::body::Body;
 use axum::routing::any;
 use axum::{extract::Request, Router};
@@ -11,7 +11,7 @@ use http::StatusCode;
 use serde_json::json;
 
 use super::super::{build_router_with_state, sample_key, sample_provider, start_server, AppState};
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -57,7 +57,7 @@ async fn assert_adaptive_route_returns_local_503(
 
     let mut request = reqwest::Client::new()
         .request(method, format!("{gateway_url}{path}"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123");
@@ -116,7 +116,7 @@ async fn gateway_handles_admin_adaptive_keys_locally_with_trusted_admin_principa
 
     let response = reqwest::Client::new()
         .get(format!("{gateway_url}/api/admin/adaptive/keys"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -183,7 +183,7 @@ async fn gateway_handles_admin_adaptive_summary_locally_with_trusted_admin_princ
 
     let response = reqwest::Client::new()
         .get(format!("{gateway_url}/api/admin/adaptive/summary"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -280,7 +280,7 @@ async fn gateway_handles_admin_adaptive_stats_locally_with_trusted_admin_princip
         .get(format!(
             "{gateway_url}/api/admin/adaptive/keys/key-openai/stats"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -324,7 +324,7 @@ async fn gateway_toggles_admin_adaptive_mode_locally_with_trusted_admin_principa
         .patch(format!(
             "{gateway_url}/api/admin/adaptive/keys/key-openai/mode"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -370,7 +370,7 @@ async fn gateway_sets_admin_adaptive_limit_locally_with_trusted_admin_principal(
         .patch(format!(
             "{gateway_url}/api/admin/adaptive/keys/key-openai/limit?limit=9"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -423,7 +423,7 @@ async fn gateway_resets_admin_adaptive_learning_locally_with_trusted_admin_princ
         .delete(format!(
             "{gateway_url}/api/admin/adaptive/keys/key-openai/learning"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

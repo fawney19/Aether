@@ -16,16 +16,16 @@ fn admin_external_usage_is_confined_to_admin_api() {
             .expect("workspace file should be under workspace root")
             .to_string_lossy()
             .replace('\\', "/");
-        if relative == "apps/aether-gateway/src/admin_api.rs"
-            || relative.starts_with("apps/aether-gateway/src/handlers/admin/")
+        if relative == "apps/aether-gateway/src/api/admin_api.rs"
+            || relative.starts_with("apps/aether-gateway/src/api/handlers/admin/")
             || relative.starts_with("apps/aether-gateway/src/tests/")
         {
             continue;
         }
 
         let source = std::fs::read_to_string(&file).expect("source file should be readable");
-        if source.contains("crate::handlers::admin::")
-            || source.contains("use crate::handlers::admin::")
+        if source.contains("crate::api::handlers::admin::")
+            || source.contains("use crate::api::handlers::admin::")
         {
             violations.push(relative);
         }
@@ -41,7 +41,7 @@ fn admin_external_usage_is_confined_to_admin_api() {
 #[test]
 fn admin_wrapped_state_owns_api_key_and_proxy_capabilities() {
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     for pattern in [
         "pub(crate) fn has_auth_api_key_writer(&self) -> bool",
         "pub(crate) fn encryption_key(&self) -> Option<&str>",
@@ -72,17 +72,17 @@ fn admin_wrapped_state_owns_api_key_and_proxy_capabilities() {
     }
 
     for path in [
-        "apps/aether-gateway/src/handlers/admin/auth/api_keys/mutation_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/oauth_config.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/ldap/builders.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/create.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/update.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/toggle_lock.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/list.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/reveal.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/stage.rs",
-        "apps/aether-gateway/src/handlers/admin/system/proxy_nodes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/api_keys/mutation_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/oauth_config.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/ldap/builders.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/toggle_lock.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/reveal.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/stage.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/proxy_nodes.rs",
     ] {
         let contents = read_workspace_file(path);
         assert!(
@@ -120,7 +120,7 @@ fn admin_wrapped_state_owns_api_key_and_proxy_capabilities() {
 #[test]
 fn admin_wrapped_state_owns_billing_capabilities() {
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     for pattern in [
         "pub(crate) fn has_wallet_data_writer(&self) -> bool",
         "pub(crate) async fn list_admin_billing_collectors(",
@@ -159,7 +159,7 @@ fn admin_wrapped_state_owns_billing_capabilities() {
 #[test]
 fn admin_wrapped_state_owns_observability_capabilities() {
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     for pattern in [
         "pub(crate) fn has_auth_api_key_data_reader(&self) -> bool",
         "pub(crate) fn has_user_data_reader(&self) -> bool",
@@ -190,7 +190,7 @@ fn admin_wrapped_state_owns_observability_capabilities() {
 #[test]
 fn admin_wrapped_state_owns_provider_oauth_capabilities() {
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     for pattern in [
         "pub(crate) fn cloned_app(&self) -> AppState",
         "pub(crate) async fn save_provider_oauth_state(",
@@ -216,14 +216,14 @@ fn admin_wrapped_state_owns_provider_oauth_capabilities() {
     }
 
     for path in [
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/start.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/import.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/tasks.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/refresh/request.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/poll.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/complete/key.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/complete/provider.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/start.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/import.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/tasks.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/refresh/request.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/poll.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/complete/key.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/complete/provider.rs",
     ] {
         let contents = read_workspace_file(path);
         assert!(
@@ -235,32 +235,41 @@ fn admin_wrapped_state_owns_provider_oauth_capabilities() {
 
 #[test]
 fn admin_shared_does_not_own_provider_support() {
-    let admin_shared = read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/mod.rs");
+    let admin_shared =
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/mod.rs");
     assert!(
         !admin_shared.contains("mod support;"),
         "handlers/admin/shared/mod.rs should not keep provider support module"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/shared/support.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/shared/support.rs"),
         "handlers/admin/shared/support.rs should be removed after provider support extraction"
     );
 
-    let provider_support =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/support.rs");
+    let provider_support = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/support.rs",
+    );
+    let pool_types = read_workspace_file("crates/aether-scheduling/runtime/src/types.rs");
     for pattern in [
-        "pub(crate) struct AdminProviderPoolConfig",
-        "pub(crate) struct AdminProviderPoolRuntimeState",
-        "pub(crate) const ADMIN_PROVIDER_POOL_SCAN_BATCH",
-        "pub(crate) const ADMIN_PROVIDER_OAUTH_DATA_UNAVAILABLE_DETAIL",
+        "pub struct ProviderPoolConfig",
+        "pub struct ProviderPoolRuntimeState",
+        "pub const PROVIDER_POOL_SCAN_BATCH",
     ] {
         assert!(
-            provider_support.contains(pattern),
-            "provider/shared/support.rs should own {pattern}"
+            pool_types.contains(pattern),
+            "scheduling runtime should own {pattern}"
+        );
+        assert!(
+            !provider_support.contains(pattern),
+            "provider admin should import {pattern}"
         );
     }
+    assert!(
+        provider_support.contains("pub(crate) const ADMIN_PROVIDER_OAUTH_DATA_UNAVAILABLE_DETAIL")
+    );
 
     let admin_shared_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/paths.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/paths.rs");
     for pattern in [
         "pub(crate) fn admin_provider_id_for_manage_path",
         "pub(crate) fn admin_provider_oauth_start_key_id",
@@ -273,12 +282,15 @@ fn admin_shared_does_not_own_provider_support() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/provider/shared/paths.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/provider/shared/paths.rs"
+        ),
         "provider/shared/paths.rs should be replaced by split path-owner modules"
     );
 
-    let provider_paths_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/paths/mod.rs");
+    let provider_paths_mod = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/paths/mod.rs",
+    );
     for pattern in [
         "pub(crate) use self::crud::{",
         "pub(crate) use self::oauth::{",
@@ -290,30 +302,32 @@ fn admin_shared_does_not_own_provider_support() {
         );
     }
 
-    let provider_crud_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/paths/crud.rs");
+    let provider_crud_paths = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/paths/crud.rs",
+    );
     assert!(
         provider_crud_paths.contains("pub(crate) fn admin_provider_id_for_manage_path"),
         "provider/shared/paths/crud.rs should own admin_provider_id_for_manage_path"
     );
 
     let provider_oauth_paths = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/provider/shared/paths/oauth.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/paths/oauth.rs",
     );
     assert!(
         provider_oauth_paths.contains("pub(crate) fn admin_provider_oauth_start_key_id"),
         "provider/shared/paths/oauth.rs should own admin_provider_oauth_start_key_id"
     );
 
-    let provider_ops_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/paths/ops.rs");
+    let provider_ops_paths = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/paths/ops.rs",
+    );
     assert!(
         provider_ops_paths.contains("pub(crate) fn admin_provider_ops_architecture_id_from_path"),
         "provider/shared/paths/ops.rs should own admin_provider_ops_architecture_id_from_path"
     );
 
     let provider_shared_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/provider/shared/mod.rs");
     for pattern in [
         "pub(crate) mod paths;",
         "pub(crate) mod payloads;",
@@ -336,7 +350,7 @@ fn admin_shared_does_not_own_provider_support() {
     }
 
     let admin_shared_payloads =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/payloads.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/payloads.rs");
     for pattern in [
         "pub(crate) struct AdminProviderCreateRequest",
         "pub(crate) struct AdminProviderEndpointCreateRequest",
@@ -348,8 +362,9 @@ fn admin_shared_does_not_own_provider_support() {
         );
     }
 
-    let provider_payloads =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/provider/shared/payloads.rs");
+    let provider_payloads = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/shared/payloads.rs",
+    );
     for pattern in [
         "pub(crate) struct AdminProviderCreateRequest",
         "pub(crate) struct AdminProviderModelCreateRequest",
@@ -370,7 +385,7 @@ fn admin_shared_does_not_own_provider_support() {
     }
 
     let provider_endpoints_payloads = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/payloads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/payloads.rs",
     );
     for pattern in [
         "struct AdminProviderEndpointCreateRequest",
@@ -386,7 +401,7 @@ fn admin_shared_does_not_own_provider_support() {
 #[test]
 fn admin_shared_does_not_own_model_global_routes_or_payloads() {
     let admin_shared_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/paths.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/paths.rs");
     for pattern in [
         "pub(crate) fn is_admin_global_models_root",
         "pub(crate) fn admin_global_model_id_from_path",
@@ -399,7 +414,7 @@ fn admin_shared_does_not_own_model_global_routes_or_payloads() {
     }
 
     let model_shared_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/model/shared/paths.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/model/shared/paths.rs");
     for pattern in [
         "pub(crate) fn is_admin_global_models_root",
         "pub(crate) fn admin_global_model_id_from_path",
@@ -412,7 +427,7 @@ fn admin_shared_does_not_own_model_global_routes_or_payloads() {
     }
 
     let admin_shared_payloads =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/payloads.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/payloads.rs");
     for pattern in [
         "pub(crate) struct AdminGlobalModelCreateRequest",
         "pub(crate) struct AdminGlobalModelUpdateRequest",
@@ -425,7 +440,7 @@ fn admin_shared_does_not_own_model_global_routes_or_payloads() {
     }
 
     let model_shared_payloads =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/model/shared/payloads.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/model/shared/payloads.rs");
     for pattern in [
         "pub(crate) struct AdminGlobalModelCreateRequest",
         "pub(crate) struct AdminGlobalModelUpdateRequest",
@@ -441,7 +456,7 @@ fn admin_shared_does_not_own_model_global_routes_or_payloads() {
 #[test]
 fn admin_shared_does_not_own_system_core_routes_or_payloads() {
     let admin_shared_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/paths.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/paths.rs");
     for pattern in [
         "pub(crate) fn is_admin_management_tokens_root",
         "pub(crate) fn is_admin_system_configs_root",
@@ -454,7 +469,7 @@ fn admin_shared_does_not_own_system_core_routes_or_payloads() {
     }
 
     let system_shared_paths =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/paths.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/paths.rs");
     for pattern in [
         "pub(crate) fn is_admin_management_tokens_root",
         "pub(crate) fn is_admin_system_configs_root",
@@ -475,14 +490,14 @@ fn admin_shared_does_not_own_system_core_routes_or_payloads() {
     }
 
     let admin_shared_payloads =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/payloads.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/payloads.rs");
     assert!(
         !admin_shared_payloads.contains("pub(crate) struct AdminOAuthProviderUpsertRequest"),
         "handlers/admin/shared/payloads.rs should not own AdminOAuthProviderUpsertRequest"
     );
 
     let auth_oauth_config =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/auth/oauth_config.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/auth/oauth_config.rs");
     assert!(
         auth_oauth_config.contains("pub(crate) struct AdminOAuthProviderUpsertRequest"),
         "auth/oauth_config.rs should own AdminOAuthProviderUpsertRequest"
@@ -501,12 +516,14 @@ fn admin_shared_does_not_own_system_core_routes_or_payloads() {
         "auth/oauth_config.rs should not own build_proxy_error_response"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/system/shared/payloads.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/system/shared/payloads.rs"
+        ),
         "system/shared/payloads.rs should be removed after oauth payload ownership moves to auth"
     );
 
     let admin_shared_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/mod.rs");
     assert!(
         admin_shared_mod.contains("mod proxy_errors;")
             && admin_shared_mod
@@ -514,7 +531,7 @@ fn admin_shared_does_not_own_system_core_routes_or_payloads() {
         "handlers/admin/shared/mod.rs should expose shared admin proxy error builder"
     );
     let admin_shared_proxy_errors =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/shared/proxy_errors.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/shared/proxy_errors.rs");
     assert!(
         admin_shared_proxy_errors.contains("pub(crate) fn build_proxy_error_response"),
         "handlers/admin/shared/proxy_errors.rs should own build_proxy_error_response"
@@ -523,7 +540,7 @@ fn admin_shared_does_not_own_system_core_routes_or_payloads() {
 
 #[test]
 fn admin_handlers_expose_real_subdomains_without_facade() {
-    let admin_mod = read_workspace_file("apps/aether-gateway/src/handlers/admin/mod.rs");
+    let admin_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/admin/mod.rs");
 
     for pattern in [
         "mod announcements;",
@@ -576,14 +593,14 @@ fn admin_handlers_expose_real_subdomains_without_facade() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/facade.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/facade.rs"),
         "handlers/admin/facade.rs should be removed after direct subdomain exposure"
     );
 }
 
 #[test]
 fn ai_serving_external_consumers_use_single_api_facade() {
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     for pattern in [
         "mod adaptation;",
         "mod finalize;",
@@ -591,7 +608,7 @@ fn ai_serving_external_consumers_use_single_api_facade() {
         "pub(crate) mod transport;",
         "pub(crate) use self::finalize::internal::{",
         "pub(crate) use self::planner::{",
-        "pub(crate) use crate::execution_runtime::{ConversionMode, ExecutionStrategy};",
+        "pub(crate) use crate::execution::runtime::{ConversionMode, ExecutionStrategy};",
         "pub(crate) async fn resolve_execution_runtime_auth_context(",
         "pub(crate) fn maybe_build_local_sync_finalize_response(",
     ] {
@@ -621,23 +638,27 @@ fn ai_serving_external_consumers_use_single_api_facade() {
     }
 
     for path in [
-        "apps/aether-gateway/src/executor/orchestration.rs",
-        "apps/aether-gateway/src/execution_runtime/sync/execution.rs",
-        "apps/aether-gateway/src/execution_runtime/stream/execution.rs",
-        "apps/aether-gateway/src/execution_runtime/submission.rs",
-        "apps/aether-gateway/src/execution_runtime/tests.rs",
+        "apps/aether-gateway/src/execution/executor/orchestration.rs",
+        "apps/aether-gateway/src/execution/runtime/sync/execution.rs",
+        "apps/aether-gateway/src/execution/runtime/stream/execution/mod.rs",
+        "apps/aether-gateway/src/execution/runtime/submission.rs",
+        "apps/aether-gateway/src/tests/execution_runtime_contract.rs",
         "apps/aether-gateway/src/lib.rs",
     ] {
-        let contents = read_workspace_file(path);
+        let contents = if path.ends_with("/stream/execution/mod.rs") {
+            read_gateway_production_module("execution/runtime/stream/execution")
+        } else {
+            read_workspace_file(path)
+        };
         assert!(
-            contents.contains("ai_serving::api"),
+            contents.contains("execution::serving::api"),
             "{path} should use the ai_serving::api facade"
         );
         for forbidden in [
-            "crate::ai_serving::planner::",
-            "crate::ai_serving::contracts::",
-            "crate::ai_serving::adaptation::private_envelope",
-            "crate::ai_serving::conversion::",
+            "crate::execution::serving::planner::",
+            "crate::execution::serving::contracts::",
+            "crate::execution::serving::adaptation::private_envelope",
+            "crate::execution::serving::conversion::",
         ] {
             assert!(
                 !contents.contains(forbidden),
@@ -650,28 +671,33 @@ fn ai_serving_external_consumers_use_single_api_facade() {
 #[test]
 fn crate_root_exposes_real_admin_and_ai_serving_facades() {
     let lib_rs = read_workspace_file("apps/aether-gateway/src/lib.rs");
-    for pattern in ["mod admin_api;", "mod ai_serving;"] {
+    for (owner, child) in [("api", "admin_api"), ("execution", "serving")] {
+        assert!(lib_rs.contains(&format!("mod {owner};")));
+        let entry = read_workspace_file(&format!("apps/aether-gateway/src/{owner}/mod.rs"));
         assert!(
-            lib_rs.contains(pattern),
-            "lib.rs should register crate root facade module {pattern}"
+            entry.contains(&format!("pub(crate) mod {child};")),
+            "{owner} owns the {child} API"
         );
+        assert!(!lib_rs.contains(&format!("mod {child};")));
     }
-    let forbidden = "pub(crate) use self::handlers::admin_api;";
+    for legacy in [
+        "mod ai_serving;",
+        "use self::handlers::admin_api;",
+        "use self::api::admin_api;",
+    ] {
+        assert!(!lib_rs.contains(legacy), "stale gateway alias {legacy}");
+    }
+
+    let admin_api = read_workspace_file("apps/aether-gateway/src/api/admin_api.rs");
     assert!(
-        !lib_rs.contains(forbidden),
-        "lib.rs should not keep alias-only facade wiring {forbidden}"
+        admin_api.contains("pub(crate) use crate::api::handlers::admin::{"),
+        "admin_api.rs should own the admin facade within api"
     );
 
-    let admin_api = read_workspace_file("apps/aether-gateway/src/admin_api.rs");
-    assert!(
-        admin_api.contains("pub(crate) use crate::handlers::admin::{"),
-        "admin_api.rs should own the crate root admin facade instead of re-exporting handlers/admin_api"
-    );
-
-    let handlers_mod = read_workspace_file("apps/aether-gateway/src/handlers/mod.rs");
+    let handlers_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/mod.rs");
     assert!(
         handlers_mod.contains("pub(super) mod admin;"),
-        "handlers/mod.rs should expose admin only to the crate root boundary"
+        "handlers/mod.rs should expose admin only to the API boundary"
     );
     assert!(
         !handlers_mod.contains("pub(super) mod admin_api;"),
@@ -682,17 +708,18 @@ fn crate_root_exposes_real_admin_and_ai_serving_facades() {
         "handlers/mod.rs should not keep alias-only admin_api wiring after crate root facade extraction"
     );
 
-    let ai_serving_api_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/api.rs");
+    let ai_serving_api_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/api.rs");
     assert!(
         ai_serving_api_mod
-            .contains("use crate::ai_serving::{is_json_request, GatewayControlDecision};"),
+            .contains("use crate::execution::serving::{is_json_request, GatewayControlDecision};"),
         "ai_serving/api.rs should depend on the crate-facing ai_serving seam instead of deep internal modules"
     );
 }
 
 #[test]
 fn gateway_ai_serving_api_module_delegates_pure_ownership_to_format_crate() {
-    let gateway_api = read_workspace_file("apps/aether-gateway/src/ai_serving/api.rs");
+    let gateway_api = read_workspace_file("apps/aether-gateway/src/execution/serving/api.rs");
     assert!(
         gateway_api.contains("pub(crate) use aether_ai_formats::api::{"),
         "ai_serving/api.rs should re-export pure ownership through aether_ai_formats::api"
@@ -721,7 +748,7 @@ fn gateway_ai_serving_api_module_delegates_pure_ownership_to_format_crate() {
 
 #[test]
 fn admin_proxy_uses_single_admin_routes_entrypoint() {
-    let proxy_local = read_workspace_file("apps/aether-gateway/src/handlers/proxy/local.rs");
+    let proxy_local = read_workspace_file("apps/aether-gateway/src/api/handlers/proxy/local.rs");
     assert!(
         proxy_local.contains("admin_api::maybe_build_local_admin_response("),
         "handlers/proxy/local.rs should delegate admin dispatch through crate root admin_api facade"
@@ -730,9 +757,9 @@ fn admin_proxy_uses_single_admin_routes_entrypoint() {
         proxy_local.contains("admin_api::AdminRouteRequest::new("),
         "handlers/proxy/local.rs should construct AdminRouteRequest through crate root admin_api facade"
     );
-    let admin_api = read_workspace_file("apps/aether-gateway/src/admin_api.rs");
+    let admin_api = read_workspace_file("apps/aether-gateway/src/api/admin_api.rs");
     for pattern in [
-        "pub(crate) use crate::handlers::admin::{",
+        "pub(crate) use crate::api::handlers::admin::{",
         "AdminAppState",
         "AdminRequestContext",
         "AdminRouteRequest",
@@ -763,7 +790,7 @@ fn admin_proxy_uses_single_admin_routes_entrypoint() {
         "admin_users::maybe_build_local_admin_users_response(",
         "admin_provider::maybe_build_local_admin_provider_oauth_response(",
         "admin_provider::maybe_build_local_admin_provider_response(",
-        "admin_system::maybe_build_local_admin_core_response(",
+        "admin_system::maybe_build_local_admin_settings_response(",
         "admin_system::maybe_build_local_admin_system_response(",
         "admin_billing::maybe_build_local_admin_billing_routes_response(",
     ] {
@@ -773,7 +800,7 @@ fn admin_proxy_uses_single_admin_routes_entrypoint() {
         );
     }
 
-    let admin_routes = read_workspace_file("apps/aether-gateway/src/handlers/admin/routes.rs");
+    let admin_routes = read_workspace_file("apps/aether-gateway/src/api/handlers/admin/routes.rs");
     for pattern in [
         "use super::{",
         "pub(crate) async fn maybe_build_local_admin_response(",
@@ -826,7 +853,7 @@ fn admin_proxy_uses_single_admin_routes_entrypoint() {
     }
 
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     for pattern in [
         "pub(crate) struct AdminAppState<'a>",
         "pub(crate) fn new(app: &'a AppState) -> Self",
@@ -888,52 +915,52 @@ fn admin_proxy_uses_single_admin_routes_entrypoint() {
 #[test]
 fn admin_second_layer_route_seams_use_wrapped_request_types() {
     for file in [
-        "apps/aether-gateway/src/handlers/admin/auth/security.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/api_keys/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/ldap/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/ldap/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/oauth_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/payments/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/payments/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/presets/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/endpoint/health.rs",
-        "apps/aether-gateway/src/handlers/admin/endpoint/rpm.rs",
-        "apps/aether-gateway/src/handlers/admin/features/video_tasks/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/features/video_tasks/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/model/catalog_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global_models/routes/core/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/analytics_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/cost_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/leaderboard_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/provider_quota_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/usage/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoint_keys.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/ops/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/pool_admin/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/query/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/query/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/strategy/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/strategy/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/refresh.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/complete/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/system/core/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/system/adaptive/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/system/adaptive/routes.rs",
-        "apps/aether-gateway/src/handlers/admin/system/management_tokens.rs",
-        "apps/aether-gateway/src/handlers/admin/system/modules.rs",
-        "apps/aether-gateway/src/handlers/admin/system/proxy_nodes.rs",
-        "apps/aether-gateway/src/handlers/admin/users/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/security.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/api_keys/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/ldap/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/ldap/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/oauth_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/payments/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/payments/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/presets/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/endpoint/health.rs",
+        "apps/aether-gateway/src/api/handlers/admin/endpoint/rpm.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/video_tasks/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/video_tasks/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/catalog_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global_models/routes/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/analytics_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/cost_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/leaderboard_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/provider_quota_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoint_keys.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/ops/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/pool_admin/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/query/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/query/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/strategy/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/strategy/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/refresh.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/complete/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/adaptive/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/adaptive/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/management_tokens.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/modules.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/proxy_nodes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/routes.rs",
     ] {
         let contents = read_workspace_file(file);
         assert!(
@@ -955,7 +982,7 @@ fn admin_second_layer_route_seams_use_wrapped_request_types() {
     }
 
     let admin_request =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/mod.rs");
+        read_workspace_module_tree("apps/aether-gateway/src/api/handlers/admin/request/mod.rs");
     assert!(
         !admin_request.contains("impl<'a> Deref for AdminAppState<'a>"),
         "handlers/admin/request/mod.rs should not expose AdminAppState via implicit Deref<AppState>",
@@ -965,67 +992,67 @@ fn admin_second_layer_route_seams_use_wrapped_request_types() {
 #[test]
 fn admin_route_adjacent_owners_use_wrapped_state_types() {
     for file in [
-        "apps/aether-gateway/src/handlers/admin/auth/ldap/builders.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/api_keys/shared.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/api_keys/mutation_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/api_keys/read_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/auth/oauth_config.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/writes.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/payments/callbacks.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/payments/orders.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/presets/apply.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/rules.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/detail.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/ledger.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/list.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/refund_requests.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/refunds.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads/transactions.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/adjust.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/complete_refund.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/fail_refund.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/process_refund.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/recharge.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/shared/payloads.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global/helpers.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global/payloads.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global/providers.rs",
-        "apps/aether-gateway/src/handlers/admin/model/write.rs",
-        "apps/aether-gateway/src/handlers/admin/users/lifecycle/support.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/query/models/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/strategy/builders.rs",
-        "apps/aether-gateway/src/handlers/admin/features/video_tasks/builders.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/stats/leaderboard.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/payloads.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/configs.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/settings.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/modules.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/export/providers.rs",
-        "apps/aether-gateway/src/handlers/admin/users/sessions.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/create.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/list.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/reveal.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/toggle_lock.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/update.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/read_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/request.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/support.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global_models/routes/core/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/model/global_models/routes/core/writes.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/start.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/import.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/tasks.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/refresh/request.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/poll.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/complete/key.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/complete/provider.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/batch/orchestration.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/batch/task.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/ldap/builders.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/api_keys/shared.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/api_keys/mutation_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/api_keys/read_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/auth/oauth_config.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/writes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/payments/callbacks.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/payments/orders.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/presets/apply.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/rules.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/detail.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/ledger.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/refund_requests.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/refunds.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/transactions.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/adjust.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/complete_refund.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/fail_refund.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/process_refund.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/recharge.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/shared/payloads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global/helpers.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global/payloads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global/providers.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/write.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/query/models/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/strategy/builders.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/video_tasks/builders.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/leaderboard.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/payloads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/configs.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/settings.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/modules.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/export/providers.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/sessions.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/reveal.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/toggle_lock.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/read_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/request.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global_models/routes/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/model/global_models/routes/writes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/start.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/import.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/tasks.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/refresh/request.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/poll.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/complete/key.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/complete/provider.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/batch/orchestration.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/batch/task.rs",
     ] {
         let contents = read_workspace_file(file);
         assert!(
@@ -1039,35 +1066,35 @@ fn admin_route_adjacent_owners_use_wrapped_state_types() {
     }
 
     for file in [
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/create.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/update.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/list.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/detail.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/endpoints_admin/defaults.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/list.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/detail.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/create.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/update.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/batch.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/available_source.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/assign_global.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/models/import.rs",
-        "apps/aether-gateway/src/handlers/admin/users/lifecycle/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/users/lifecycle/create.rs",
-        "apps/aether-gateway/src/handlers/admin/users/lifecycle/update.rs",
-        "apps/aether-gateway/src/handlers/admin/users/lifecycle/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/create.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/delete.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/list.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/reveal.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/toggle_lock.rs",
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/update.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/read_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/mod.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/request.rs",
-        "apps/aether-gateway/src/handlers/admin/features/gemini_files/upload/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/detail.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/endpoints_admin/defaults.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/detail.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/batch.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/available_source.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/assign_global.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/models/import.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/create.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/delete.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/list.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/reveal.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/toggle_lock.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/update.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/read_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/request.rs",
+        "apps/aether-gateway/src/api/handlers/admin/features/gemini_files/upload/support.rs",
     ] {
         let contents = read_workspace_file(file);
         assert!(
@@ -1090,10 +1117,10 @@ fn admin_route_adjacent_owners_use_wrapped_state_types() {
     }
 
     for file in [
-        "apps/aether-gateway/src/handlers/admin/endpoint/health_builders/status.rs",
-        "apps/aether-gateway/src/handlers/admin/endpoint/health_builders/keys.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/write/reveal.rs",
-        "apps/aether-gateway/src/handlers/admin/provider/write/keys/payload.rs",
+        "apps/aether-gateway/src/api/handlers/admin/endpoint/health_builders/status.rs",
+        "apps/aether-gateway/src/api/handlers/admin/endpoint/health_builders/keys.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/write/reveal.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/write/keys/payload.rs",
     ] {
         let contents = read_workspace_file(file);
         assert!(

@@ -1,8 +1,8 @@
 use super::generic::{template_for_provider_type, GenericProviderOAuthAdapter};
-use crate::core::{
+use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::{
     current_unix_secs, redacted_oauth_error_body_excerpt, OAuthDeviceAuthorization, OAuthError,
 };
-use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
 use crate::provider::{
     ProviderOAuthAccount, ProviderOAuthAdapter, ProviderOAuthCapabilities,
     ProviderOAuthImportInput, ProviderOAuthRequestAuth, ProviderOAuthTokenSet,
@@ -198,7 +198,7 @@ impl XaiProviderOAuthAdapter {
             auth_config.insert("name".to_string(), json!(name));
         }
         Ok(ProviderOAuthTokenSet {
-            token_set: crate::core::OAuthTokenSet {
+            token_set: crate::protocol::OAuthTokenSet {
                 access_token: api_key.to_string(),
                 refresh_token: None,
                 token_type: Some("Bearer".to_string()),
@@ -500,7 +500,7 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             *self.seen_request.lock().expect("mutex should lock") = Some(request);
             Ok(OAuthHttpResponse {
                 status_code: self.status_code,

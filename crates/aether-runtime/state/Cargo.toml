@@ -8,8 +8,8 @@ description = "Runtime state backends for Aether services"
 
 [dependencies]
 aether-cache.workspace = true
-aether-data-contracts.workspace = true
-aether-runtime.workspace = true
+aether-data-types.workspace = true
+aether-runtime-base.workspace = true
 async-trait.workspace = true
 redis.workspace = true
 serde.workspace = true

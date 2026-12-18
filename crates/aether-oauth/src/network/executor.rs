@@ -1,4 +1,4 @@
-use crate::core::OAuthError;
+use crate::protocol::OAuthError;
 use aether_contracts::{redact_url_for_debug, ResolvedTransportProfile};
 use async_trait::async_trait;
 use serde_json::Value;

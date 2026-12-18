@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogEndpoint;
+use aether_provider_catalog::repository::StoredProviderCatalogEndpoint;
 use aether_provider_transport::xai::{
     insert_cli_identity_headers, XAI_CHAT_PROXY_BASE_URL, XAI_PROVIDER_TYPE,
 };

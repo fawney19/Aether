@@ -1,10 +1,10 @@
 use super::custom_oidc::CustomOidcIdentityOAuthProvider;
-use crate::core::{OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use crate::identity::{
     ExternalIdentity, IdentityClaims, IdentityOAuthExchangeContext, IdentityOAuthProvider,
     IdentityOAuthProviderConfig, IdentityOAuthStartContext,
 };
 use crate::network::{OAuthHttpExecutor, OAuthNetworkContext};
+use crate::protocol::{OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use async_trait::async_trait;
 
 #[derive(Debug, Clone, Default)]

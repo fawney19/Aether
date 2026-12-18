@@ -123,18 +123,19 @@ impl AnnouncementReadRepository for InMemoryAnnouncementReadRepository {
         let mut unread_count = 0;
         let mut items = announcements
             .iter()
-            .filter(|announcement| {
-                announcement.is_active
+            .filter_map(|announcement| {
+                let published = announcement.is_active
                     && announcement
                         .start_time_unix_secs
                         .is_none_or(|value| value <= query.now_unix_secs)
                     && announcement
                         .end_time_unix_secs
-                        .is_none_or(|value| value >= query.now_unix_secs)
-            })
-            .filter_map(|announcement| {
+                        .is_none_or(|value| value >= query.now_unix_secs);
+                if !published && (!query.include_unpublished || query.unread_only) {
+                    return None;
+                }
                 let is_read = reads.contains(&(user_id.to_string(), announcement.id.clone()));
-                if !is_read {
+                if published && !is_read {
                     unread_count += 1;
                 }
                 (!query.unread_only || !is_read).then_some((announcement, is_read))
@@ -393,6 +394,7 @@ mod tests {
             [("reader".into(), "pinned".into())],
         );
         let mut query = UserAnnouncementListQuery {
+            include_unpublished: false,
             unread_only: false,
             offset: 0,
             limit: 1,
@@ -405,6 +407,19 @@ mod tests {
         assert_eq!((first.total, first.unread_count), (3, 2));
         assert_eq!(first.items[0].announcement.id, "pinned");
         assert!(first.items[0].is_read);
+        let listing = repository
+            .list_user_announcements(
+                "reader",
+                &UserAnnouncementListQuery {
+                    include_unpublished: true,
+                    limit: 10,
+                    ..query.clone()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!((listing.total, listing.unread_count), (6, 2));
+        assert!(listing.items.iter().any(|row| !row.announcement.is_active));
         query.unread_only = true;
         query.offset = 1;
         let second = repository

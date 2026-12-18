@@ -6,7 +6,7 @@ fn production_source(source: &str) -> &str {
 
 #[test]
 fn handlers_do_not_inline_sql_queries() {
-    assert_no_sqlx_queries("src/handlers");
+    assert_no_sqlx_queries("src/api/handlers");
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn audit_repository_database_operations_are_partitioned() {
     ] {
         assert!(
             request_types.contains(required),
-            "aether-data request audit types should own {required}"
+            "aether-data-runtime request audit types should own {required}"
         );
     }
 
@@ -336,7 +336,7 @@ fn auth_module_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, read_repository, write_repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxAuthModuleReadRepository",
         "SqlxAuthModuleRepository",
     )] {
@@ -376,7 +376,7 @@ fn auth_module_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/auth_modules/types.rs"),
-        "auth module contracts must not be duplicated in aether-data"
+        "auth module contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -415,7 +415,7 @@ fn announcement_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxAnnouncementReadRepository",
     )] {
         assert!(
@@ -451,7 +451,7 @@ fn announcement_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/announcements/types.rs"),
-        "announcement contracts must not be duplicated in aether-data"
+        "announcement contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -490,7 +490,7 @@ fn oauth_provider_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxOAuthProviderRepository",
     )] {
         assert!(
@@ -528,7 +528,7 @@ fn oauth_provider_repositories_are_owned_by_contracts_and_driver_adapters() {
         !workspace_file_exists(
             "crates/aether-data/runtime/src/repository/oauth_providers/types.rs"
         ),
-        "oauth provider contracts must not be duplicated in aether-data"
+        "oauth provider contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -567,7 +567,7 @@ fn management_token_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxManagementTokenRepository",
     )] {
         assert!(
@@ -605,7 +605,7 @@ fn management_token_repositories_are_owned_by_contracts_and_driver_adapters() {
         !workspace_file_exists(
             "crates/aether-data/runtime/src/repository/management_tokens/types.rs"
         ),
-        "management token contracts must not be duplicated in aether-data"
+        "management token contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -648,7 +648,7 @@ fn gemini_file_mapping_repositories_are_owned_by_contracts_and_driver_adapters()
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxGeminiFileMappingRepository",
     )] {
         assert!(
@@ -681,7 +681,7 @@ fn gemini_file_mapping_repositories_are_owned_by_contracts_and_driver_adapters()
         !workspace_file_exists(
             "crates/aether-data/runtime/src/repository/gemini_file_mappings/types.rs"
         ),
-        "gemini file mapping contracts must not be duplicated in aether-data"
+        "gemini file mapping contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -696,8 +696,7 @@ fn video_task_repositories_are_owned_by_driver_adapters() {
         );
     }
 
-    let contracts =
-        read_workspace_file("crates/aether-data/contracts/src/repository/video_tasks/types.rs");
+    let contracts = read_workspace_file("crates/aether-video-tasks/contracts/src/types.rs");
     for required in [
         "pub struct StoredVideoTask",
         "pub struct UpsertVideoTask",
@@ -706,13 +705,13 @@ fn video_task_repositories_are_owned_by_driver_adapters() {
     ] {
         assert!(
             contracts.contains(required),
-            "aether-data-contracts video task types should own {required}"
+            "aether-video-tasks-contracts types should own {required}"
         );
     }
 
     for (feature, adapter, repositories) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         vec!["SqlxVideoTaskReadRepository", "SqlxVideoTaskRepository"],
     )] {
         for repository in repositories {
@@ -749,9 +748,8 @@ fn candidate_selection_repositories_are_owned_by_driver_adapters() {
         );
     }
 
-    let contracts = read_workspace_file(
-        "crates/aether-data/contracts/src/repository/candidate_selection/types.rs",
-    );
+    let contracts =
+        read_workspace_file("crates/aether-scheduling/contracts/src/candidate_selection/types.rs");
     for required in [
         "pub struct StoredMinimalCandidateSelectionRow",
         "pub trait MinimalCandidateSelectionReadRepository",
@@ -766,7 +764,7 @@ fn candidate_selection_repositories_are_owned_by_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxMinimalCandidateSelectionReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -804,7 +802,7 @@ fn request_candidate_repositories_are_owned_by_driver_adapters() {
     }
 
     let contracts =
-        read_workspace_file("crates/aether-data/contracts/src/repository/candidates/types.rs");
+        read_workspace_file("crates/aether-scheduling/contracts/src/candidates/types.rs");
     for required in [
         "pub struct StoredRequestCandidate",
         "pub struct UpsertRequestCandidateRecord",
@@ -820,7 +818,7 @@ fn request_candidate_repositories_are_owned_by_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxRequestCandidateReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -850,6 +848,9 @@ fn request_candidate_repositories_are_owned_by_driver_adapters() {
 
 #[test]
 fn billing_repositories_are_owned_by_driver_adapters() {
+    let model = read_workspace_file("crates/aether-billing/contracts/src/lib.rs");
+    assert!(model.contains("pub struct StoredBillingModelContext"));
+    assert!(model.contains("pub trait BillingModelContextLookup"));
     let facade = read_workspace_file("crates/aether-data/runtime/src/repository/billing/mod.rs");
     for forbidden in ["mod postgres;", "sqlx::", "QueryBuilder"] {
         assert!(
@@ -862,7 +863,7 @@ fn billing_repositories_are_owned_by_driver_adapters() {
         read_workspace_file("crates/aether-data/contracts/src/repository/billing/types.rs");
     for required in [
         "pub trait BillingReadRepository",
-        "pub struct StoredBillingModelContext",
+        "pub use aether_billing_contracts::StoredBillingModelContext;",
         "pub struct BillingPlanRecord",
         "pub struct AdminBillingRuleRecord",
         "pub struct PaymentGatewayConfigRecord",
@@ -875,7 +876,7 @@ fn billing_repositories_are_owned_by_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxBillingReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -918,8 +919,6 @@ fn settlement_repositories_are_owned_by_contracts_and_driver_adapters() {
         "pub trait SettlementWriteRepository",
         "pub struct UsageSettlementInput",
         "pub struct StoredUsageSettlement",
-        "pub struct WalletDebitPlan",
-        "pub fn plan_finite_wallet_debit",
     ] {
         assert!(
             contracts.contains(required),
@@ -927,9 +926,31 @@ fn settlement_repositories_are_owned_by_contracts_and_driver_adapters() {
         );
     }
 
+    let exports =
+        read_workspace_file("crates/aether-data/contracts/src/repository/settlement/mod.rs");
+    let compatibility =
+        read_workspace_file("crates/aether-data/contracts/src/repository/settlement/compat.rs");
+    for name in ["WalletDebitPlan", "plan_finite_wallet_debit"] {
+        assert!(
+            exports.contains(name),
+            "preserve the public settlement API for {name}"
+        );
+        assert!(
+            compatibility.contains(name),
+            "keep {name} in the compatibility adapter"
+        );
+    }
+    let wallet = read_workspace_file("crates/aether-wallet/src/settlement.rs");
+    assert!(wallet.contains("pub fn settle(") && wallet.contains("pub fn allocate_quota("));
+    assert!(
+        compatibility.contains("aether_wallet::WalletBalance")
+            && compatibility.contains(".settle(charge)")
+    );
+    assert!(!contracts.contains("fn plan_finite_wallet_debit("));
+
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxSettlementRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -991,7 +1012,7 @@ fn proxy_node_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxProxyNodeRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -1019,7 +1040,7 @@ fn proxy_node_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/proxy_nodes/types.rs"),
-        "proxy node contracts must not be duplicated in aether-data"
+        "proxy node contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -1039,8 +1060,7 @@ fn global_model_repositories_are_owned_by_contracts_and_driver_adapters() {
         );
     }
 
-    let contracts =
-        read_workspace_file("crates/aether-data/contracts/src/repository/global_models/types.rs");
+    let contracts = read_workspace_file("crates/aether-ai/models/src/types.rs");
     for required in [
         "pub trait GlobalModelReadRepository",
         "pub trait GlobalModelWriteRepository",
@@ -1052,9 +1072,7 @@ fn global_model_repositories_are_owned_by_contracts_and_driver_adapters() {
             "global model contracts should own {required}"
         );
     }
-    let snapshot = read_workspace_file(
-        "crates/aether-data/contracts/src/repository/global_models/snapshot.rs",
-    );
+    let snapshot = read_workspace_file("crates/aether-ai/models/src/snapshot.rs");
     for required in [
         "pub struct GlobalModelSnapshot",
         "pub fn list_public_models",
@@ -1074,7 +1092,7 @@ fn global_model_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxGlobalModelReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -1133,7 +1151,7 @@ fn auth_api_key_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxAuthApiKeySnapshotReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -1161,7 +1179,7 @@ fn auth_api_key_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/auth/types.rs"),
-        "auth contracts must not be duplicated in aether-data"
+        "auth contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -1194,9 +1212,11 @@ fn user_repositories_are_owned_by_contracts_and_driver_adapters() {
         );
     }
 
-    for (feature, adapter, repository) in
-        [("postgres", "aether_data_postgres", "SqlxUserReadRepository")]
-    {
+    for (feature, adapter, repository) in [(
+        "postgres",
+        "aether_data_adapters_postgres",
+        "SqlxUserReadRepository",
+    )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
         let source = read_workspace_file(&format!(
             "crates/aether-data/adapters/{feature}/src/users.rs"
@@ -1221,7 +1241,7 @@ fn user_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/users/types.rs"),
-        "user contracts must not be duplicated in aether-data"
+        "user contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -1236,9 +1256,7 @@ fn provider_catalog_repositories_are_owned_by_contracts_and_driver_adapters() {
         );
     }
 
-    let contracts = read_workspace_file(
-        "crates/aether-data/contracts/src/repository/provider_catalog/types.rs",
-    );
+    let contracts = read_workspace_file("crates/aether-provider/catalog/src/repository/types.rs");
     for required in [
         "pub struct StoredProviderCatalogProvider",
         "pub struct StoredProviderCatalogKey",
@@ -1250,9 +1268,7 @@ fn provider_catalog_repositories_are_owned_by_contracts_and_driver_adapters() {
             "provider catalog contracts should own {required}"
         );
     }
-    let snapshot = read_workspace_file(
-        "crates/aether-data/contracts/src/repository/provider_catalog/snapshot.rs",
-    );
+    let snapshot = read_workspace_file("crates/aether-provider/catalog/src/repository/snapshot.rs");
     for required in [
         "pub struct ProviderCatalogSnapshot",
         "pub fn list_providers",
@@ -1272,7 +1288,7 @@ fn provider_catalog_repositories_are_owned_by_contracts_and_driver_adapters() {
 
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxProviderCatalogReadRepository",
     )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
@@ -1342,9 +1358,11 @@ fn wallet_repositories_are_owned_by_contracts_and_driver_adapters() {
         );
     }
 
-    for (feature, adapter, repository) in
-        [("postgres", "aether_data_postgres", "SqlxWalletRepository")]
-    {
+    for (feature, adapter, repository) in [(
+        "postgres",
+        "aether_data_adapters_postgres",
+        "SqlxWalletRepository",
+    )] {
         assert!(facade.contains(adapter) && facade.contains(repository));
         let source = read_workspace_file(&format!(
             "crates/aether-data/adapters/{feature}/src/wallet.rs"
@@ -1370,7 +1388,7 @@ fn wallet_repositories_are_owned_by_contracts_and_driver_adapters() {
     }
     assert!(
         !workspace_file_exists("crates/aether-data/runtime/src/repository/wallet/types.rs"),
-        "wallet contracts must not be duplicated in aether-data"
+        "wallet contracts must not be duplicated in aether-data-runtime"
     );
 }
 
@@ -1389,20 +1407,33 @@ fn usage_repositories_are_owned_by_contracts_and_driver_adapters() {
             "usage facade should not own driver or pure policy code via {forbidden}"
         );
     }
-    let contracts =
-        read_workspace_file("crates/aether-data/contracts/src/repository/usage/types.rs");
+    let contracts = read_workspace_file("crates/aether-usage/contracts/src/facts/types.rs");
+    for (file, required) in [
+        ("read", "pub trait UsageReadRepository"),
+        ("write", "pub trait UsageWriteRepository"),
+    ] {
+        let port = read_workspace_file(&format!(
+            "crates/aether-data/contracts/src/repository/usage/{file}.rs"
+        ));
+        assert!(
+            port.contains(required),
+            "usage repository interfaces should own {required}"
+        );
+        assert!(
+            !contracts.contains(required),
+            "usage facts should stay independent of reads and writes"
+        );
+    }
     for required in [
         "pub struct StoredRequestUsageAudit",
         "pub struct UpsertUsageRecord",
-        "pub trait UsageReadRepository",
-        "pub trait UsageWriteRepository",
     ] {
         assert!(
             contracts.contains(required),
             "usage contracts should own {required}"
         );
     }
-    let policy = read_workspace_file("crates/aether-data/contracts/src/repository/usage/policy.rs");
+    let policy = read_workspace_file("crates/aether-usage/contracts/src/facts/policy.rs");
     for required in [
         "pub struct ApiKeyUsageDelta",
         "pub struct ProviderApiKeyUsageDelta",
@@ -1443,13 +1474,28 @@ fn usage_repositories_are_owned_by_contracts_and_driver_adapters() {
             "usage SQL must move out of {path}"
         );
     }
+    let queries = workspace_files_with_extension(
+        "crates/aether-data/adapters/postgres/src/usage/queries",
+        "sql",
+    );
+    let insights = [
+        "insights_channels.sql",
+        "insights_gaps.sql",
+        "insights_groups.sql",
+        "insights_owned.sql",
+        "insights_settlement.sql",
+        "insights_totals.sql",
+        "insights_trend.sql",
+    ];
+    for name in insights {
+        assert!(
+            queries.iter().any(|path| path.ends_with(name)),
+            "missing report SQL {name}"
+        );
+    }
     assert_eq!(
-        workspace_files_with_extension(
-            "crates/aether-data/adapters/postgres/src/usage/queries",
-            "sql"
-        )
-        .len(),
-        29,
+        queries.len(),
+        29 + insights.len(),
         "all PostgreSQL usage SQL fragments should be owned by the adapter crate"
     );
 }
@@ -1525,7 +1571,7 @@ fn lifecycle_migrations_are_partitioned_by_driver() {
 
     let postgres =
         read_workspace_file("crates/aether-data/runtime/src/lifecycle/migrate/postgres.rs");
-    assert!(postgres.contains("aether_data_postgres"));
+    assert!(postgres.contains("aether_data_adapters_postgres"));
     assert!(postgres.contains("PgPool"));
     assert!(postgres.contains("pub async fn run_migrations"));
     assert!(postgres.contains("apply_snapshot_if_empty"));
@@ -1569,7 +1615,7 @@ fn routing_profile_repositories_are_owned_by_driver_adapters() {
     }
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "PostgresRoutingGroupRepository",
     )] {
         assert!(
@@ -1610,7 +1656,7 @@ fn provider_quota_repositories_are_owned_by_driver_adapters() {
     }
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxProviderQuotaRepository",
     )] {
         assert!(
@@ -1652,7 +1698,7 @@ fn pool_score_repositories_are_owned_by_driver_adapters() {
     }
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "PostgresPoolMemberScoreRepository",
     )] {
         assert!(
@@ -1694,7 +1740,7 @@ fn background_task_repositories_are_owned_by_driver_adapters() {
     }
     for (feature, adapter, repository) in [(
         "postgres",
-        "aether_data_postgres",
+        "aether_data_adapters_postgres",
         "SqlxBackgroundTaskRepository",
     )] {
         assert!(
@@ -1800,15 +1846,15 @@ fn testkit_does_not_copy_aether_business_schema_sql() {
     ] {
         assert!(
             !owner_relay_baseline.contains(forbidden),
-            "owner relay baseline should use aether-data schema bootstrap instead of copying business schema SQL via {forbidden}"
+            "owner relay baseline should use aether-data-runtime schema bootstrap instead of copying business schema SQL via {forbidden}"
         );
     }
     assert!(
         owner_relay_baseline.contains("prepare_aether_postgres_schema(&postgres_url).await?"),
-        "owner relay baseline should prepare business schema through aether-testkit's aether-data helper"
+        "owner relay baseline should prepare business schema through aether-testing-harness's aether-data-runtime helper"
     );
 
-    let postgres_testkit = read_workspace_file("crates/aether-testing/testkit/src/postgres.rs");
+    let postgres_testkit = read_workspace_file("crates/aether-testing/harness/src/postgres.rs");
     for required in [
         "pub async fn prepare_aether_postgres_schema",
         "DataBackends::from_config",
@@ -1817,24 +1863,28 @@ fn testkit_does_not_copy_aether_business_schema_sql() {
     ] {
         assert!(
             postgres_testkit.contains(required),
-            "shared Postgres helper should delegate Aether schema setup to aether-data via {required}"
+            "shared Postgres helper should delegate Aether schema setup to aether-data-runtime via {required}"
         );
     }
 }
 
 #[test]
 fn gateway_main_keeps_database_export_import_driver_selection_in_data_layer() {
-    let main_rs = read_workspace_file("apps/aether-gateway/src/main.rs");
+    let main_rs = [
+        read_workspace_file("apps/aether-gateway/src/main.rs"),
+        read_gateway_production_module("bootstrap"),
+    ]
+    .join("\n");
     for forbidden in ["PostgresPoolFactory", "to_postgres_config()"] {
         assert!(
             !main_rs.contains(forbidden),
-            "main.rs should delegate database export/import driver selection to aether-data instead of {forbidden}"
+            "gateway startup should delegate database export/import driver selection to aether-data-runtime instead of {forbidden}"
         );
     }
     for required in ["export_database_jsonl", "import_database_jsonl"] {
         assert!(
             main_rs.contains(required),
-            "main.rs should use aether-data {required}"
+            "gateway startup should use aether-data-runtime {required}"
         );
     }
 }
@@ -1876,17 +1926,18 @@ fn wallet_repository_does_not_reexport_settlement_types() {
 
 #[test]
 fn gateway_system_config_types_are_owned_by_aether_data() {
-    let state_mod = read_workspace_file("apps/aether-gateway/src/data/state/mod.rs");
+    let state_mod = read_workspace_file("apps/aether-gateway/src/data/repositories/mod.rs");
     assert!(
-        state_mod.contains("aether_data::repository::system"),
-        "data/state/mod.rs should depend on aether-data system types"
+        state_mod.contains("aether_data_runtime::repository::system"),
+        "data/repositories/mod.rs should depend on aether-data-runtime system types"
     );
     assert!(
         !state_mod.contains("pub(crate) struct StoredSystemConfigEntry"),
-        "data/state/mod.rs should not define StoredSystemConfigEntry locally"
+        "data/repositories/mod.rs should not define StoredSystemConfigEntry locally"
     );
 
-    let state_core = read_workspace_file("apps/aether-gateway/src/data/state/core.rs");
+    let system_repository =
+        read_workspace_file("apps/aether-gateway/src/data/repositories/system.rs");
     for pattern in [
         "backends.list_system_config_entries().await",
         ".upsert_system_config_entry(key, value, description)",
@@ -1894,8 +1945,8 @@ fn gateway_system_config_types_are_owned_by_aether_data() {
         "AdminSystemStats::default()",
     ] {
         assert!(
-            state_core.contains(pattern),
-            "data/state/core.rs should use shared system DTO path {pattern}"
+            system_repository.contains(pattern),
+            "data/repositories/system.rs should use shared system DTO path {pattern}"
         );
     }
     let data_backends =
@@ -1903,15 +1954,15 @@ fn gateway_system_config_types_are_owned_by_aether_data() {
     let pattern = "postgres.list_system_config_entries().await";
     assert!(
         data_backends.contains(pattern),
-        "aether-data backends should own driver-specific system config dispatch {pattern}"
+        "aether-data-runtime backends should own driver-specific system config dispatch {pattern}"
     );
     for pattern in [
         "|(key, value, description, updated_at_unix_secs)|",
         "Ok((0, 0, 0, 0))",
     ] {
         assert!(
-            !state_core.contains(pattern),
-            "data/state/core.rs should not own local system DTO projection {pattern}"
+            !system_repository.contains(pattern),
+            "data/repositories/system.rs should not own local system DTO projection {pattern}"
         );
     }
 
@@ -1923,14 +1974,14 @@ fn gateway_system_config_types_are_owned_by_aether_data() {
     ] {
         assert!(
             system_types.contains(pattern),
-            "aether-data system module should own {pattern}"
+            "aether-data-runtime system module should own {pattern}"
         );
     }
 
     let admin_types = read_workspace_file("apps/aether-gateway/src/state/admin_types.rs");
     assert!(
-        admin_types.contains("aether_data::repository::system::AdminSecurityBlacklistEntry"),
-        "state/admin_types.rs should re-export AdminSecurityBlacklistEntry from aether-data"
+        admin_types.contains("aether_data_runtime::repository::system::AdminSecurityBlacklistEntry"),
+        "state/admin_types.rs should re-export AdminSecurityBlacklistEntry from aether-data-runtime"
     );
     assert!(
         !admin_types.contains("struct AdminSecurityBlacklistEntry"),
@@ -1951,8 +2002,8 @@ fn gateway_auth_snapshot_type_is_owned_by_aether_data() {
     let auth_api_keys =
         read_workspace_file("apps/aether-gateway/src/state/runtime/auth/api_keys.rs");
     assert!(
-        gateway_auth.contains("aether_data::repository::auth"),
-        "data/auth.rs should depend on aether-data auth snapshot types"
+        gateway_auth.contains("aether_data_runtime::repository::auth"),
+        "data/auth.rs should depend on aether-data-runtime auth snapshot types"
     );
     assert!(
         gateway_auth.contains("ResolvedAuthApiKeySnapshot as GatewayAuthApiKeySnapshot"),
@@ -2006,14 +2057,15 @@ fn gateway_auth_snapshot_type_is_owned_by_aether_data() {
     ] {
         assert!(
             auth_types.contains(pattern),
-            "aether-data auth types should own {pattern}"
+            "aether-data-runtime auth types should own {pattern}"
         );
     }
 }
 
 #[test]
 fn gateway_auth_data_layer_does_not_keep_ldap_row_wrapper() {
-    let gateway_auth_state = read_workspace_file("apps/aether-gateway/src/data/state/auth.rs");
+    let gateway_auth_state =
+        read_workspace_file("apps/aether-gateway/src/data/repositories/auth.rs");
     for pattern in [
         "struct StoredLdapAuthUserRow",
         "fn map_ldap_user_auth_row(",
@@ -2023,7 +2075,7 @@ fn gateway_auth_data_layer_does_not_keep_ldap_row_wrapper() {
     ] {
         assert!(
             !gateway_auth_state.contains(pattern),
-            "data/state/auth.rs should not keep ldap row wrapper {pattern}"
+            "data/repositories/auth.rs should not keep ldap row wrapper {pattern}"
         );
     }
 
@@ -2034,7 +2086,7 @@ fn gateway_auth_data_layer_does_not_keep_ldap_row_wrapper() {
     ] {
         assert!(
             user_sql.contains(pattern),
-            "aether-data user repository should use shared user auth record directly via {pattern}"
+            "aether-data-runtime user repository should use shared user auth record directly via {pattern}"
         );
     }
 }
@@ -2042,13 +2094,13 @@ fn gateway_auth_data_layer_does_not_keep_ldap_row_wrapper() {
 #[test]
 fn gateway_provider_oauth_storage_types_are_owned_by_aether_data() {
     let provider_oauth_storage = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/state/storage.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/state/storage.rs",
     );
     let request_provider_oauth =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/request/provider/oauth.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/request/provider/oauth.rs");
     assert!(
-        request_provider_oauth.contains("aether_data::repository::provider_oauth"),
-        "request/provider/oauth.rs should depend on aether-data provider oauth storage types"
+        request_provider_oauth.contains("aether_data_runtime::repository::provider_oauth"),
+        "request/provider/oauth.rs should depend on aether-data-runtime provider oauth storage types"
     );
     for pattern in [
         "pub(crate) struct StoredAdminProviderOAuthDeviceSession",
@@ -2074,25 +2126,25 @@ fn gateway_provider_oauth_storage_types_are_owned_by_aether_data() {
     ] {
         assert!(
             request_provider_oauth.contains(pattern),
-            "request/provider/oauth.rs should own aether-data provider oauth storage boundary {pattern}"
+            "request/provider/oauth.rs should own aether-data-runtime provider oauth storage boundary {pattern}"
         );
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/provider/oauth/state.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/provider/oauth/state.rs"),
         "provider_oauth/state.rs should not exist after oauth storage helpers move under state/storage.rs"
     );
 
     let dispatch_device_authorize = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device/authorize.rs",
     );
     assert!(
-        dispatch_device_authorize.contains("aether_data::repository::provider_oauth"),
+        dispatch_device_authorize.contains("aether_data_runtime::repository::provider_oauth"),
         "provider_oauth/dispatch/device/authorize.rs should use shared provider oauth storage DTOs"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/provider/oauth/dispatch/device.rs"
+            "apps/aether-gateway/src/api/handlers/admin/provider/oauth/dispatch/device.rs"
         ),
         "provider_oauth/dispatch/device.rs should be removed once device flows move under dispatch/device/"
     );
@@ -2112,7 +2164,7 @@ fn gateway_provider_oauth_storage_types_are_owned_by_aether_data() {
     ] {
         assert!(
             shared_provider_oauth.contains(pattern),
-            "aether-data provider oauth storage module should own {pattern}"
+            "aether-data-runtime provider oauth storage module should own {pattern}"
         );
     }
 }

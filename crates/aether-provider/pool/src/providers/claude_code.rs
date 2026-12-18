@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogEndpoint;
+use aether_provider_catalog::repository::StoredProviderCatalogEndpoint;
 
 use crate::capability::ProviderPoolCapabilities;
 use crate::provider::{

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive, type App } from 'vue'
-import type { AdminWallet } from '@/api/admin-wallets'
+import type { AdminWallet } from '@/api/adminWallets'
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(), process: vi.fn(), complete: vi.fn(), fail: vi.fn(), transactions: vi.fn(), refunds: vi.fn(), globalRefunds: vi.fn(), ledger: vi.fn(), success: vi.fn(), error: vi.fn(),
 }))
-vi.mock('@/api/admin-wallets', () => ({ adminWalletApi: {
+vi.mock('@/api/adminWallets', () => ({ adminWalletApi: {
   getReferralRefundPreview: mocks.preview, processRefund: mocks.process, completeRefund: mocks.complete, failRefund: mocks.fail,
   getWalletTransactions: mocks.transactions, getWalletRefunds: mocks.refunds, listGlobalRefunds: mocks.globalRefunds, listLedger: mocks.ledger,
 } }))
@@ -12,9 +12,9 @@ vi.mock('@/composables/useToast', () => ({ useToast: () => ({ success: mocks.suc
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => ({ confirm: vi.fn() }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { tab: 'refunds' } }) }))
 vi.mock('@/components/common', async () => { const { defineComponent, h } = await import('vue'); return { EmptyState: defineComponent({ setup: () => () => h('div') }) } })
-vi.mock('@/api/admin-payments', () => ({ adminPaymentsApi: {} }))
+vi.mock('@/api/adminPayments', () => ({ adminPaymentsApi: {} }))
 import WalletOpsDrawer from '../WalletOpsDrawer.vue'
-import WalletsManagement from '@/views/admin/WalletsManagement.vue'
+import WalletsManagement from '@/features/wallet/pages/WalletsManagement.vue'
 const mounted: Array<{ app: App; root: HTMLElement }> = []
 const wallet: AdminWallet = { id: 'wallet-1', owner_type: 'user', user_id: 'invitee-1', api_key_id: null, owner_name: 'invitee', recharge_balance: 50, gift_balance: 0, balance: 50, refundable_balance: 50, total_recharged: 50, total_consumed: 0, total_refunded: 0, total_adjusted: 0, currency: 'USD', status: 'active', created_at: '2026-10-08T00:00:00Z', updated_at: '2026-10-08T00:00:00Z' }
 let refund: Record<string, unknown>

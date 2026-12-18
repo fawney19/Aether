@@ -1,3 +1,5 @@
+import type { ContentBlock } from './types'
+
 /**
  * 渲染块类型定义
  * 用于描述对话内容的渲染结构，由通用渲染组件解释执行
@@ -227,4 +229,21 @@ export function createLabelBlock(
 /** 创建空的渲染结果 */
 export function createEmptyRenderResult(error?: string): RenderResult {
   return { blocks: [], error }
+}
+
+export const defaultImageLabel = '[图片]'
+
+/**
+ * 格式化已解析的工具结果内容
+ */
+export function formatToolResult(content: ContentBlock[], imageLabel: string): string {
+  return content
+    .map(block => {
+      if (block.type === 'text') return block.text
+      if (block.type === 'image') return imageLabel
+      if (block.type === 'error') return `[错误: ${block.message}]`
+      return ''
+    })
+    .filter(Boolean)
+    .join('\n')
 }

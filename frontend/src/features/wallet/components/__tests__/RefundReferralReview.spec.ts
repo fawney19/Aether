@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
-import type { ReferralRefundPreview } from '@/api/admin-wallets'
+import type { ReferralRefundPreview } from '@/api/adminWallets'
 const mocks = vi.hoisted(() => ({ preview: vi.fn() }))
-vi.mock('@/api/admin-wallets', () => ({ adminWalletApi: { getReferralRefundPreview: mocks.preview } }))
+vi.mock('@/api/adminWallets', () => ({ adminWalletApi: { getReferralRefundPreview: mocks.preview } }))
 import RefundReferralReview from '../RefundReferralReview.vue'
 const mounted: Array<{ app: App; root: HTMLElement }> = []
 const base: ReferralRefundPreview = {

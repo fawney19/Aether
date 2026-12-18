@@ -847,6 +847,19 @@ impl MemoryRuntimeBackend {
             .unwrap_or_default()
     }
 
+    pub(crate) async fn set_membership(&self, key: &str, members: &[String]) -> (usize, Vec<bool>) {
+        let mut sets = self.sets.lock().await;
+        prune_memory_key(&mut sets, key, Instant::now());
+        let Some(entry) = sets.get(key) else {
+            return (0, vec![false; members.len()]);
+        };
+        let hits = members
+            .iter()
+            .map(|member| entry.members.contains(member))
+            .collect();
+        (entry.members.len(), hits)
+    }
+
     pub(crate) async fn set_len(&self, key: &str) -> usize {
         let mut sets = self.sets.lock().await;
         prune_memory_key(&mut sets, key, Instant::now());

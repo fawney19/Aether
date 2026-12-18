@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, RwLock};
 
+use aether_wallet::{WalletBalance, WalletLimitMode};
 use async_trait::async_trait;
 
 use super::{
-    plan_finite_wallet_debit, settlement_billable_cost_usd,
-    settlement_billing_status_for_usage_status, validate_wallet_settlement_values,
+    settlement_billable_cost_usd, settlement_billing_status_for_usage_status,
     ReconcileUsagePolicyCostInput, ReleaseUsagePolicyRequestAdmissionInput,
     ReserveUsagePolicyCostInput, ReserveUsagePolicyCostOutcome, ReserveUsagePolicyRequestInput,
     ReserveUsagePolicyRequestOutcome, SettlementWriteRepository, StoredUsagePolicyCostReservation,
@@ -381,24 +381,21 @@ impl SettlementWriteRepository for InMemorySettlementRepository {
             return Ok(Some(existing));
         }
         if input.billing_status != "pending" {
-            return Ok(Some(StoredUsageSettlement {
-                request_id: input.request_id,
-                wallet_id: None,
-                billing_status: input.billing_status,
-                wallet_balance_before: None,
-                wallet_balance_after: None,
-                wallet_recharge_balance_before: None,
-                wallet_recharge_balance_after: None,
-                wallet_gift_balance_before: None,
-                wallet_gift_balance_after: None,
-                provider_monthly_used_usd: None,
-                finalized_at_unix_secs: input.finalized_at_unix_secs,
-            }));
+            return Ok(Some(StoredUsageSettlement::for_request(
+                input.request_id,
+                input.billing_status,
+                input.finalized_at_unix_secs,
+            )));
         }
 
         let mut final_billing_status =
             settlement_billing_status_for_usage_status(&input.status).to_string();
-        let billable_cost_usd = settlement_billable_cost_usd(&input);
+        let charge = if final_billing_status == "settled" {
+            aether_wallet::Usd::from_cost(settlement_billable_cost_usd(&input))
+                .ok_or_else(|| DataLayerError::InvalidInput("invalid settlement cost".into()))?
+        } else {
+            aether_wallet::Usd::ZERO
+        };
         let provider_monthly_after = if final_billing_status == "settled" {
             input
                 .provider_id
@@ -446,72 +443,27 @@ impl SettlementWriteRepository for InMemorySettlementRepository {
                 .as_deref()
                 .and_then(|wallet_id| wallets.get_mut(wallet_id));
 
-            let mut settlement = StoredUsageSettlement {
-                request_id: input.request_id.clone(),
-                wallet_id: None,
-                billing_status: final_billing_status.to_string(),
-                wallet_balance_before: None,
-                wallet_balance_after: None,
-                wallet_recharge_balance_before: None,
-                wallet_recharge_balance_after: None,
-                wallet_gift_balance_before: None,
-                wallet_gift_balance_after: None,
-                provider_monthly_used_usd: None,
-                finalized_at_unix_secs: input.finalized_at_unix_secs,
-            };
-
+            let mut settlement = StoredUsageSettlement::for_request(
+                input.request_id.clone(),
+                final_billing_status.clone(),
+                input.finalized_at_unix_secs,
+            );
             if let Some(wallet) = wallet {
-                let before_recharge = wallet.balance;
-                let before_gift = wallet.gift_balance;
-                let consumed_delta = if final_billing_status == "settled" {
-                    billable_cost_usd
-                } else {
-                    0.0
-                };
-                validate_wallet_settlement_values(
-                    before_recharge,
-                    before_gift,
+                let change = WalletBalance::from_values(
+                    wallet.balance,
+                    wallet.gift_balance,
                     wallet.total_consumed,
-                    consumed_delta,
-                )?;
-                let before_total = before_recharge + before_gift;
-                settlement.wallet_id = Some(wallet.id.clone());
-                settlement.wallet_balance_before = Some(before_total);
-                settlement.wallet_recharge_balance_before = Some(before_recharge);
-                settlement.wallet_gift_balance_before = Some(before_gift);
-
-                if final_billing_status == "settled" {
-                    let total_consumed_after = wallet.total_consumed + billable_cost_usd;
-                    if wallet.limit_mode.eq_ignore_ascii_case("unlimited") {
-                        validate_wallet_settlement_values(
-                            before_recharge,
-                            before_gift,
-                            total_consumed_after,
-                            0.0,
-                        )?;
-                    } else {
-                        let debit_plan = plan_finite_wallet_debit(
-                            before_recharge,
-                            before_gift,
-                            billable_cost_usd,
-                        );
-                        let (after_recharge, after_gift) =
-                            debit_plan.after_balances(before_recharge, before_gift);
-                        validate_wallet_settlement_values(
-                            after_recharge,
-                            after_gift,
-                            total_consumed_after,
-                            0.0,
-                        )?;
-                        (wallet.balance, wallet.gift_balance) = (after_recharge, after_gift);
-                    }
-                    wallet.total_consumed = total_consumed_after;
+                    WalletLimitMode::parse(&wallet.limit_mode),
+                )
+                .and_then(|balance| balance.settle(charge))
+                .map_err(|error| DataLayerError::UnexpectedValue(error.to_string()))?;
+                settlement.record_wallet(wallet.id.clone(), &change)?;
+                if charge > aether_wallet::Usd::ZERO {
+                    wallet.balance = change.after.recharge.as_f64();
+                    wallet.gift_balance = change.after.gift.as_f64();
+                    wallet.total_consumed = change.after.consumed.as_f64();
                 }
-
-                settlement.wallet_recharge_balance_after = Some(wallet.balance);
-                settlement.wallet_gift_balance_after = Some(wallet.gift_balance);
-                settlement.wallet_balance_after = Some(wallet.balance + wallet.gift_balance);
-            } else if final_billing_status == "settled" && billable_cost_usd > 0.0 {
+            } else if charge > aether_wallet::Usd::ZERO {
                 final_billing_status = "insufficient_quota".to_string();
                 settlement.billing_status = final_billing_status.clone();
             }

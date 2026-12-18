@@ -10,12 +10,21 @@ use super::{
     StoredProviderCatalogProvider, StoredProviderModelMapping, UsageReadRepository,
     UsageRuntimeConfig, DEVELOPMENT_ENCRYPTION_KEY, TRACE_ID_HEADER,
 };
-use aether_data::repository::billing::InMemoryBillingReadRepository;
-use aether_data::repository::wallet::{InMemoryWalletRepository, StoredWalletSnapshot};
 use aether_data_contracts::repository::billing::StoredBillingModelContext;
 use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
+use aether_data_runtime::repository::billing::InMemoryBillingReadRepository;
+use aether_data_runtime::repository::settlement::InMemorySettlementRepository;
+use aether_data_runtime::repository::wallet::{
+    InMemoryWalletRepository, StoredWalletSnapshot, WalletLookupKey, WalletReadRepository,
+};
+use aether_scheduling_routing::RoutingGroupConfig;
 use serde_json::Value;
 use tokio::task::JoinHandle;
+
+// Deliberately distinct rates catch customer and upstream amounts being interchanged.
+const CUSTOMER_RATE: f64 = 0.8;
+const UPSTREAM_RATE: f64 = 0.5;
+mod request_path;
 
 const INPUT_PRICE_PER_1M: f64 = 3.0;
 const OUTPUT_PRICE_PER_1M: f64 = 15.0;
@@ -171,6 +180,7 @@ impl ExpectedUsagePricing {
 struct StartedGateway {
     gateway_url: String,
     usage_repository: Arc<InMemoryUsageReadRepository>,
+    wallet_repository: Arc<InMemoryWalletRepository>,
     request_candidate_repository: Arc<InMemoryRequestCandidateRepository>,
     gateway_handle: JoinHandle<()>,
     execution_runtime_handle: JoinHandle<()>,
@@ -363,7 +373,7 @@ fn sample_billing_context(spec: ProviderSpec) -> StoredBillingModelContext {
         spec.provider_id.to_string(),
         Some("pay_as_you_go".to_string()),
         Some(spec.key_id.to_string()),
-        None,
+        Some(json!({ (spec.api_format): UPSTREAM_RATE })),
         Some(60),
         spec.global_model_id.to_string(),
         spec.global_model_name.to_string(),
@@ -419,27 +429,42 @@ async fn start_local_billing_gateway(
     user_id: &str,
     execution_runtime: Router,
 ) -> StartedGateway {
+    let auth = sample_auth_snapshot(spec, auth_api_key_id, user_id);
+    start_billing_gateway_for_auth(spec, client_api_key, auth, execution_runtime).await
+}
+
+async fn start_billing_gateway_for_auth(
+    spec: ProviderSpec,
+    client_api_key: &str,
+    auth: StoredAuthApiKeySnapshot,
+    execution_runtime: Router,
+) -> StartedGateway {
+    let convert = auth
+        .api_key_allowed_api_formats
+        .as_ref()
+        .is_some_and(|formats| !formats.iter().any(|format| format == spec.api_format));
+    let mut provider = sample_provider_catalog_provider(spec);
+    provider.enable_format_conversion = convert;
+    let wallet = sample_wallet_snapshot(&auth.user_id);
     let usage_repository = Arc::new(InMemoryUsageReadRepository::default());
     let request_candidate_repository = Arc::new(InMemoryRequestCandidateRepository::default());
     let auth_repository = Arc::new(InMemoryAuthApiKeySnapshotRepository::seed(vec![(
         Some(hash_api_key(client_api_key)),
-        sample_auth_snapshot(spec, auth_api_key_id, user_id),
+        auth,
     )]));
     let candidate_selection_repository =
         Arc::new(InMemoryMinimalCandidateSelectionReadRepository::seed(vec![
             sample_candidate_row(spec),
         ]));
     let provider_catalog_repository = Arc::new(InMemoryProviderCatalogReadRepository::seed(
-        vec![sample_provider_catalog_provider(spec)],
+        vec![provider],
         vec![sample_provider_catalog_endpoint(spec)],
         vec![sample_provider_catalog_key(spec)],
     ));
     let billing_repository = Arc::new(InMemoryBillingReadRepository::seed(vec![
         sample_billing_context(spec),
     ]));
-    let wallet_repository = Arc::new(InMemoryWalletRepository::seed(vec![
-        sample_wallet_snapshot(user_id),
-    ]));
+    let wallet_repository = Arc::new(InMemoryWalletRepository::seed(vec![wallet]));
 
     let (execution_runtime_url, execution_runtime_handle) = start_server(execution_runtime).await;
     let data_state = GatewayDataState::with_auth_candidate_selection_provider_catalog_request_candidates_usage_billing_and_wallet_for_tests(
@@ -449,9 +474,16 @@ async fn start_local_billing_gateway(
         Arc::clone(&request_candidate_repository),
         Arc::clone(&usage_repository),
         billing_repository,
-        wallet_repository,
+        Arc::clone(&wallet_repository),
         DEVELOPMENT_ENCRYPTION_KEY,
-    );
+    )
+    .with_system_routing_config_for_tests(RoutingGroupConfig {
+        billing_multiplier: CUSTOMER_RATE,
+        ..Default::default()
+    })
+    .with_settlement_writer_for_tests(Arc::new(
+        InMemorySettlementRepository::from_wallet_repository(Arc::clone(&wallet_repository)),
+    ));
     let gateway_state = build_state_with_execution_runtime_override(execution_runtime_url)
         .with_data_state_for_tests(data_state)
         .with_usage_runtime_for_tests(UsageRuntimeConfig {
@@ -464,6 +496,7 @@ async fn start_local_billing_gateway(
     StartedGateway {
         gateway_url,
         usage_repository,
+        wallet_repository,
         request_candidate_repository,
         gateway_handle,
         execution_runtime_handle,
@@ -724,7 +757,15 @@ fn assert_usage_and_pricing(
         Some(expected.cache_read_tokens)
     );
     assert_cost_close(stored_usage.total_cost_usd, expected.total_cost());
-    assert_cost_close(stored_usage.actual_total_cost_usd, expected.total_cost());
+    assert_cost_close(
+        stored_usage.actual_total_cost_usd,
+        quantize_cost(expected.total_cost() * UPSTREAM_RATE),
+    );
+    assert_eq!(stored_usage.billing_multiplier(), CUSTOMER_RATE);
+    assert_cost_close(
+        stored_usage.billing_cost().unwrap(),
+        quantize_cost(expected.total_cost() * CUSTOMER_RATE),
+    );
     assert_cost_close(
         snapshot
             .get("total_cost")
@@ -780,6 +821,32 @@ fn assert_usage_and_pricing(
             .unwrap_or_default(),
         expected.cache_read_cost(),
     );
+}
+
+async fn assert_wallet_charge(gateway: &StartedGateway, usage: &StoredRequestUsageAudit) {
+    let user_id = usage.user_id.as_deref().expect("authenticated owner");
+    let amount = usage.billing_cost().expect("valid client price");
+    assert!(amount > 0.0);
+    // The background usage write may finish before its settlement.
+    let wallet = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        loop {
+            let wallet = gateway
+                .wallet_repository
+                .find(WalletLookupKey::UserId(user_id))
+                .await
+                .unwrap()
+                .expect("test wallet");
+            if wallet.total_consumed > 0.0 {
+                break wallet;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("usage should be settled");
+    assert_cost_close(wallet.total_consumed, amount);
+    assert_cost_close(wallet.balance, 10.0 - amount);
+    assert_eq!(wallet.gift_balance, 0.0);
 }
 
 async fn assert_candidate_success(
@@ -879,6 +946,7 @@ async fn gateway_records_openai_sync_usage_and_pricing_with_cache_tokens_impl() 
     .await;
     assert!(!stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 25, None);
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-openai-usage-pricing-sync-123",
@@ -971,6 +1039,7 @@ async fn gateway_records_openai_stream_usage_and_pricing_with_cache_tokens_impl(
     .await;
     assert!(stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 31, Some(11));
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-openai-usage-pricing-stream-123",
@@ -1070,6 +1139,7 @@ async fn gateway_records_claude_sync_usage_and_pricing_with_cache_breakdown_impl
     .await;
     assert!(!stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 29, None);
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-claude-usage-pricing-sync-123",
@@ -1164,6 +1234,7 @@ async fn gateway_records_claude_stream_usage_and_pricing_with_cache_breakdown_im
     .await;
     assert!(stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 37, Some(13));
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-claude-usage-pricing-stream-123",
@@ -1260,6 +1331,7 @@ async fn gateway_records_gemini_sync_usage_and_pricing_with_cache_read_tokens_im
     .await;
     assert!(!stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 27, None);
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-gemini-usage-pricing-sync-123",
@@ -1351,6 +1423,7 @@ async fn gateway_records_gemini_stream_usage_and_pricing_with_cache_read_tokens_
     .await;
     assert!(stored_usage.is_stream);
     assert_usage_and_pricing(&stored_usage, expected, 33, Some(17));
+    assert_wallet_charge(&gateway, &stored_usage).await;
     assert_candidate_success(
         gateway.request_candidate_repository.as_ref(),
         "trace-gemini-usage-pricing-stream-123",

@@ -15,7 +15,7 @@ import {
   useSlots,
   watch,
 } from 'vue'
-import { SELECT_SEARCH_CONTEXT_KEY } from './select-search-context'
+import { SELECT_SEARCH_CONTEXT_KEY } from './selectSearchContext'
 
 interface Props {
   class?: string

@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
-use aether_runtime::{AdmissionPermit, QueueSendError};
+use aether_runtime_base::{AdmissionPermit, QueueSendError};
 use bytes::Bytes;
 use futures_util::stream;
 use futures_util::StreamExt;
@@ -2437,8 +2437,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn window_updates_wait_for_capacity_instead_of_disappearing() {
-        let (high_tx, mut high_rx) = aether_runtime::bounded_queue(1);
-        let (normal_tx, _normal_rx) = aether_runtime::bounded_queue(1);
+        let (high_tx, mut high_rx) = aether_runtime_base::bounded_queue(1);
+        let (normal_tx, _normal_rx) = aether_runtime_base::bounded_queue(1);
         let sender = FrameSender::from_test_queues(high_tx, normal_tx);
         sender
             .try_send(TunnelFrame::control(MsgType::Ping, Bytes::new()))
@@ -2457,8 +2457,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn stalled_body_delivery_emits_a_reset() {
-        let (high_tx, mut high_rx) = aether_runtime::bounded_queue(4);
-        let (normal_tx, _normal_rx) = aether_runtime::bounded_queue(1);
+        let (high_tx, mut high_rx) = aether_runtime_base::bounded_queue(4);
+        let (normal_tx, _normal_rx) = aether_runtime_base::bounded_queue(1);
         let sender = FrameSender::from_test_queues(high_tx, normal_tx);
         sender
             .try_send(TunnelFrame::new(
@@ -2483,8 +2483,8 @@ mod tests {
     #[tokio::test]
     async fn request_credit_follows_consumption_without_redirect_replay() {
         let (body_tx, body_rx) = mpsc::channel(4);
-        let (high_tx, mut high_rx) = aether_runtime::bounded_queue(4);
-        let (normal_tx, _normal_rx) = aether_runtime::bounded_queue(4);
+        let (high_tx, mut high_rx) = aether_runtime_base::bounded_queue(4);
+        let (normal_tx, _normal_rx) = aether_runtime_base::bounded_queue(4);
         let sender = FrameSender::from_test_queues(high_tx, normal_tx);
         let mut prepared = prepare_request_body(
             7,
@@ -2517,8 +2517,8 @@ mod tests {
     #[tokio::test]
     async fn dropping_prepared_body_cancels_its_spooler() {
         let (body_tx, body_rx) = mpsc::channel(4);
-        let (high_tx, _high_rx) = aether_runtime::bounded_queue(4);
-        let (normal_tx, _normal_rx) = aether_runtime::bounded_queue(4);
+        let (high_tx, _high_rx) = aether_runtime_base::bounded_queue(4);
+        let (normal_tx, _normal_rx) = aether_runtime_base::bounded_queue(4);
         let sender = FrameSender::from_test_queues(high_tx, normal_tx);
         let prepared = prepare_request_body(
             7,
@@ -2541,7 +2541,7 @@ mod tests {
     use std::sync::{Mutex, Once};
     use std::task::{Context, Poll};
 
-    use aether_runtime::ConcurrencyGate;
+    use aether_runtime_base::ConcurrencyGate;
     use aether_runtime_state::{
         MemoryRuntimeStateConfig, RuntimeSemaphore, RuntimeSemaphoreConfig, RuntimeState,
     };

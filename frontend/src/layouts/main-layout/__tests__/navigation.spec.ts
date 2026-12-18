@@ -125,10 +125,10 @@ describe('main layout navigation builder', () => {
     )
   })
 
-  it('keeps the five fixed overview destinations in product order', () => {
+  it('keeps the fixed overview destinations in product order', () => {
     const navigation = buildNavigation({ canAccessAdmin: true, modules: {}, isModuleActive: () => false })
     expect(navigation[0]?.items.map(item => item.href)).toEqual([
-      '/admin/dashboard', '/admin/operations', '/admin/user-stats', '/admin/cost-analysis', '/admin/health-monitor',
+      '/admin/dashboard', '/admin/operations', '/admin/user-stats', '/admin/cost-analysis', '/admin/daily', '/admin/health-monitor',
     ])
   })
 

@@ -112,7 +112,10 @@ impl fmt::Debug for AiExecutionPlanPayload {
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct AiExecutionDecision {
-    #[serde(default, skip_serializing_if = "aether_contracts::ProviderExecutionTarget::is_builtin")]
+    #[serde(
+        default,
+        skip_serializing_if = "aether_contracts::ProviderExecutionTarget::is_builtin"
+    )]
     pub target: aether_contracts::ProviderExecutionTarget,
     pub action: String,
     #[serde(default)]

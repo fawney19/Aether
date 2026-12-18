@@ -83,7 +83,7 @@ fn ensure_driver_enabled(driver: DatabaseDriver) -> Result<(), DataLayerError> {
         DatabaseDriver::Postgres => Ok(()),
         #[cfg(not(feature = "postgres"))]
         DatabaseDriver::Postgres => Err(DataLayerError::InvalidInput(
-            "PostgreSQL driver is not enabled for this aether-data build".to_string(),
+            "PostgreSQL driver is not enabled for this aether-data-runtime build".to_string(),
         )),
     }
 }

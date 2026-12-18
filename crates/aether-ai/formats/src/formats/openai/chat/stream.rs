@@ -14,10 +14,10 @@ use crate::formats::openai::responses::{
     },
     GeminiToolSignatureCarrierDirection,
 };
+use crate::formats::shared::canonical_stream::common::*;
 use crate::formats::shared::citations::canonical_citations_to_openai_annotations;
 use crate::formats::shared::response::build_generated_tool_call_id;
 use crate::formats::shared::sse::{encode_done_sse, encode_json_sse};
-use crate::formats::shared::stream_core::common::*;
 use crate::formats::shared::AiSurfaceFinalizeError;
 
 fn normalize_openai_service_tier(value: Option<&str>) -> Option<String> {
@@ -6183,7 +6183,7 @@ mod tests {
 
     #[test]
     fn streamed_chat_wrapped_custom_call_restores_raw_input() {
-        use crate::formats::shared::stream_core::StreamingStandardFormatMatrix;
+        use crate::formats::shared::canonical_stream::StreamingStandardFormatMatrix;
 
         let context = json!({
             "provider_api_format": "openai:chat", "client_api_format": "openai:responses",

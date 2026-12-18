@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use aether_contracts::ProxySnapshot;
-use aether_data_contracts::repository::video_tasks::StoredVideoTask;
-use aether_video_tasks_core::{
+use aether_video_tasks::{
     LocalVideoTaskSnapshot, LocalVideoTaskTransport, LocalVideoTaskTransportBridgeInput,
 };
+use aether_video_tasks_contracts::StoredVideoTask;
 use async_trait::async_trait;
 use serde_json::Value;
 
@@ -344,8 +344,8 @@ pub async fn reconstruct_local_video_task_snapshot(
 
 #[cfg(test)]
 mod tests {
-    use aether_data_contracts::repository::video_tasks::{StoredVideoTask, VideoTaskStatus};
-    use aether_video_tasks_core::LocalVideoTaskSnapshot;
+    use aether_video_tasks::LocalVideoTaskSnapshot;
+    use aether_video_tasks_contracts::{StoredVideoTask, VideoTaskStatus};
     use async_trait::async_trait;
     use serde_json::json;
 

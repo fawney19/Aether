@@ -294,16 +294,16 @@
 import { computed } from 'vue'
 import { CheckCircle, Copy, ListPlus, Plus, SquarePen, Terminal } from 'lucide-vue-next'
 import { Button, Dialog, Input, Label, Textarea } from '@/components/ui'
-import type { ProxyNode } from '@/api/proxy-nodes'
+import type { ProxyNode } from '@/api/proxyNodes'
 import { useI18n } from '@/i18n'
-import type { BatchProxyNodeParseResult } from '../utils/proxy-node-batch'
+import type { BatchProxyNodeParseResult } from '../utils/proxyNodeBatch'
 import type {
   ProxyNodeAddMode,
   ProxyNodeBatchForm,
   ProxyNodeInstallForm,
   ProxyNodeInstallSystem,
   ProxyNodeManualForm,
-} from './proxy-node-types'
+} from '../types'
 
 const props = defineProps<{
   open: boolean

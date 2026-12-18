@@ -1,3 +1,5 @@
+mod inflight;
+
 use async_trait::async_trait;
 use sqlx::{postgres::PgRow, PgPool, Postgres, QueryBuilder, Row};
 
@@ -123,11 +125,41 @@ fn pool_member_score_upsert_sql(mode: PoolMemberScoreUpsertMode) -> &'static str
 #[derive(Debug, Clone)]
 pub struct PostgresPoolMemberScoreRepository {
     pool: PgPool,
+    ranked_reads: std::sync::Arc<inflight::RankedReads>,
 }
 
 impl PostgresPoolMemberScoreRepository {
     pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            ranked_reads: Default::default(),
+        }
+    }
+
+    async fn fetch_ranked_candidates(
+        &self,
+        query: &ListRankedPoolMembersQuery,
+    ) -> Result<Vec<RankedPoolMember>, DataLayerError> {
+        let rows = ranked_page(
+            "SELECT member_kind, member_id, last_scheduled_at FROM pool_member_scores",
+            query,
+        )?
+        .build_query_as::<(String, String, Option<i64>)>()
+        .fetch_all(&self.pool)
+        .await
+        .map_postgres_err()?;
+        rows.into_iter()
+            .map(|(member_kind, member_id, last_scheduled_at)| {
+                Ok(RankedPoolMember {
+                    member_kind,
+                    member_id,
+                    last_scheduled_at: u64_opt_from_i64(
+                        last_scheduled_at,
+                        "pool_member_scores.last_scheduled_at",
+                    )?,
+                })
+            })
+            .collect()
     }
 
     async fn find_scores_by_identity(
@@ -195,73 +227,103 @@ impl PostgresPoolMemberScoreRepository {
     }
 }
 
+// The scheduler and the full score reader must agree on every rank, filter
+// and tie break. Avoid sending diagnostic JSON and probe history for each
+// candidate when only its identity and last interest timestamp are needed.
+fn ranked_page(
+    columns: &'static str,
+    query: &ListRankedPoolMembersQuery,
+) -> Result<QueryBuilder<'static, Postgres>, DataLayerError> {
+    let mut builder = QueryBuilder::<Postgres>::new(columns);
+    let mut where_clause = WhereClause::new();
+    push_eq(
+        &mut builder,
+        &mut where_clause,
+        "pool_kind",
+        query.pool_kind.clone(),
+    );
+    push_eq(
+        &mut builder,
+        &mut where_clause,
+        "pool_id",
+        query.pool_id.clone(),
+    );
+    push_eq(
+        &mut builder,
+        &mut where_clause,
+        "capability",
+        query.capability.clone(),
+    );
+    push_eq(
+        &mut builder,
+        &mut where_clause,
+        "scope_kind",
+        query.scope_kind.clone(),
+    );
+    if let Some(scope_id) = &query.scope_id {
+        push_eq(
+            &mut builder,
+            &mut where_clause,
+            "scope_id",
+            scope_id.clone(),
+        );
+    } else {
+        where_clause.push_next(&mut builder);
+        builder.push("scope_id IS NULL");
+    }
+    // Keep this predicate identical to pool_member_scores_scheduler_account_rank_idx.
+    // In a generic prepared plan PostgreSQL cannot prove membership from two binds.
+    if query.scope_id.is_none()
+        && matches!(
+            query.hard_states.as_slice(),
+            [PoolMemberHardState::Available, PoolMemberHardState::Unknown]
+                | [PoolMemberHardState::Unknown, PoolMemberHardState::Available]
+        )
+    {
+        where_clause.push_next(&mut builder);
+        builder.push("hard_state IN ('available', 'unknown')");
+    } else if !query.hard_states.is_empty() {
+        let states = query
+            .hard_states
+            .iter()
+            .map(|state| state.as_database())
+            .collect::<Vec<_>>();
+        push_in(&mut builder, &mut where_clause, "hard_state", &states);
+    }
+    if let Some(statuses) = &query.probe_statuses {
+        if !statuses.is_empty() {
+            let statuses = statuses
+                .iter()
+                .map(|status| status.as_database())
+                .collect::<Vec<_>>();
+            push_in(&mut builder, &mut where_clause, "probe_status", &statuses);
+        }
+    }
+    builder.push(" ORDER BY score DESC, last_ranked_at DESC NULLS LAST, member_id ASC, id ASC");
+    push_limit_offset(
+        &mut builder,
+        i64_from_usize(query.limit.max(1), "pool score limit")?,
+        i64_from_usize(query.offset, "pool score offset")?,
+    );
+    Ok(builder)
+}
+
 #[async_trait]
 impl PoolScoreReadRepository for PostgresPoolMemberScoreRepository {
+    async fn list_ranked_pool_candidates(
+        &self,
+        query: &ListRankedPoolMembersQuery,
+    ) -> Result<Vec<RankedPoolMember>, DataLayerError> {
+        self.ranked_reads
+            .load(query, self.fetch_ranked_candidates(query))
+            .await
+    }
+
     async fn list_ranked_pool_members(
         &self,
         query: &ListRankedPoolMembersQuery,
     ) -> Result<Vec<StoredPoolMemberScore>, DataLayerError> {
-        let mut builder = QueryBuilder::<Postgres>::new(SCORE_COLUMNS);
-        let mut where_clause = WhereClause::new();
-        push_eq(
-            &mut builder,
-            &mut where_clause,
-            "pool_kind",
-            query.pool_kind.clone(),
-        );
-        push_eq(
-            &mut builder,
-            &mut where_clause,
-            "pool_id",
-            query.pool_id.clone(),
-        );
-        push_eq(
-            &mut builder,
-            &mut where_clause,
-            "capability",
-            query.capability.clone(),
-        );
-        push_eq(
-            &mut builder,
-            &mut where_clause,
-            "scope_kind",
-            query.scope_kind.clone(),
-        );
-        if let Some(scope_id) = &query.scope_id {
-            push_eq(
-                &mut builder,
-                &mut where_clause,
-                "scope_id",
-                scope_id.clone(),
-            );
-        } else {
-            where_clause.push_next(&mut builder);
-            builder.push("scope_id IS NULL");
-        }
-        if !query.hard_states.is_empty() {
-            let states = query
-                .hard_states
-                .iter()
-                .map(|state| state.as_database())
-                .collect::<Vec<_>>();
-            push_in(&mut builder, &mut where_clause, "hard_state", &states);
-        }
-        if let Some(statuses) = &query.probe_statuses {
-            if !statuses.is_empty() {
-                let statuses = statuses
-                    .iter()
-                    .map(|status| status.as_database())
-                    .collect::<Vec<_>>();
-                push_in(&mut builder, &mut where_clause, "probe_status", &statuses);
-            }
-        }
-        builder.push(" ORDER BY score DESC, last_ranked_at DESC NULLS LAST, member_id ASC, id ASC");
-        push_limit_offset(
-            &mut builder,
-            i64_from_usize(query.limit.max(1), "pool score limit")?,
-            i64_from_usize(query.offset, "pool score offset")?,
-        );
-        let rows = builder
+        let rows = ranked_page(SCORE_COLUMNS, query)?
             .build()
             .fetch_all(&self.pool)
             .await

@@ -21,7 +21,7 @@ import { computed } from 'vue'
 import { Activity, Bot, Server } from 'lucide-vue-next'
 import type { HealthRelatedMonitor } from '@/api/endpoints/types'
 import HealthMonitorItemCard from './HealthMonitorItemCard.vue'
-import { formatCompactNumber } from './health-monitor-utils'
+import { formatCompactNumber } from '../utils/healthMonitorUtils'
 
 const props = withDefaults(defineProps<{
   monitor: HealthRelatedMonitor

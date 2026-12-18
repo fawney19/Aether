@@ -49,21 +49,36 @@ impl InMemoryPoolMemberScoreRepository {
             && score.scope_id == scope.scope_id
     }
 
-    fn sort_ranked(scores: &mut [StoredPoolMemberScore]) {
-        scores.sort_by(|left, right| {
+    fn ranked_page(
+        mut matches: Vec<&StoredPoolMemberScore>,
+        offset: usize,
+        limit: usize,
+    ) -> Vec<StoredPoolMemberScore> {
+        if offset >= matches.len() {
+            return Vec::new();
+        }
+        let order = |left: &&StoredPoolMemberScore, right: &&StoredPoolMemberScore| {
             right
                 .score
                 .partial_cmp(&left.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| {
-                    right
-                        .last_ranked_at
-                        .unwrap_or(0)
-                        .cmp(&left.last_ranked_at.unwrap_or(0))
-                })
+                .unwrap_or_else(|| right.score.total_cmp(&left.score))
+                .then_with(|| right.last_ranked_at.cmp(&left.last_ranked_at))
                 .then_with(|| left.member_id.cmp(&right.member_id))
                 .then_with(|| left.id.cmp(&right.id))
-        });
+        };
+        // Only compare references and clone the actual page. The selection
+        // boundary is exclusive, with member and score IDs breaking ties.
+        let end = offset.saturating_add(limit.max(1));
+        if end < matches.len() {
+            matches.select_nth_unstable_by(end, order);
+            matches.truncate(end);
+        }
+        if offset > 0 {
+            matches.select_nth_unstable_by(offset, order);
+        }
+        let page = &mut matches[offset..];
+        page.sort_unstable_by(order);
+        page.iter().copied().cloned().collect()
     }
 
     fn sort_probe(scores: &mut [StoredPoolMemberScore]) {
@@ -104,10 +119,11 @@ impl PoolScoreReadRepository for InMemoryPoolMemberScoreRepository {
                 .copied()
                 .collect::<std::collections::BTreeSet<_>>()
         });
-        let mut scores = self
+        let scores = self
             .scores
             .read()
-            .expect("pool member score repository lock")
+            .expect("pool member score repository lock");
+        let matches = scores
             .values()
             .filter(|score| {
                 score.pool_kind == query.pool_kind
@@ -120,14 +136,8 @@ impl PoolScoreReadRepository for InMemoryPoolMemberScoreRepository {
                         .as_ref()
                         .is_none_or(|statuses| statuses.contains(&score.probe_status))
             })
-            .cloned()
-            .collect::<Vec<_>>();
-        Self::sort_ranked(&mut scores);
-        Ok(scores
-            .into_iter()
-            .skip(query.offset)
-            .take(query.limit.max(1))
-            .collect())
+            .collect();
+        Ok(Self::ranked_page(matches, query.offset, query.limit))
     }
 
     async fn list_pool_member_scores(
@@ -145,10 +155,11 @@ impl PoolScoreReadRepository for InMemoryPoolMemberScoreRepository {
                 .copied()
                 .collect::<std::collections::BTreeSet<_>>()
         });
-        let mut scores = self
+        let scores = self
             .scores
             .read()
-            .expect("pool member score repository lock")
+            .expect("pool member score repository lock");
+        let matches = scores
             .values()
             .filter(|score| {
                 score.pool_kind == query.pool_kind
@@ -170,14 +181,8 @@ impl PoolScoreReadRepository for InMemoryPoolMemberScoreRepository {
                         .as_ref()
                         .is_none_or(|statuses| statuses.contains(&score.probe_status))
             })
-            .cloned()
-            .collect::<Vec<_>>();
-        Self::sort_ranked(&mut scores);
-        Ok(scores
-            .into_iter()
-            .skip(query.offset)
-            .take(query.limit.max(1))
-            .collect())
+            .collect();
+        Ok(Self::ranked_page(matches, query.offset, query.limit))
     }
 
     async fn list_pool_member_probe_candidates(
@@ -225,20 +230,15 @@ impl PoolScoreReadRepository for InMemoryPoolMemberScoreRepository {
         &self,
         query: &GetPoolMemberScoresByIdsQuery,
     ) -> Result<Vec<StoredPoolMemberScore>, DataLayerError> {
-        let ids = query
-            .ids
-            .iter()
-            .cloned()
-            .collect::<std::collections::BTreeSet<_>>();
+        let ids = query.ids.iter().collect::<std::collections::BTreeSet<_>>();
         let scores = self
             .scores
             .read()
-            .expect("pool member score repository lock")
-            .values()
-            .filter(|score| ids.contains(&score.id))
-            .cloned()
-            .collect::<Vec<_>>();
-        Ok(scores)
+            .expect("pool member score repository lock");
+        Ok(ids
+            .into_iter()
+            .filter_map(|id| scores.get(id).cloned())
+            .collect())
     }
 }
 
@@ -571,6 +571,54 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["key-2".to_string(), "key-1".to_string()]
         );
+    }
+
+    #[test]
+    fn ranked_pages_have_stable_ties_and_bounded_offsets() {
+        let mut rows = (0..257)
+            .map(|i| {
+                let mut row = score(
+                    &format!("id-{i:03}"),
+                    &format!("key-{}", i % 7),
+                    (i % 5) as f64,
+                );
+                row.last_ranked_at = (i % 4 != 0).then_some(i % 3);
+                row
+            })
+            .collect::<Vec<_>>();
+        rows.reverse();
+        let mut expected = rows.clone();
+        expected.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(b.last_ranked_at.cmp(&a.last_ranked_at))
+                .then(a.member_id.cmp(&b.member_id))
+                .then(a.id.cmp(&b.id))
+        });
+        for (offset, limit) in [
+            (0, 64),
+            (7, 3),
+            (64, 64),
+            (256, 64),
+            (257, 1),
+            (25, usize::MAX),
+            (usize::MAX, 1),
+        ] {
+            let actual = InMemoryPoolMemberScoreRepository::ranked_page(
+                rows.iter().collect(),
+                offset,
+                limit,
+            );
+            assert_eq!(
+                actual,
+                expected
+                    .iter()
+                    .skip(offset)
+                    .take(limit)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            );
+        }
     }
 
     #[tokio::test]

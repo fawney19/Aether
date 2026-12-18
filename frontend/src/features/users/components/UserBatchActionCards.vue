@@ -34,7 +34,7 @@ import { Label } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n'
 import type { UserBatchAction } from '@/api/users'
-import type { UserBatchActionOption } from './user-management-config'
+import type { UserBatchActionOption } from '../utils/userManagementConfig'
 
 const props = defineProps<{
   modelValue: UserBatchAction

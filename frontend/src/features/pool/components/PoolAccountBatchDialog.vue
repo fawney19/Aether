@@ -334,8 +334,8 @@ import {
   type PoolKeySelectionItem,
 } from '@/api/endpoints/pool'
 import { exportKey, refreshProviderQuota } from '@/api/endpoints/keys'
-import { refreshProviderOAuth } from '@/api/endpoints/provider_oauth'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { refreshProviderOAuth } from '@/api/endpoints/providerOauth'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import {
   canExportOAuthCredential,
   canRefreshOAuthCredential,

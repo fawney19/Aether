@@ -85,6 +85,10 @@ pub use crate::formats::openai::{
         OpenAiResponsesReasoningReplayPolicy,
     },
 };
+pub use crate::formats::shared::canonical_stream::common::*;
+pub use crate::formats::shared::canonical_stream::{
+    CanonicalStreamFrame, StreamingStandardFormatMatrix, StreamingStandardTerminalObserver,
+};
 pub use crate::formats::shared::error_body::{
     build_core_error_body_for_client_format, is_core_error_finalize_kind, LocalCoreSyncErrorKind,
 };
@@ -145,10 +149,6 @@ pub use crate::formats::shared::routing::{
 };
 pub use crate::formats::shared::sse::{encode_done_sse, encode_json_sse, map_claude_stop_reason};
 pub use crate::formats::shared::standard_matrix::normalize_standard_request_to_openai_chat_request;
-pub use crate::formats::shared::stream_core::common::*;
-pub use crate::formats::shared::stream_core::{
-    CanonicalStreamFrame, StreamingStandardFormatMatrix, StreamingStandardTerminalObserver,
-};
 pub use crate::formats::shared::sync_products::{
     aggregate_claude_stream_sync_response, aggregate_gemini_stream_sync_response,
     aggregate_openai_chat_stream_sync_response, aggregate_openai_responses_stream_sync_response,
@@ -233,7 +233,7 @@ pub use crate::formats::{
             build_local_openai_chat_request_body_with_model_directives,
             build_local_openai_responses_request_body,
             build_local_openai_responses_request_body_with_model_directives,
-            is_claude_messages_shaped_body_on_openai_chat_endpoint,
+            is_claude_messages_shaped_body_on_openai_chat_endpoint, OpenAiProviderConversion,
         },
     },
 };

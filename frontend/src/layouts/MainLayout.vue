@@ -1,5 +1,6 @@
 <template>
-  <AppShell
+  <component
+    :is="consoleFrame || AppShell"
     :show-notice="showAuthError"
     :main-class="mainClasses"
     :sidebar-class="sidebarClasses"
@@ -188,7 +189,7 @@
 
     <template #header>
       <!-- Mobile Header (matches Home page style) -->
-      <header class="lg:hidden fixed top-0 left-0 right-0 z-50 border-b border-[var(--shell-border)] bg-[var(--shell-glass)] backdrop-blur-xl transition-all">
+      <header v-if="!consoleFrame" class="lg:hidden fixed top-0 left-0 right-0 z-50 border-b border-[var(--shell-border)] bg-[var(--shell-glass)] backdrop-blur-xl transition-all">
         <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
           <div class="flex min-w-0 items-center justify-between gap-2">
             <!-- Logo & Brand -->
@@ -363,8 +364,8 @@
       </header>
 
       <!-- Desktop Page Header -->
-      <header class="hidden lg:flex min-h-16 gap-4 px-8 py-3 items-center justify-between shrink-0 border-b border-[#3d3929]/5 dark:border-white/5 sticky top-0 z-40 backdrop-blur-md bg-[#faf9f5]/90 dark:bg-[#191714]/90">
-        <div class="flex min-w-0 flex-col gap-0.5">
+      <header :class="consoleFrame ? 'console-services' : 'hidden lg:flex min-h-16 gap-4 px-8 py-3 items-center justify-between shrink-0 border-b border-[#3d3929]/5 dark:border-white/5 sticky top-0 z-40 backdrop-blur-md bg-[#faf9f5]/90 dark:bg-[#191714]/90'">
+        <div v-if="!consoleFrame" class="flex min-w-0 flex-col gap-0.5">
           <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <template
               v-for="(crumb, index) in breadcrumbs"
@@ -441,11 +442,12 @@
             @apply-update="handleApplySystemUpdate"
             @rollback="handleRollback"
           />
-          <LanguageSwitcher />
+          <LanguageSwitcher v-if="!consoleFrame" />
           <!-- Theme Toggle -->
-          <ThemeModeButton />
+          <ThemeModeButton v-if="!consoleFrame" />
           <!-- GitHub Link -->
           <a
+            v-if="!consoleFrame"
             href="https://github.com/fawney19/Aether"
             target="_blank"
             rel="noopener noreferrer"
@@ -459,7 +461,8 @@
       </header>
     </template>
 
-    <RouterView />
+    <!-- Keep cached data and open dialogs inside their original workspace. -->
+    <RouterView :key="route.matched?.[0]?.path" />
 
     <AnnouncementDialog
       v-model="requiredAnnouncementOpen"
@@ -498,11 +501,11 @@
       @apply-update="handleApplySystemUpdate"
       @rollback="handleRollback"
     />
-  </AppShell>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { computed, provide, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, inject, provide, ref, watch, onMounted, onUnmounted, type Component } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -548,6 +551,9 @@ import { buildBreadcrumbs, buildNavigation } from './main-layout/navigation'
 
 type SystemUpdatePhase = 'download' | 'restart' | 'reconnecting'
 
+// The alternate entry supplies a React shell. Both entries keep the same
+// page outlet, auth lifecycle, announcement dialog and version actions.
+const consoleFrame = inject<Component | null>('aether:console-frame', null)
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()

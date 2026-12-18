@@ -8,17 +8,17 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use aether_crypto::PythonFernetCompat;
-use aether_data::repository::auth::CreateStandaloneApiKeyRecord;
-use aether_data::repository::wallet::WalletLookupKey;
-use aether_data::{
-    DataBackends, DataLayerConfig, DatabaseDriver, SqlDatabaseConfig, SqlPoolConfig,
-};
 use aether_data_contracts::repository::global_models::{
     CreateAdminGlobalModelRecord, UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
 };
 use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogKeyAdminCasUpdate, ProviderCatalogKeyOAuthCredentialFence,
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
+};
+use aether_data_runtime::repository::auth::CreateStandaloneApiKeyRecord;
+use aether_data_runtime::repository::wallet::WalletLookupKey;
+use aether_data_runtime::{
+    DataBackends, DataLayerConfig, DatabaseDriver, SqlDatabaseConfig, SqlPoolConfig,
 };
 use serde_json::json;
 use sha2::Digest;
@@ -569,7 +569,7 @@ async fn seed_api_key(
     } else {
         auth_writer
             .update_standalone_api_key_basic(
-                aether_data::repository::auth::UpdateStandaloneApiKeyBasicRecord {
+                aether_data_runtime::repository::auth::UpdateStandaloneApiKeyBasicRecord {
                     api_key_id: api_key_id.clone(),
                     key_encrypted: Some(key_encrypted),
                     key_encrypted_present: true,
@@ -910,7 +910,7 @@ fn parse_usize(value: &str, name: &str) -> Result<usize, String> {
 
 fn print_help() {
     println!(
-        "Usage: cargo run -p aether-integration-tests --bin gateway_pressure_seed -- [options]\n\
+        "Usage: cargo run -p aether-testing-integration --bin gateway_pressure_seed -- [options]\n\
 \n\
 The seed and gateway must share AETHER_GATEWAY_DATA_ENCRYPTION_KEY (or ENCRYPTION_KEY).\n\
 \n\

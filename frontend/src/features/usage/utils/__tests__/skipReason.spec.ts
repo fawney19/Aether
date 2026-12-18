@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CANDIDATE_SKIP_REASON_LABELS,
+  UNCLASSIFIED_CANDIDATE_SKIP_REASON,
   formatCandidateSkipReason,
   isNonAttemptedCandidateStatus,
   isSkippedCandidateStatus,
@@ -12,6 +13,11 @@ describe('candidate skip reason formatting', () => {
     expect(formatCandidateSkipReason('key_rpm_exhausted')).toBe('密钥本分钟请求数已达上限')
     expect(formatCandidateSkipReason('provider_concurrency_limit_reached')).toBe('上游提供商并发已达上限')
     expect(formatCandidateSkipReason('key_circuit_open')).toBe('密钥熔断中（连续失败后暂停）')
+  })
+
+  it('matches the fallback reason emitted by the candidate contract', () => {
+    expect(UNCLASSIFIED_CANDIDATE_SKIP_REASON).toBe('unclassified_skip')
+    expect(formatCandidateSkipReason(UNCLASSIFIED_CANDIDATE_SKIP_REASON)).toBe('unclassified_skip')
   })
 
   it('trims surrounding whitespace before lookup', () => {

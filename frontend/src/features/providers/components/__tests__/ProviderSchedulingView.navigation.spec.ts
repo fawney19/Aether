@@ -3,8 +3,9 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, type LocationQueryRaw } from 'vue-router'
 import ProviderSchedulingView from '../ProviderSchedulingView.vue'
 import ProviderTableHeader from '../ProviderTableHeader.vue'
-import { createEmptyRoutingGroupConfig, setDefaultProviderPriorityOverrides, type RoutingGroupConfig } from '@/features/routing/utils/routingPolicy'
-import type { RoutingGroupRecord, RoutingGroupUpdateRequest } from '@/api/routing-profiles'
+import type { RoutingGroupConfig } from '@/types/routing'
+import { createEmptyRoutingGroupConfig, setDefaultProviderPriorityOverrides } from '@/features/routing/utils/routingPolicy'
+import type { RoutingGroupRecord, RoutingGroupUpdateRequest } from '@/api/routingProfiles'
 
 const routingApi = vi.hoisted(() => ({ listRoutingGroups: vi.fn(), updateRoutingGroup: vi.fn(), createRoutingGroup: vi.fn(), deleteRoutingGroup: vi.fn() }))
 const confirm = vi.hoisted(() => vi.fn())
@@ -12,8 +13,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 const inspectProvider = vi.hoisted(() => vi.fn())
 const contextChange = vi.hoisted(() => vi.fn())
 const commitFailoverDrafts = vi.hoisted(() => vi.fn())
-vi.mock('@/api/routing-profiles', () => routingApi)
-vi.mock('@/api/global-models', () => ({ getGlobalModels: vi.fn().mockResolvedValue({ models: [] }) }))
+vi.mock('@/api/routingProfiles', () => routingApi)
+vi.mock('@/api/globalModels', () => ({ getGlobalModels: vi.fn().mockResolvedValue({ models: [] }) }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => toast }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => ({ confirm }) }))
 vi.mock('@/utils/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))

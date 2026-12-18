@@ -72,7 +72,12 @@ where
 
         let inserted_at = Instant::now();
         prune_expired(&mut state, ttl, inserted_at);
-        evict_to_capacity(&mut state, max_entries);
+        // Replacing a live entry at capacity needs no extra slot.
+        if state.entries.len() >= max_entries
+            && (state.entries.len() > max_entries || !state.entries.contains_key(&key))
+        {
+            evict_to_capacity(&mut state, max_entries);
+        }
         let generation = take_next_generation(&mut state);
 
         state.entries.insert(
@@ -136,9 +141,20 @@ where
         K: Borrow<Q>,
         Q: Eq + Hash + ?Sized,
     {
-        let Ok(mut state) = self.state.write() else {
+        self.remove_if(key, |_| true)
+    }
+
+    /// Test and remove under the same lock. A late invalidation must never
+    /// remove a newer entry published since the caller's previous read.
+    pub fn remove_if<Q>(&self, key: &Q, condition: impl FnOnce(&V) -> bool) -> Option<V>
+    where
+        K: Borrow<Q>,
+        Q: Eq + Hash + ?Sized,
+    {
+        let mut state = self.state.write().ok()?;
+        if !condition(&state.entries.get(key)?.value) {
             return None;
-        };
+        }
         let removed = state.entries.remove(key).map(|entry| entry.value);
         compact_insertion_order_if_needed(&mut state);
         removed
@@ -346,6 +362,23 @@ mod tests {
     use std::thread::sleep;
 
     use super::ExpiringMap;
+
+    #[test]
+    fn refreshing_at_capacity_keeps_the_other_entry_and_moves_the_age_boundary() {
+        let cache = ExpiringMap::new();
+        let ttl = std::time::Duration::from_secs(60);
+        cache.insert("a".to_string(), 1, ttl, 2);
+        cache.insert("b".to_string(), 2, ttl, 2);
+        cache.insert("b".to_string(), 3, ttl, 2);
+        assert_eq!(cache.get_fresh("a", ttl), Some(1));
+        cache.insert("a".to_string(), 4, ttl, 2);
+        assert_eq!(cache.remove_if("a", |v| *v == 1), None);
+        cache.insert("c".to_string(), 5, ttl, 2);
+        assert_eq!(cache.get_fresh("b", ttl), None);
+        assert_eq!(cache.remove_if("a", |v| *v == 4), Some(4));
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.get_fresh("c", ttl), Some(5));
+    }
 
     #[test]
     fn evicts_expired_entries_on_read() {

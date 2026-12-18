@@ -3,7 +3,7 @@ import { translate as t } from '@/i18n'
 import { ref, onUnmounted } from 'vue'
 import type { ProviderWithEndpointsSummary } from '@/api/endpoints'
 import { batchQueryBalance, getArchitectures, type ActionResultResponse, type ArchitectureInfo } from '@/api/providerOps'
-import { formatBalanceExtraFromSchema, type CredentialsSchema } from '@/features/providers/auth-templates/schema-utils'
+import { formatBalanceExtraFromSchema, type CredentialsSchema } from '@/features/providers/auth-templates/schemaUtils'
 import type { BalanceExtraItem } from '@/features/providers/auth-templates'
 import { log } from '@/utils/logger'
 

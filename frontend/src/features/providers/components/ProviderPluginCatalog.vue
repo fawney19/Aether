@@ -148,7 +148,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { ArrowUp, BadgeCheck, Blocks, Check, LoaderCircle, PackageOpen, Plus, Search } from 'lucide-vue-next'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import type { CatalogRelease, PluginCatalog, ProviderPlugin } from '@/api/providerPlugins'
 import { useI18n } from '@/i18n'
 import { matchesInstalledSource } from '../utils/pluginSource'
@@ -156,6 +156,7 @@ import { matchesInstalledSource } from '../utils/pluginSource'
 const props = defineProps<{
   plugins: ProviderPlugin[]
   catalog: PluginCatalog
+  releasesById: ReadonlyMap<string, CatalogRelease[]>
   loading: boolean
   catalogError: string
   query: string
@@ -209,7 +210,7 @@ const emptyMessage = computed(() => {
 
 function installed(release: CatalogRelease) {
   return installedPlugins.value.get(release.id)?.versions.some(v =>
-    v.version === release.version && matchesInstalledSource(release, v, items.value),
+    v.version === release.version && matchesInstalledSource(release, v, props.releasesById.get(release.id) ?? []),
   ) ?? false
 }
 
@@ -234,7 +235,7 @@ function preferredRelease(release: CatalogRelease, previous: CatalogRelease) {
 function isUpdate(release: CatalogRelease) {
   if (!release.latest || (release.source !== 'official' && release.source !== 'github')) return false
   const target = stableVersion(release.version)
-  const versions = installedPlugins.value.get(release.id)?.versions.filter(v => matchesInstalledSource(release, v, items.value))
+  const versions = installedPlugins.value.get(release.id)?.versions.filter(v => matchesInstalledSource(release, v, props.releasesById.get(release.id) ?? []))
   if (!versions?.length || !target || target.prerelease) return false
   return versions.every(({ version }) => {
     const installed = stableVersion(version)

@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Map, Value};
 
+use crate::formats::shared::canonical_stream::common::*;
 use crate::formats::shared::citations::canonical_citations_to_claude_citations;
 use crate::formats::shared::response::{
     build_generated_tool_call_id, canonicalize_tool_arguments,
     remove_empty_pages_from_tool_arguments,
 };
 use crate::formats::shared::sse::{encode_json_sse, map_claude_stop_reason};
-use crate::formats::shared::stream_core::common::*;
 use crate::formats::shared::AiSurfaceFinalizeError;
 
 #[derive(Default)]
@@ -321,10 +321,10 @@ impl ClaudeProviderState {
                 let Some(delta) = event_object.get("delta").and_then(Value::as_object) else {
                     return Ok(out);
                 };
-                if !delta
+                if delta
                     .get("stop_reason")
                     .and_then(Value::as_str)
-                    .is_some_and(|reason| !reason.is_empty())
+                    .is_none_or(str::is_empty)
                 {
                     self.merge_usage(canonical_usage_from_claude_usage(event_object.get("usage")));
                     return Ok(out);
@@ -1301,7 +1301,7 @@ mod tests {
 
     #[test]
     fn interleaved_chat_tools_emit_each_claude_block_once() {
-        use crate::formats::shared::stream_core::StreamingStandardFormatMatrix;
+        use crate::formats::shared::canonical_stream::StreamingStandardFormatMatrix;
 
         let ctx =
             json!({"provider_api_format":"openai:chat","client_api_format":"claude:messages"});
@@ -1382,7 +1382,7 @@ mod tests {
 
     #[test]
     fn chat_error_never_flushes_pending_claude_tool_calls() {
-        use crate::formats::shared::stream_core::StreamingStandardFormatMatrix;
+        use crate::formats::shared::canonical_stream::StreamingStandardFormatMatrix;
         let ctx =
             json!({"provider_api_format":"openai:chat","client_api_format":"claude:messages"});
         let mut matrix = StreamingStandardFormatMatrix::default();

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
-use aether_runtime::{FileLoggingConfig, LogDestination, LogRotation, ServiceRuntimeConfig};
+use aether_runtime_base::{FileLoggingConfig, LogDestination, LogRotation, ServiceRuntimeConfig};
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 
@@ -968,7 +968,7 @@ impl Config {
 
     pub fn service_runtime_config(&self) -> anyhow::Result<ServiceRuntimeConfig> {
         let mut config = ServiceRuntimeConfig::new("aether-tunnel", "aether_tunnel=info")
-            .with_log_format(aether_runtime::LogFormat::Pretty)
+            .with_log_format(aether_runtime_base::LogFormat::Pretty)
             .with_log_destination(self.log_destination.into())
             .with_node_role("proxy")
             .with_instance_id(self.node_name.trim().to_string());

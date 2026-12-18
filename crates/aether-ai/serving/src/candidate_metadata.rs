@@ -1,4 +1,4 @@
-use aether_scheduler_core::SchedulerMinimalCandidateSelectionCandidate;
+use aether_scheduling_selection::SchedulerMinimalCandidateSelectionCandidate;
 use serde_json::{Map, Value};
 
 use crate::{ConversionMode, ExecutionStrategy};

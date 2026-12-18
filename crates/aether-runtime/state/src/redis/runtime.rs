@@ -11,6 +11,16 @@ use crate::{
     SCORE_WINDOW_AGGREGATION_MEMBER_LIMIT,
 };
 
+// Keep the count and the flags atomic without copying the entire set or
+// using a transaction on the shared connection.
+const SET_MEMBERSHIP_SCRIPT: &str = r#"
+local hits = {}
+for i, member in ipairs(ARGV) do
+    hits[i] = redis.call('SISMEMBER', KEYS[1], member)
+end
+return {redis.call('SCARD', KEYS[1]), hits}
+"#;
+
 const SCORE_WINDOW_STATS_SCRIPT: &str = include_str!("score_window.lua");
 const SCORE_WINDOW_STATS_PIPELINE_KEY_LIMIT: usize = 16;
 
@@ -581,6 +591,36 @@ impl RedisRuntimeRunner {
             .await?;
         values.sort();
         Ok(values)
+    }
+
+    pub(crate) async fn set_membership(
+        &self,
+        key: &str,
+        members: &[String],
+    ) -> Result<(usize, Vec<bool>), DataLayerError> {
+        let script = script(SET_MEMBERSHIP_SCRIPT);
+        let mut invocation = script.prepare_invoke();
+        invocation.key(self.keyspace.key(key)).arg(members);
+        let (total, hits): (usize, Vec<bool>) = run_lane_with_timeout(
+            &self.connections,
+            RedisConnectionLane::Fast,
+            self.command_timeout_ms,
+            "runtime set membership",
+            async {
+                let mut connection = self.connections.connection(RedisConnectionLane::Fast);
+                invocation
+                    .invoke_async(&mut connection)
+                    .await
+                    .map_redis_err()
+            },
+        )
+        .await?;
+        if hits.len() != members.len() {
+            return Err(DataLayerError::UnexpectedValue(
+                "runtime set membership result count mismatch".to_string(),
+            ));
+        }
+        Ok((total, hits))
     }
 
     pub(crate) async fn set_len(&self, key: &str) -> Result<usize, DataLayerError> {

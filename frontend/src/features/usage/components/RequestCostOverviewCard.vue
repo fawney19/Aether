@@ -433,20 +433,20 @@ import Separator from '@/components/ui/separator.vue'
 import ServiceTierFacts from './ServiceTierFacts.vue'
 import type { RequestDetail } from '@/api/dashboard'
 import { formatTokens } from '@/utils/format'
-import { formatDurationMs, formatOutputRateValue } from '../performance'
+import { formatDurationMs, formatOutputRateValue } from '../utils/performance'
 import {
   formatPricePerMillion,
   resolveProcessingTierPriceMultiplier,
   resolveSettlementPricingSnapshot,
   resolveSettlementPricingSourceLabel,
   resolveSettlementPricingTiers,
-} from '../utils/settlement-pricing'
+} from '../utils/settlementPricing'
 import {
   formatServiceTierFact,
   hasServiceTierFact,
   resolveServiceTierFacts,
   type ServiceTierFactSource,
-} from '../utils/service-tier'
+} from '../utils/serviceTier'
 import {
   asRecord,
   toNumber,

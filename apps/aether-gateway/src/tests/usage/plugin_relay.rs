@@ -1,4 +1,4 @@
-use crate::ai_serving::bind_http_plan;
+use crate::execution::serving::bind_http_plan;
 use aether_ai_formats::formats::shared::{
     standard_matrix::build_standard_request_body,
     stream_rewrite::maybe_build_ai_surface_stream_rewriter,
@@ -8,7 +8,7 @@ use axum::{extract::OriginalUri, http::HeaderMap, routing::post, Json, Router};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 
-use crate::execution_runtime::transport::{
+use crate::execution::runtime::transport::{
     direct_upstream_response_byte_stream, DirectSyncExecutionRuntime,
 };
 
@@ -30,7 +30,9 @@ async fn bound_plugins_roundtrip_each_native_protocol() {
                  "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")),
     ];
     for (provider, native, client, message_key, wire) in cases {
-        let listener = crate::test_support::bind_loopback_listener().await.unwrap();
+        let listener = crate::tests::support::bind_loopback_listener()
+            .await
+            .unwrap();
         let host = url::Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
         let path = format!("/v1/plugins/{provider}/proxy/{native}");
         let (tx, mut rx) = tokio::sync::mpsc::channel(1);
@@ -76,7 +78,7 @@ async fn bound_plugins_roundtrip_each_native_protocol() {
             "body":{"json_body":body}
         }))
         .unwrap();
-        let _plugin_host = crate::provider_plugin::test_host(&host, "test-host-token").await;
+        let _plugin_host = crate::providers::plugins::test_host(&host, "test-host-token").await;
         plan.target = ProviderExecutionTarget::Plugin {
             plugin_id: provider.into(),
         };
@@ -134,9 +136,11 @@ async fn gemini_plugin_receives_real_executor_json_and_sse_requests() {
     use axum::response::IntoResponse;
     use futures_util::TryStreamExt;
     use url::Url;
-    let socket = crate::test_support::bind_loopback_listener().await.unwrap();
+    let socket = crate::tests::support::bind_loopback_listener()
+        .await
+        .unwrap();
     let host = Url::parse(&format!("http://{}", socket.local_addr().unwrap())).unwrap();
-    let _host = crate::provider_plugin::test_host(&host, "secret").await;
+    let _host = crate::providers::plugins::test_host(&host, "secret").await;
     let server = tokio::spawn(async move {
         let app = Router::new().fallback(post(
             |uri: http::Uri, headers: http::HeaderMap, Json(body): Json<Value>| async move {

@@ -1,5 +1,13 @@
 import { translate as t } from '@/i18n'
 
+import type {
+  RoutingGroupConfig,
+  RoutingModelPolicy,
+  RoutingPriorityMode,
+  RoutingRule,
+  RoutingSchedulingMode,
+  RoutingSetSchedulingAction,
+} from '@/types/routing'
 import {
   DEFAULT_ROUTING_POLICY_MODEL,
   SCHEDULING_POLICY_RULE_PREFIX,
@@ -13,12 +21,6 @@ import {
   modelSchedulingRuleId,
   normalizeRoutingGroupConfig,
   schedulingRuleModels,
-  type RoutingGroupConfig,
-  type RoutingModelPolicy,
-  type RoutingPriorityMode,
-  type RoutingRule,
-  type RoutingSchedulingMode,
-  type RoutingSetSchedulingAction,
 } from './routingPolicy'
 
 export interface SchedulingPolicy {

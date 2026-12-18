@@ -77,6 +77,7 @@
                     {{ t('ui.ipRestrictions') }}{{ formatIpRules(apiKey.ip_rules) }}
                   </span>
                   <button
+                    v-if="canOperateAdmin"
                     class="rounded p-0.5 transition-colors hover:bg-muted"
                     :title="t('ui.copyFullKey')"
                     @click="$emit('copy-full-key', apiKey)"
@@ -96,6 +97,7 @@
                 </div>
               </div>
               <Button
+                v-if="canOperateAdmin"
                 variant="ghost"
                 size="icon"
                 class="h-8 w-8"
@@ -105,6 +107,7 @@
                 <SquarePen class="h-4 w-4" />
               </Button>
               <Button
+                v-if="canOperateAdmin"
                 variant="ghost"
                 size="icon"
                 class="h-8 w-8"
@@ -121,6 +124,7 @@
                 />
               </Button>
               <Button
+                v-if="canOperateAdmin"
                 variant="ghost"
                 size="icon"
                 class="h-8 w-8"
@@ -162,6 +166,7 @@
         {{ t('common.cancel') }}
       </Button>
       <Button
+        v-if="canOperateAdmin"
         class="h-10 px-5"
         :disabled="creating"
         @click="$emit('create-key')"
@@ -180,6 +185,7 @@ import type { ApiKey } from '@/api/users'
 
 defineProps<{
   open: boolean
+  canOperateAdmin: boolean
   apiKeys: ApiKey[]
   creating: boolean
   formatRateLimit: (rateLimit?: number | null) => string

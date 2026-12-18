@@ -5,8 +5,8 @@
 //! protocol flow with the Codex probe without inheriting Codex-specific
 //! account headers or quota assumptions.
 
-#[path = "support/responses_ws_probe.rs"]
-mod responses_ws_probe;
+mod support;
+use support::responses_ws_probe;
 
 use clap::Parser;
 use http::header::AUTHORIZATION;

@@ -1,10 +1,6 @@
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::global_models::InMemoryGlobalModelReadRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::quota::InMemoryProviderQuotaRepository;
 use aether_data_contracts::repository::candidates::RequestCandidateStatus;
 use aether_data_contracts::repository::global_models::{
     GlobalModelReadRepository, StoredAdminGlobalModel, StoredAdminProviderModel,
@@ -14,6 +10,10 @@ use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogReadRepository, StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
     StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::global_models::InMemoryGlobalModelReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::quota::InMemoryProviderQuotaRepository;
 use axum::body::{Body, Bytes};
 use axum::routing::any;
 use axum::{extract::Request, Router};
@@ -27,16 +27,16 @@ use super::super::{
     sample_provider_quota, sample_public_global_model_with_mappings, sample_request_candidate,
     start_server, AppState,
 };
-use crate::admin_api::{
+use crate::api::admin_api::{
     maybe_build_local_admin_providers_response, AdminAppState, AdminRequestContext,
 };
-use crate::audit::AdminAuditEvent;
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_MANAGEMENT_TOKEN_ID_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER,
     TRUSTED_ADMIN_USER_ID_HEADER, TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
-use crate::control::resolve_public_request_context;
+use crate::api::control::resolve_public_request_context;
 use crate::data::GatewayDataState;
+use crate::observability::audit::AdminAuditEvent;
 
 const ADMIN_PROVIDERS_DATA_UNAVAILABLE_DETAIL: &str = "Admin provider catalog data unavailable";
 
@@ -44,10 +44,10 @@ mod health;
 
 #[tokio::test]
 async fn gateway_creates_provider_in_selected_routing_group_and_rejects_stale_saves() {
-    use aether_data::repository::routing_profiles::InMemoryRoutingGroupRepository;
     use aether_data_contracts::repository::routing_profiles::{
         CreateRoutingGroupRecord, RoutingGroupReadRepository, RoutingGroupWriteRepository,
     };
+    use aether_data_runtime::repository::routing_profiles::InMemoryRoutingGroupRepository;
     let groups = Arc::new(InMemoryRoutingGroupRepository::default());
     for id in ["selected", "other"] {
         groups
@@ -507,7 +507,7 @@ async fn gateway_handles_admin_providers_locally_with_trusted_admin_principal() 
         .get(format!(
             "{gateway_url}/api/admin/providers/?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -560,7 +560,7 @@ async fn gateway_handles_admin_providers_locally_with_local_503_when_catalog_rea
         .get(format!(
             "{gateway_url}/api/admin/providers/?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -681,7 +681,7 @@ async fn gateway_handles_admin_provider_summary_locally_with_trusted_admin_princ
         .get(format!(
             "{gateway_url}/api/admin/providers/provider-openai/summary"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -994,7 +994,7 @@ async fn gateway_handles_admin_providers_summary_list_locally_with_trusted_admin
         .get(format!(
             "{gateway_url}/api/admin/providers/summary?page=1&page_size=20&search=open&status=active&api_format=openai:chat&model_id=gpt-5"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1046,7 +1046,7 @@ async fn gateway_returns_service_unavailable_for_admin_providers_summary_without
         .get(format!(
             "{gateway_url}/api/admin/providers/summary?page=1&page_size=20"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1097,7 +1097,7 @@ async fn gateway_returns_service_unavailable_for_admin_provider_create_without_p
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/providers"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1185,7 +1185,7 @@ async fn gateway_updates_admin_provider_locally_with_trusted_admin_principal() {
 
     let response = reqwest::Client::new()
         .patch(format!("{gateway_url}/api/admin/providers/provider-openai"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1246,7 +1246,7 @@ async fn gateway_updates_admin_provider_locally_with_trusted_admin_principal() {
 
     let invalid_timeout_response = reqwest::Client::new()
         .patch(format!("{gateway_url}/api/admin/providers/provider-openai"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1265,7 +1265,7 @@ async fn gateway_updates_admin_provider_locally_with_trusted_admin_principal() {
     ] {
         let invalid_transfer_response = reqwest::Client::new()
             .patch(format!("{gateway_url}/api/admin/providers/provider-openai"))
-            .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+            .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
             .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
             .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
             .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1284,7 +1284,7 @@ async fn gateway_updates_admin_provider_locally_with_trusted_admin_principal() {
 
     let disable_response = reqwest::Client::new()
         .patch(format!("{gateway_url}/api/admin/providers/provider-openai"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1317,7 +1317,7 @@ async fn gateway_updates_admin_provider_locally_with_trusted_admin_principal() {
 
     let invalid_response = reqwest::Client::new()
         .patch(format!("{gateway_url}/api/admin/providers/provider-openai"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1425,7 +1425,7 @@ async fn gateway_creates_admin_provider_locally_with_trusted_admin_principal() {
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/providers/"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1537,7 +1537,7 @@ async fn gateway_creates_admin_provider_locally_with_trusted_admin_principal() {
 
     let invalid_response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/providers/"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1713,7 +1713,7 @@ async fn gateway_updates_fixed_provider_and_reconciles_template_managed_endpoint
 
     let response = reqwest::Client::new()
         .patch(format!("{gateway_url}/api/admin/providers/provider-codex"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1882,7 +1882,7 @@ async fn gateway_lists_effective_api_formats_for_fixed_oauth_provider_keys() {
         .get(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-codex/keys?skip=0&limit=100"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1984,7 +1984,7 @@ async fn gateway_handles_admin_provider_health_monitor_locally_with_trusted_admi
         .get(format!(
             "{gateway_url}/api/admin/providers/provider-openai/health-monitor?lookback_hours=6&per_endpoint_limit=48"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2089,7 +2089,7 @@ async fn gateway_handles_admin_provider_mapping_preview_locally_with_trusted_adm
         .get(format!(
             "{gateway_url}/api/admin/providers/provider-openai/mapping-preview"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2199,7 +2199,7 @@ async fn gateway_submits_admin_provider_delete_task_locally_with_trusted_admin_p
 
     let response = reqwest::Client::new()
         .delete(format!("{gateway_url}/api/admin/providers/provider-openai"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2223,7 +2223,7 @@ async fn gateway_submits_admin_provider_delete_task_locally_with_trusted_admin_p
         .get(format!(
             "{gateway_url}/api/admin/providers/provider-openai/delete-task/{task_id}"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2445,7 +2445,7 @@ async fn gateway_handles_admin_provider_pool_status_locally_with_trusted_admin_p
         .get(format!(
             "{gateway_url}/api/admin/providers/provider-openai/pool-status"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2521,7 +2521,7 @@ async fn gateway_clears_admin_provider_pool_cooldown_locally_with_trusted_admin_
         .post(format!(
             "{gateway_url}/api/admin/providers/provider-openai/pool/clear-cooldown/key-openai-pool"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2578,7 +2578,7 @@ async fn gateway_resets_admin_provider_pool_cost_locally_with_trusted_admin_prin
         .post(format!(
             "{gateway_url}/api/admin/providers/provider-openai/pool/reset-cost/key-openai-pool"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

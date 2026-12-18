@@ -1,4 +1,4 @@
-use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogEndpoint;
+use aether_provider_catalog::repository::StoredProviderCatalogEndpoint;
 use serde_json::{Map, Value};
 
 use crate::capability::ProviderPoolCapabilities;

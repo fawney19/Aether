@@ -1,4 +1,4 @@
-use aether_scheduler_core::SchedulerRankingOutcome;
+use aether_scheduling_selection::SchedulerRankingOutcome;
 use serde_json::{Map, Value};
 
 pub fn append_ai_ranking_metadata_to_object(
@@ -38,7 +38,7 @@ pub fn append_ai_ranking_metadata_to_object(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_scheduler_core::{SchedulerPriorityMode, SchedulerRankingMode};
+    use aether_scheduling_selection::{SchedulerPriorityMode, SchedulerRankingMode};
     use serde_json::json;
 
     #[test]

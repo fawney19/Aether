@@ -374,7 +374,7 @@ import {
   type ProviderModelAlias,
   type ProviderMappingPreviewResponse,
 } from '@/api/endpoints'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { getProviderKeys, type EndpointAPIKey } from '@/api/endpoints/keys'
 import { updateModel } from '@/api/endpoints/models'
 import { useI18n } from '@/i18n'
@@ -396,7 +396,7 @@ import {
   parseModelTestRequestBodyDraft,
   selectPreferredModelTestEndpoint,
   syncModelTestRequestBodyDraft,
-} from './model-test-request'
+} from '../../utils/model-test/modelTestRequest'
 
 interface MappingItem {
   name: string

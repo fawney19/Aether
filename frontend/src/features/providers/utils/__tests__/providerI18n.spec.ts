@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setI18nLocale } from '@/i18n'
 import { getCodexResetCountdown, getOAuthExpiresCountdown } from '@/composables/useCountdownTimer'
-import { CONDITION_OP_OPTIONS } from '@/features/providers/components/endpoint-rule-condition'
+import { CONDITION_OP_OPTIONS } from '@/features/providers/utils/endpointRuleCondition'
 import { formatModelMappingRequestScope } from '../modelMappingScope'
 import { parseProviderKeyBatchImport } from '../providerKeyBatchImport'
 import { getOAuthRefreshFeedback } from '../oauthRefreshFeedback'

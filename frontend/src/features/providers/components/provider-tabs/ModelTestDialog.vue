@@ -802,17 +802,17 @@ import {
 import Button from '@/components/ui/button.vue'
 import Textarea from '@/components/ui/textarea.vue'
 import MultiSelect from '@/components/common/MultiSelect.vue'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import type { TestAttemptDetail, TestModelFailoverResponse } from '@/api/endpoints/providers'
 import type { RequestTrace } from '@/api/requestTrace'
 import type { MultiSelectOption } from '@/components/common/MultiSelect.vue'
-import JsonContent from '@/features/usage/components/RequestDetailDrawer/JsonContent.vue'
+import JsonContent from '@/features/usage/components/request-detail-drawer/JsonContent.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useDarkMode } from '@/composables/useDarkMode'
 import {
   formatModelTestDiagnostic,
-} from './model-test-request'
-import type { ModelTestImagePreview } from './model-test-request'
+} from '../../utils/model-test/modelTestRequest'
+import type { ModelTestImagePreview } from '../../utils/model-test/modelTestRequest'
 import {
   deriveSummaryFromAttempts,
   detailTabs,
@@ -833,8 +833,8 @@ import {
   hasDebugData,
   getInspectionTabData,
   formatJsonDraft,
-} from './model-test-display'
-import type { SummaryView, SummaryBadgeItem } from './model-test-display'
+} from '../../utils/model-test/modelTestDisplay'
+import type { SummaryView, SummaryBadgeItem } from '../../utils/model-test/modelTestDisplay'
 
 type TestEndpointOption = {
   id: string

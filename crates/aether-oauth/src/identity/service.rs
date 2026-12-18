@@ -2,8 +2,8 @@ use super::{
     IdentityClaims, IdentityOAuthExchangeContext, IdentityOAuthProvider,
     IdentityOAuthProviderConfig, IdentityOAuthStartContext,
 };
-use crate::core::{OAuthAdapterRegistry, OAuthAuthorizeResponse, OAuthError};
 use crate::network::OAuthHttpExecutor;
+use crate::protocol::{OAuthAdapterRegistry, OAuthAuthorizeResponse, OAuthError};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Default)]

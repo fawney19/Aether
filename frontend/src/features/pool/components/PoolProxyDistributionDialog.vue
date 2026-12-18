@@ -247,7 +247,7 @@ import type { MultiSelectOption } from '@/components/common/MultiSelect.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import { formatRegion } from '@/utils/region'
 import {
   batchActionPoolKeys,
@@ -261,7 +261,7 @@ import {
   type PoolProxyDistributionMode,
   type PoolProxyDistributionPlan,
 } from '@/features/pool/utils/poolProxyDistribution'
-import type { ProxyNode } from '@/api/proxy-nodes'
+import type { ProxyNode } from '@/api/proxyNodes'
 
 const props = defineProps<{
   modelValue: boolean

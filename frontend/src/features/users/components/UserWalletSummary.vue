@@ -45,7 +45,7 @@
 <script setup lang="ts">
 import Badge from '@/components/ui/badge.vue'
 import { useI18n } from '@/i18n'
-import type { UserManagementRow } from './user-management-types'
+import type { UserManagementRow } from '../types'
 
 withDefaults(defineProps<{
   row: UserManagementRow

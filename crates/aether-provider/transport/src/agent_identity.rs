@@ -1433,14 +1433,14 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, aether_oauth::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, aether_oauth::protocol::OAuthError> {
             self.requests
                 .lock()
                 .expect("recording lock should hold")
                 .push(request);
             let mut responses = self.responses.lock().expect("response lock should hold");
             if responses.is_empty() {
-                return Err(aether_oauth::core::OAuthError::transport(
+                return Err(aether_oauth::protocol::OAuthError::transport(
                     "missing mock response",
                 ));
             }

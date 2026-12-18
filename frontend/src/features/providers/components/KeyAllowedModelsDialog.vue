@@ -204,7 +204,7 @@ import {
   type EndpointAPIKey,
   type UpstreamModel,
 } from '@/api/endpoints'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { useUpstreamModelsCache } from '../composables/useUpstreamModelsCache'
 
 const props = defineProps<{

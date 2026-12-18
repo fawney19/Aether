@@ -49,7 +49,7 @@
 
         <!-- 密钥管理 -->
         <Card class="overflow-hidden">
-          <div class="p-4 border-b border-border/60">
+          <div ref="keyListHeading" tabindex="-1" class="p-4 border-b border-border/60">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-semibold">
                 {{ isKeyManagedProviderType(provider.provider_type) ? t('ui.keyManagement') : t('ui.accountManagement') }}
@@ -299,6 +299,7 @@
         </Card>
 
         <!-- 模型查看 -->
+        <div v-if="initialAction === 'model-list'" ref="modelListHeading" tabindex="-1" class="scroll-mt-5" />
         <ModelsTab
           v-if="provider"
           :key="`models-${provider.id}`"
@@ -497,7 +498,7 @@ import ProviderKeyActionCluster from '@/features/providers/components/ProviderKe
 import ProviderKeyIdentityBlock from '@/features/providers/components/ProviderKeyIdentityBlock.vue'
 import ProviderMonthlyQuotaCard from '@/features/providers/components/ProviderMonthlyQuotaCard.vue'
 import ProviderKeyQuotaSummary from '@/features/providers/components/ProviderKeyQuotaSummary.vue'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import { refreshQuotaInBackground } from '@/features/providers/utils/refreshQuotaInBackground'
 import { useProviderKeyQuotaPresentation } from '../composables/useProviderKeyQuotaPresentation'
 import {
@@ -547,7 +548,7 @@ import type {
   UpstreamMetadata,
   QuotaStatusSnapshot,
 } from '@/api/endpoints/types'
-import { formatApiFormatShort } from '@/api/endpoints/types/api-format'
+import { formatApiFormatShort } from '@/api/endpoints/types/apiFormat'
 import { isOAuthAccountProviderType, isKeyManagedProviderType } from '../utils/providerTypeUtils'
 import { getOAuthOrgBadge } from '@/features/providers/utils/oauthIdentity'
 import { getOAuthRefreshFeedback } from '@/features/providers/utils/oauthRefreshFeedback'
@@ -574,7 +575,7 @@ import {
   formatCodexResetCreditExpiresAt,
   readPendingCodexResetCreditIdempotencyKey,
   rememberPendingCodexResetCreditIdempotencyKey,
-} from './codex-reset-credit-display'
+} from '../utils/codexResetCreditDisplay'
 
 // 扩展端点类型,包含密钥列表
 interface ProviderEndpointWithKeys extends ProviderEndpoint {
@@ -586,6 +587,7 @@ interface Props {
   providerId: string | null
   open: boolean
   initialProvider?: ProviderWithEndpointsSummary | null
+  initialAction?: 'key-list' | 'model-list'
 }
 
 const props = defineProps<Props>()
@@ -842,6 +844,14 @@ async function goToKeyPage(page: number) {
   await loadProviderKeysPage(nextPage)
 }
 
+const keyListHeading = ref<HTMLElement>()
+const modelListHeading = ref<HTMLElement>()
+
+function showProviderSection(section: HTMLElement | undefined) {
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
+
 // 合并监听 providerId 和 open，避免同一 tick 内两个 watcher 都触发导致重复请求
 watch(
   [() => props.providerId, () => props.open],
@@ -861,6 +871,7 @@ watch(
       if (!hasInitialProvider) {
         await loadProvider()
       }
+      if (!props.open || props.providerId !== newId) return
       const endpointsPromise = loadEndpoints()
       // 仅在抽屉刚打开时启动倒计时
       if (newOpen && !oldOpen) {
@@ -870,6 +881,9 @@ watch(
       // 同时校验抽屉状态，避免关闭或切换 Provider 后启动无用请求。
       void endpointsPromise.then(() => {
         if (!props.open || props.providerId !== newId) return
+        if (props.initialAction && !hasBlockingDialogOpen.value) {
+          showProviderSection(props.initialAction === 'key-list' ? keyListHeading.value : modelListHeading.value)
+        }
         void loadMappingPreview()
         void autoRefreshQuotaInBackground()
       })

@@ -113,9 +113,9 @@
 import { computed } from 'vue'
 import { Settings } from 'lucide-vue-next'
 import { Button, Dialog, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui'
-import type { ProxyNode, ProxyNodeSchedulingState } from '@/api/proxy-nodes'
+import type { ProxyNode, ProxyNodeSchedulingState } from '@/api/proxyNodes'
 import { useI18n } from '@/i18n'
-import type { ProxyNodeConfigForm } from './proxy-node-types'
+import type { ProxyNodeConfigForm } from '../types'
 
 const props = defineProps<{
   open: boolean

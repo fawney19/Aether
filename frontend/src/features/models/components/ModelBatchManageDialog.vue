@@ -222,8 +222,8 @@ import {
   listGlobalModels,
   updateGlobalModel,
   type GlobalModelResponse,
-} from '@/api/global-models'
-import { getModelsDevList, type ModelsDevModelItem } from '@/api/models-dev'
+} from '@/api/globalModels'
+import { getModelsDevList, type ModelsDevModelItem } from '@/api/modelsDev'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useI18n } from '@/i18n'
@@ -234,7 +234,7 @@ import {
   buildGlobalModelPriceSyncPlan,
   cloneTieredPricingConfig,
   type GlobalModelPriceSyncEntry,
-} from './global-model-form-helpers'
+} from '../utils/globalModelFormHelpers'
 import {
   getModelsDevPricingSourceFromConfig,
   modelsDevPricingSourcesEqual,

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import RoutingFailoverPolicyEditor from '../components/RoutingFailoverPolicyEditor.vue'
-import { normalizeRoutingFailoverPolicy, type RoutingFailoverPolicy } from '../utils/routingFailover'
+import type { RoutingFailoverPolicy } from '@/types/routing'
+import { normalizeRoutingFailoverPolicy } from '../utils/routingFailover'
 
 const mounted: Array<{ app: App, root: HTMLElement }> = []
 

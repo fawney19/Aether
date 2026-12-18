@@ -200,7 +200,7 @@ import {
   type EditableConditionGroup,
   type EditableConditionLeaf,
   type EditableConditionNode,
-} from './endpoint-rule-condition'
+} from '../utils/endpointRuleCondition'
 
 const props = withDefaults(defineProps<{
   modelValue: EditableConditionNode

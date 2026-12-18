@@ -1,5 +1,5 @@
 import client from '../client'
-export * from './health-v2'
+export * from './healthV2'
 import type {
   HealthStatus,
   HealthSummary,

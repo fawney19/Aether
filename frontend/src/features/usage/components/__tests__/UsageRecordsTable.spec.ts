@@ -189,6 +189,26 @@ afterEach(() => {
 })
 
 describe('UsageRecordsTable', () => {
+  it('shows failure codes in both layouts and opens the correct request with Enter', () => {
+    const show = vi.fn()
+    const root = mountUsageRecordsTable([buildRecord({
+      id: 'day-429', status: 'failed', status_code: 429,
+      created_at: '2026-12-09T16:00:09Z',
+    })], { onShowDetail: show, timeRange: { timezone: 'Asia/Shanghai', start_date: '2026-12-10', end_date: '2026-12-10' } })
+    expect(root.textContent?.match(/失败\s*429/g)).toHaveLength(2)
+    expect(root.textContent).toContain('2026-12-10')
+    expect(root.textContent).toContain('00:00:09')
+    const row = root.querySelector('tr[tabindex="0"]')!
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(show).toHaveBeenCalledWith('day-429')
+  })
+
+  it('keeps requests without a server failure code free of invented HTTP errors', () => {
+    const root = mountUsageRecordsTable([buildRecord({ status: 'failed', status_code: 200 })], { isAdmin: false })
+    expect(root.textContent).not.toMatch(/失败\s*200/)
+    expect(root.querySelector('tr[tabindex="0"]')).toBeNull()
+  })
+
   it.each([
     [{ routing_group_name: '生产策略', routing_group_id: 'group-1' }, '生产策略'],
     [{ routing_group_name: ' ', routing_group_id: 'group-history' }, 'group-history'],

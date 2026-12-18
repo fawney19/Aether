@@ -1,0 +1,52 @@
+/* Use HeroUI's component layers without resetting Aether's typography and layout. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '@heroui/styles/themes/default' layer(theme);
+@import '@heroui/styles/base' layer(base);
+@import '@heroui/styles/utilities';
+@import '@heroui/styles/variants';
+@import '@heroui/styles/components/button.css' layer(components);
+@import '@heroui/styles/components/close-button.css' layer(components);
+@import '@heroui/styles/components/switch.css' layer(components);
+@import '@heroui/styles/components/input.css' layer(components);
+@import '@heroui/styles/components/textarea.css' layer(components);
+@import '@heroui/styles/components/spinner.css' layer(components);
+@import '@heroui/styles/components/toast.css' layer(components);
+
+html[data-console] {
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --surface-foreground: var(--ink);
+  --surface-secondary: var(--soft);
+  --surface-tertiary: var(--selected);
+  --overlay: var(--float);
+  --overlay-foreground: var(--ink);
+  --muted: var(--quiet);
+  --default: var(--soft);
+  --default-foreground: var(--sub);
+  --separator: var(--line);
+  --border: var(--stroke);
+  --accent: var(--action);
+  --accent-foreground: var(--on-action);
+  --accent-hover: color-mix(in srgb, var(--action), var(--on-action) 8%);
+  --focus: var(--active);
+  --success: var(--ok);
+  --danger: var(--error);
+  --warning: var(--warn);
+  --field-background: var(--field);
+  --field-foreground: var(--ink);
+  --field-placeholder: var(--quiet);
+  --field-border: var(--stroke);
+  --field-focus: var(--field);
+  --field-hover: var(--hover);
+  --field-border-focus: var(--active);
+  --field-border-hover: var(--quiet);
+  --field-shadow: none;
+  --overlay-shadow: var(--shadow);
+  --surface-shadow: var(--panel-shadow);
+  --radius: var(--r-control);
+  --field-radius: var(--r-control);
+  --ease-smooth: var(--ease);
+  --font-sans: var(--font-body);
+}

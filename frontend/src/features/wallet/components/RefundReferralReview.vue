@@ -81,7 +81,7 @@ import { useI18n } from '@/i18n'
 
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { Button, Checkbox, Dialog } from '@/components/ui'
-import { adminWalletApi, type ReferralRefundPreview } from '@/api/admin-wallets'
+import { adminWalletApi, type ReferralRefundPreview } from '@/api/adminWallets'
 
 const props = withDefaults(defineProps<{ active?: boolean; contextKey?: string }>(), { active: true, contextKey: '' })
 

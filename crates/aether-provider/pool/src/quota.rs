@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey;
+use aether_provider_catalog::repository::StoredProviderCatalogKey;
 use serde_json::{json, Map, Value};
 
 use crate::provider::ProviderPoolMemberInput;

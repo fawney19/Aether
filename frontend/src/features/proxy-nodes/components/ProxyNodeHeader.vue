@@ -137,7 +137,7 @@ import { computed } from 'vue'
 import { Plus, Search, Shuffle } from 'lucide-vue-next'
 import { Button, Input, RefreshButton, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import type { ProxyNodeStatusFilterOption } from './proxy-node-types'
+import type { ProxyNodeStatusFilterOption } from '../types'
 
 const props = defineProps<{
   loading: boolean

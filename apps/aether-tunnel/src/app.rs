@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use aether_http::{jittered_delay_for_retry, HttpRetryConfig};
-use aether_runtime::{
+use aether_runtime_base::{
     init_reloadable_service_tracing, prometheus_response, wait_for_shutdown_signal, ConcurrencyGate,
 };
 use aether_runtime_state::{RedisClientConfig, RuntimeSemaphoreConfig, RuntimeState};
@@ -480,7 +480,7 @@ async fn diagnostics_metrics(
     AxumState(diagnostics): AxumState<DiagnosticsState>,
 ) -> impl axum::response::IntoResponse {
     let mut samples = diagnostics.state.metric_samples().await;
-    samples.extend(aether_runtime::logging_metric_samples());
+    samples.extend(aether_runtime_base::logging_metric_samples());
     let servers = diagnostics.server_contexts.lock().await.clone();
     for server in servers {
         samples.extend(server.metric_samples());
@@ -547,7 +547,9 @@ fn diagnostics_server_stats(server: &ServerContext) -> serde_json::Value {
     })
 }
 
-fn concurrency_snapshot_json(snapshot: aether_runtime::ConcurrencySnapshot) -> serde_json::Value {
+fn concurrency_snapshot_json(
+    snapshot: aether_runtime_base::ConcurrencySnapshot,
+) -> serde_json::Value {
     serde_json::json!({
         "limit": snapshot.limit,
         "in_flight": snapshot.in_flight,

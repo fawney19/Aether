@@ -89,7 +89,7 @@ import { computed } from 'vue'
 import { Badge, Button, Card } from '@/components/ui'
 import { Wallet, Clock3, RotateCcw, Users, Settings2 } from 'lucide-vue-next'
 import type { AdminReferralOverview } from '@/api/referrals'
-import { trigger, usd } from '../presentation'
+import { trigger, usd } from '../utils/presentation'
 const props = defineProps<{ overview: AdminReferralOverview | null; loading: boolean; error: boolean; summary?: boolean }>()
 defineEmits<{ reload: [] }>()
 

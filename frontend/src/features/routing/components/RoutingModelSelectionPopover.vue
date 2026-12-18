@@ -79,7 +79,7 @@ import { useI18n } from '@/i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { Pencil, X } from 'lucide-vue-next'
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import RoutingModelSelector from './RoutingModelSelector.vue'
 
 const props = defineProps<{

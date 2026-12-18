@@ -3,8 +3,8 @@ use super::{
     ProviderOAuthCookieAuthorizationInput, ProviderOAuthImportInput, ProviderOAuthRequestAuth,
     ProviderOAuthTokenSet, ProviderOAuthTransportContext,
 };
-use crate::core::{OAuthAuthorizeResponse, OAuthError};
 use crate::network::OAuthHttpExecutor;
+use crate::protocol::{OAuthAuthorizeResponse, OAuthError};
 use async_trait::async_trait;
 
 #[derive(Debug, Clone, PartialEq)]

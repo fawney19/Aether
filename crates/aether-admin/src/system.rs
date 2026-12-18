@@ -1,4 +1,7 @@
-use aether_data::repository::{
+use aether_data_contracts::repository::provider_catalog::{
+    StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
+};
+use aether_data_runtime::repository::{
     auth_modules::{StoredLdapModuleConfig, StoredOAuthProviderModuleConfig},
     proxy_nodes::{
         ProxyNodeMetricsStep, StoredProxyFleetMetricsBucket, StoredProxyNode, StoredProxyNodeEvent,
@@ -6,9 +9,6 @@ use aether_data::repository::{
     },
     system::StoredSystemConfigEntry,
     wallet::StoredWalletSnapshot,
-};
-use aether_data_contracts::repository::provider_catalog::{
-    StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
 };
 use axum::http;
 use axum::{

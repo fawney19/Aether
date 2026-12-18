@@ -213,7 +213,7 @@ import type {
   ProcessingTierPricingConfig,
   TieredPricingConfig,
 } from '@/api/endpoints/types'
-import { comparePricingUpperBounds } from '@/features/models/utils/tiered-pricing'
+import { comparePricingUpperBounds } from '@/features/models/utils/tieredPricing'
 
 type ProcessingTierEntry = {
   key: string

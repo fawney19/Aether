@@ -254,7 +254,7 @@ import {
   getEndpointHealthBarWidth,
   getEndpointDotColor,
   getEndpointTooltip,
-} from '@/features/providers/composables/useEndpointStatus'
+} from '@/features/providers/utils/endpointStatus'
 import { isKeyManagedProviderType } from '../utils/providerTypeUtils'
 import { useI18n } from '@/i18n'
 import { safeExternalWebUrl } from '@/utils/navigationSecurity'

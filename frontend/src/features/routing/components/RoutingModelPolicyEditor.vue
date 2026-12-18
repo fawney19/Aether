@@ -46,7 +46,8 @@ import { useI18n } from '@/i18n'
 
 import { ref, watch } from 'vue'
 
-import { createEmptyModelPolicy, type RoutingModelPolicy } from '../utils/routingPolicy'
+import type { RoutingModelPolicy } from '@/types/routing'
+import { createEmptyModelPolicy } from '../utils/routingPolicy'
 
 const props = defineProps<{
   modelPolicies: RoutingModelPolicy[]

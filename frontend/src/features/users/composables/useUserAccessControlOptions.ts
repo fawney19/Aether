@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 import { getProvidersSummary } from '@/api/endpoints/providers'
-import { getGlobalModels } from '@/api/global-models'
+import { getGlobalModels } from '@/api/globalModels'
 import { adminApi } from '@/api/admin'
 import type { ProviderWithEndpointsSummary } from '@/api/endpoints/types'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 
 export function useUserAccessControlOptions() {
   const providers = ref<ProviderWithEndpointsSummary[]>([])

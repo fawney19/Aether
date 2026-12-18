@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getOAuthIcon, OAUTH_ICONS } from '../oauth-icons'
+import { getOAuthIcon, OAUTH_ICONS } from '@/utils/oauthIcons'
 
 describe('getOAuthIcon', () => {
   it('keeps built-in icons independent of configured URLs', () => {

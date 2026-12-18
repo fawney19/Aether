@@ -27,7 +27,7 @@ import {
   formatMs,
   formatTps,
   getAvailabilityClass
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 const props = defineProps<{
   avgLatencyMs?: number | null

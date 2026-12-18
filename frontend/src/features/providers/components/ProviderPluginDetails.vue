@@ -253,7 +253,7 @@
                     v-if="!row.installed && row.release"
                     size="sm"
                     class="h-8 rounded-full px-3 text-xs"
-                    :disabled="!canManage || row.conflict"
+                    :disabled="!canInstall || row.conflict"
                     @click="emit('install', row.release)"
                   >
                     {{ t('plugins.add') }}
@@ -312,7 +312,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { BadgeCheck, Blocks, CircleAlert, ExternalLink, LoaderCircle, Trash2, X } from 'lucide-vue-next'
 import { Button, Dialog } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { getPluginVersion, type CatalogRelease, type InstalledPluginVersion } from '@/api/providerPlugins'
 
 import type { PluginDetailVersion } from '../utils/pluginDetails'
@@ -332,6 +332,7 @@ const props = defineProps<{
   canUninstallAll?: boolean
   busy?: boolean
   canManage: boolean
+  canInstall: boolean
   error?: string
 }>()
 const emit = defineEmits<{

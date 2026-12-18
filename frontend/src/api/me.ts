@@ -1,7 +1,7 @@
 import apiClient from './client'
 import type { ImageProgress } from './requestTrace'
 import type { ActivityHeatmap } from '@/types/activity'
-import type { TieredPricingConfig } from './endpoints/types'
+import type { PublicGlobalModelListResponse } from './publicModels'
 import { cachedRequest, buildCacheKey } from '@/utils/cache'
 import type { BillingSummary } from './auth'
 import type { UserSession } from '@/types/session'
@@ -114,6 +114,8 @@ export interface UsageRecordDetail {
   cache_read_price_per_1m?: number
   price_per_request?: number  // 按次计费价格
   has_fallback?: boolean
+  has_retry?: boolean
+  has_skipped_candidate?: boolean
   /** 请求体实际发生过敏感信息脱敏（上游收到的是占位符）。 */
   chat_pii_redaction?: boolean
   api_key?: {
@@ -184,6 +186,8 @@ export interface UsageResponse {
   summary_by_provider?: ProviderSummary[]
   summary_by_api_format?: ApiFormatSummary[]
   pagination?: {
+    filters_applied?: boolean
+    record_scope?: 'dashboard' | 'all'
     total: number
     limit: number
     offset: number
@@ -361,6 +365,13 @@ export const meApi = {
 
   // 使用统计
   async getUsage(params?: {
+    from?: string
+    to?: string
+    model?: string
+    api_key_id?: string
+    client_family?: string
+    hide_unknown?: boolean
+    record_scope?: 'dashboard'
     start_date?: string
     end_date?: string
     preset?: string
@@ -494,36 +505,10 @@ export const meApi = {
     skip?: number
     limit?: number
     search?: string
-  }): Promise<{
-    models: Array<{
-      id: string
-      name: string
-      display_name: string | null
-      is_active: boolean
-      default_price_per_request: number | null
-      default_tiered_pricing: TieredPricingConfig | null
-      supported_capabilities: string[] | null
-      supports_embedding?: boolean | null
-      config: Record<string, unknown> | null
-      usage_count: number
-    }>
-    total: number
-  }> {
-    const response = await apiClient.get<{
-    models: Array<{
-      id: string
-      name: string
-      display_name: string | null
-      is_active: boolean
-      default_price_per_request: number | null
-      default_tiered_pricing: TieredPricingConfig | null
-      supported_capabilities: string[] | null
-      supports_embedding?: boolean | null
-      config: Record<string, unknown> | null
-      usage_count: number
-    }>
-    total: number
-  }>('/api/users/me/available-models', { params })
+  }, signal?: AbortSignal): Promise<PublicGlobalModelListResponse> {
+    const response = await apiClient.get<PublicGlobalModelListResponse>(
+      '/api/users/me/available-models', { params, signal },
+    )
     return response.data
   },
 

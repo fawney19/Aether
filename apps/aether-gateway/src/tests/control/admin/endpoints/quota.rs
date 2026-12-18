@@ -4,15 +4,15 @@ use std::sync::{Arc, Mutex};
 use aether_crypto::{
     decrypt_python_fernet_ciphertext, encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY,
 };
-use aether_data::repository::global_models::InMemoryGlobalModelReadRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::proxy_nodes::InMemoryProxyNodeRepository;
 use aether_data_contracts::repository::global_models::{
     AdminGlobalModelListQuery, AdminProviderModelListQuery, GlobalModelReadRepository,
 };
 use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogReadRepository, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::global_models::InMemoryGlobalModelReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::proxy_nodes::InMemoryProxyNodeRepository;
 use axum::body::{to_bytes, Body};
 use axum::routing::{any, post};
 use axum::{extract::Request, Json, Router};
@@ -24,7 +24,7 @@ use super::super::super::{
     sample_admin_global_model, sample_bound_auth_config, sample_bound_key, sample_endpoint,
     sample_key, sample_proxy_node, start_server, AppState,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -209,7 +209,7 @@ async fn gateway_refreshes_admin_provider_quota_locally_for_codex_with_trusted_a
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-codex/refresh-quota"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1445,7 +1445,7 @@ async fn gateway_refreshes_admin_provider_quota_locally_for_kiro_with_trusted_ad
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-kiro/refresh-quota"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1689,7 +1689,7 @@ async fn gateway_auto_removes_kiro_quota_refresh_after_terminal_oauth_refresh_fa
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-kiro-auto-remove/refresh-quota"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2183,7 +2183,7 @@ async fn gateway_reports_codex_quota_runtime_failures_locally_without_falling_ba
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-codex/refresh-quota"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -2432,7 +2432,7 @@ async fn gateway_refreshes_admin_provider_quota_locally_for_antigravity_with_tru
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-antigravity/refresh-quota"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

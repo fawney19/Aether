@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aether_gateway::tunnel_protocol as protocol;
-use aether_testkit::{
+use aether_testing_harness::{
     fetch_prometheus_samples, find_metric_value_u64, init_test_runtime_for,
     insert_tunnel_harness_auth_headers, BenchmarkRuntimeSampler, BenchmarkRuntimeSnapshot,
     TunnelHarness, TunnelHarnessConfig,
@@ -319,7 +319,7 @@ struct ProtocolPeer {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -1262,7 +1262,7 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin llm_stream_stability_baseline -- [--streams 120] [--concurrency 30] [--chunks 240 | --stream-seconds 60] [--chunk-bytes 1024] [--chunk-delay-ms 250] [--jitter-ms 0] [--first-byte-delay-ms 100] [--idle-timeout-ms 10000] [--request-timeout-ms auto] [--request-gate-limit concurrency+1] [--tunnel-max-streams 256] [--outbound-queue-capacity 512] [--ping-interval-ms 5000] [--output /tmp/llm_stream_stability.json]"
+        "usage: cargo run -p aether-testing-integration --bin llm_stream_stability_baseline -- [--streams 120] [--concurrency 30] [--chunks 240 | --stream-seconds 60] [--chunk-bytes 1024] [--chunk-delay-ms 250] [--jitter-ms 0] [--first-byte-delay-ms 100] [--idle-timeout-ms 10000] [--request-timeout-ms auto] [--request-gate-limit concurrency+1] [--tunnel-max-streams 256] [--outbound-queue-capacity 512] [--ping-interval-ms 5000] [--output /tmp/llm_stream_stability.json]"
     );
 }
 

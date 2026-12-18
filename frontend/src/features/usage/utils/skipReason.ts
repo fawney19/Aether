@@ -3,12 +3,11 @@ import { translate } from '@/i18n'
  * 候选"被跳过"原因的中文标签。
  *
  * 这些字符串来自后端 `StoredRequestCandidate.skip_reason`，取值受
- * `crates/aether-data/contracts/src/repository/candidates/types.rs` 里的
+ * `crates/aether-contracts/src/candidate.rs` 里的
  * `REQUEST_CANDIDATE_SKIP_REASONS` 白名单约束（未知原因会被后端统一清洗成
- * `unclassified_candidate_skip_reason`）。
+ * `unclassified_skip`）。
  *
- * 维护约定：后端新增白名单项时，这里补一条中文说明；缺失时前端会原样显示英文，
- * 不会丢信息，所以可以安全地"先上线原因、后补翻译"。
+ * 后端新增白名单项时，在这里补充标签。缺失的标签沿用后端返回值。
  */
 export const CANDIDATE_SKIP_REASON_LABELS: Record<string, string> = {
   // —— 调度期运行时可选择性（不满足条件，从未真正发起请求）——
@@ -74,7 +73,7 @@ export const CANDIDATE_SKIP_REASON_LABELS: Record<string, string> = {
 }
 
 /** 后端无法归类时使用的占位原因。 */
-export const UNCLASSIFIED_CANDIDATE_SKIP_REASON = 'unclassified_candidate_skip_reason'
+export const UNCLASSIFIED_CANDIDATE_SKIP_REASON = 'unclassified_skip'
 
 /**
  * 把候选跳过原因转成中文展示文案。

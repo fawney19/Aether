@@ -7,6 +7,7 @@ import {
   Cog,
   CreditCard,
   Database,
+  ChartNoAxesCombined,
   FileUp,
   FolderTree,
   Gift,
@@ -30,7 +31,7 @@ import {
 } from 'lucide-vue-next'
 import type { NavigationGroup } from '@/components/layout/SidebarNav.vue'
 import type { ModuleStatus } from '@/api/modules'
-import { BUILTIN_TOOL_BREADCRUMBS } from '@/config/builtin-tools'
+import { BUILTIN_TOOL_BREADCRUMBS } from '@/config/builtinTools'
 import type { MessageKey } from '@/i18n'
 
 type ModuleRecord = Record<string, ModuleStatus>
@@ -83,6 +84,7 @@ export function buildNavigation(options: {
         title: t('nav.group.overview'),
         items: [
           { name: t('nav.dashboard'), href: '/dashboard', icon: Home },
+          { name: t('nav.daily'), href: '/dashboard/daily', icon: ChartNoAxesCombined },
           { name: t('nav.healthMonitor'), href: '/dashboard/endpoint-status', icon: Activity },
         ]
       },
@@ -123,6 +125,7 @@ export function buildNavigation(options: {
         { name: t('nav.operations'), href: '/admin/operations', icon: Activity },
         { name: t('nav.userStats'), href: '/admin/user-stats', icon: Users },
         { name: t('nav.costAnalysis'), href: '/admin/cost-analysis', icon: Gauge },
+        { name: t('nav.daily'), href: '/admin/daily', icon: ChartNoAxesCombined },
         { name: t('nav.healthMonitor'), href: '/admin/health-monitor', icon: Activity },
         ...activeModuleItems(modules, 'overview'),
       ]

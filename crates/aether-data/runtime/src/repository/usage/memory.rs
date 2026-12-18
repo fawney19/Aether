@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::RwLock;
 
-use aether_api_metadata::UPSTREAM_IS_STREAM_KEY;
+use aether_ai_metadata::UPSTREAM_IS_STREAM_KEY;
 use aether_data_contracts::repository::usage::{
     canonical_usage_body_ref_for, parse_usage_body_ref, preserve_usage_routing_group_snapshot,
     sanitize_usage_request_metadata, usage_body_ref, StoredUsageAuditAggregation,
@@ -49,10 +49,12 @@ use crate::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use crate::DataLayerError;
 mod analytics;
 mod dashboard_summary;
+mod insights;
 
 #[derive(Debug, Default)]
 pub struct InMemoryUsageReadRepository {
     dashboard_projection: RwLock<dashboard_summary::DashboardProjection>,
+    reporting: RwLock<insights::Settings>,
     by_request_id: RwLock<BTreeMap<String, StoredRequestUsageAudit>>,
     detached_bodies: RwLock<BTreeMap<String, Value>>,
     provider_usage_windows: RwLock<Vec<StoredProviderUsageWindow>>,
@@ -86,6 +88,7 @@ impl InMemoryUsageReadRepository {
         }
         Self {
             dashboard_projection: Default::default(),
+            reporting: Default::default(),
             by_request_id: RwLock::new(by_request_id),
             detached_bodies: RwLock::new(BTreeMap::new()),
             provider_usage_windows: RwLock::new(Vec::new()),
@@ -143,6 +146,7 @@ impl InMemoryUsageReadRepository {
         }
         Self {
             dashboard_projection: Default::default(),
+            reporting: Default::default(),
             by_request_id: RwLock::new(by_request_id),
             detached_bodies: RwLock::new(detached_bodies),
             provider_usage_windows: RwLock::new(Vec::new()),
@@ -160,6 +164,7 @@ impl InMemoryUsageReadRepository {
     {
         Self {
             dashboard_projection: self.dashboard_projection,
+            reporting: self.reporting,
             by_request_id: self.by_request_id,
             detached_bodies: self.detached_bodies,
             provider_usage_windows: RwLock::new(items.into_iter().collect()),
@@ -406,6 +411,9 @@ fn usage_matches_keyword_search_query(
     query: &UsageAuditKeywordSearchQuery,
     keys: &BTreeMap<String, bool>,
 ) -> bool {
+    if query.dashboard_only && !usage_is_dashboard_eligible(item) {
+        return false;
+    }
     if query
         .provider_id
         .as_ref()
@@ -675,14 +683,18 @@ fn usage_matches_time_series_query(
     true
 }
 
+fn usage_is_dashboard_eligible(item: &StoredRequestUsageAudit) -> bool {
+    !matches!(item.status.as_str(), "pending" | "streaming")
+        && !matches!(item.provider_name.as_str(), "unknown" | "pending")
+}
+
 fn usage_matches_dashboard_summary_query(
     item: &StoredRequestUsageAudit,
     query: &UsageDashboardSummaryQuery,
 ) -> bool {
     if item.created_at_unix_ms < query.created_from_unix_secs
         || item.created_at_unix_ms >= query.created_until_unix_secs
-        || matches!(item.status.as_str(), "pending" | "streaming")
-        || matches!(item.provider_name.as_str(), "unknown" | "pending")
+        || !usage_is_dashboard_eligible(item)
     {
         return false;
     }
@@ -700,8 +712,7 @@ fn usage_matches_dashboard_daily_breakdown_query(
 ) -> bool {
     if item.created_at_unix_ms < query.created_from_unix_secs
         || item.created_at_unix_ms >= query.created_until_unix_secs
-        || matches!(item.status.as_str(), "pending" | "streaming")
-        || matches!(item.provider_name.as_str(), "unknown" | "pending")
+        || !usage_is_dashboard_eligible(item)
     {
         return false;
     }
@@ -719,8 +730,7 @@ fn usage_matches_dashboard_provider_counts_query(
 ) -> bool {
     if item.created_at_unix_ms < query.created_from_unix_secs
         || item.created_at_unix_ms >= query.created_until_unix_secs
-        || matches!(item.status.as_str(), "pending" | "streaming")
-        || matches!(item.provider_name.as_str(), "unknown" | "pending")
+        || !usage_is_dashboard_eligible(item)
     {
         return false;
     }
@@ -738,8 +748,7 @@ fn usage_matches_breakdown_summary_query(
 ) -> bool {
     if item.created_at_unix_ms < query.created_from_unix_secs
         || item.created_at_unix_ms >= query.created_until_unix_secs
-        || matches!(item.status.as_str(), "pending" | "streaming")
-        || matches!(item.provider_name.as_str(), "unknown" | "pending")
+        || !usage_is_dashboard_eligible(item)
     {
         return false;
     }
@@ -1023,8 +1032,7 @@ fn usage_matches_leaderboard_query(
 ) -> bool {
     if item.created_at_unix_ms < query.created_from_unix_secs
         || item.created_at_unix_ms >= query.created_until_unix_secs
-        || matches!(item.status.as_str(), "pending" | "streaming")
-        || matches!(item.provider_name.as_str(), "unknown" | "pending")
+        || !usage_is_dashboard_eligible(item)
     {
         return false;
     }
@@ -1285,6 +1293,18 @@ fn usage_provider_aggregation_identity(
 
 #[async_trait]
 impl UsageReadRepository for InMemoryUsageReadRepository {
+    async fn daily_insights(
+        &self,
+        query: &aether_analytics::DailyQuery,
+    ) -> Result<aether_analytics::DailySnapshot, DataLayerError> {
+        self.daily_snapshot(query)
+    }
+    async fn channel_insights(
+        &self,
+        cal: &aether_analytics::Calendar,
+    ) -> Result<aether_analytics::ChannelSnapshot, DataLayerError> {
+        self.channel_snapshot(cal)
+    }
     async fn query_dashboard_summary(
         &self,
         query: &aether_data_contracts::repository::usage::UsageDashboardAnalyticsQuery,
@@ -3182,6 +3202,39 @@ fn merge_usage_status_code(
 
 #[async_trait]
 impl UsageWriteRepository for InMemoryUsageReadRepository {
+    async fn set_reporting_budget(
+        &self,
+        change: &aether_analytics::BudgetChange,
+    ) -> Result<(), DataLayerError> {
+        self.reporting
+            .write()
+            .expect("report settings")
+            .budget(change);
+        Ok(())
+    }
+    async fn assign_reporting_key(
+        &self,
+        change: &aether_analytics::Assignment,
+    ) -> Result<(), DataLayerError> {
+        change
+            .validate()
+            .map_err(|e| DataLayerError::InvalidInput(e.into()))?;
+        if !self.analytics_key_flags().contains_key(&change.api_key_id)
+            && !self
+                .by_request_id
+                .read()
+                .expect("usage")
+                .values()
+                .any(|r| r.api_key_id.as_ref() == Some(&change.api_key_id))
+        {
+            return Err(DataLayerError::InvalidInput("API key not found".into()));
+        }
+        self.reporting
+            .write()
+            .expect("report settings")
+            .assign(change);
+        Ok(())
+    }
     fn supports_first_byte_usage_fast_path(&self) -> bool {
         // The in-memory repository only implements the general merge path. Do not advertise the
         // lightweight path, whose metadata contract is backend-specific and would replace a

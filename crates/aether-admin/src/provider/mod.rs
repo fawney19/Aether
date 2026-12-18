@@ -7,4 +7,6 @@ pub mod pool;
 pub mod quota;
 pub mod redaction;
 pub mod state;
-pub mod status;
+
+// Preserve the existing provider::status API for management callers.
+pub use aether_provider_pool::status;

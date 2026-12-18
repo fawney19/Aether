@@ -1,4 +1,4 @@
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import { sortResolutionEntries } from '@/utils/form'
 
 // 全局模型列表里的定价摘要展示

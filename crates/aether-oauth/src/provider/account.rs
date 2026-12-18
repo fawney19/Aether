@@ -1,5 +1,5 @@
-use crate::core::OAuthTokenSet;
 use crate::network::OAuthNetworkContext;
+use crate::protocol::OAuthTokenSet;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -227,8 +227,8 @@ mod tests {
         ProviderOAuthAccount, ProviderOAuthAccountState, ProviderOAuthImportInput,
         ProviderOAuthTokenSet, ProviderOAuthTransportContext,
     };
-    use crate::core::OAuthTokenSet;
     use crate::network::OAuthNetworkContext;
+    use crate::protocol::OAuthTokenSet;
     use serde_json::json;
     use std::collections::BTreeMap;
 

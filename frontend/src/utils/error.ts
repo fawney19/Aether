@@ -2,7 +2,7 @@
  * 从后端响应中提取错误消息
  * 后端统一返回格式: {"error": {"type": "...", "message": "..."}}
  */
-import { type ApiError, isApiError, getErrorMessage as _getErrorMessage } from '@/types/api-error'
+import { type ApiError, isApiError, getErrorMessage as _getErrorMessage } from '@/types/apiError'
 
 export function extractErrorMessage(error: unknown, defaultMessage = '操作失败'): string {
   return _getErrorMessage(error, defaultMessage)

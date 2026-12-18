@@ -80,6 +80,8 @@ Docker Compose 用户可在部署目录的 `.env` 中设置 `APP_IMAGE=ghcr.io/f
 
 ## 本地开发
 
+[代码目录与改动入口](docs/code-layout.md)说明增加调度策略、计费模式、套餐优惠和日报指标分别要改哪些模块。[架构与代码审查](docs/architecture.md)介绍模块边界、提供商插件调用链、系统导入与回滚，以及对应的回归测试。模型请求可按[账号池调度](docs/pool-scheduling.md)、[准入、计费与结算](docs/charging.md)、[每日洞察](docs/daily-insights.md)追踪。
+
 依赖 Docker、Rust toolchain、Node.js 和 make。
 首次启动前需要在 `.env` 中设置 `ADMIN_PASSWORD`，用于创建本地管理员。
 
@@ -119,10 +121,9 @@ Aether Tunnel 是配套的正向代理节点，部署在海外 VPS 上，为墙�
 
 ## API 文档
 
-- Embeddings: [OpenAI compatible `POST /v1/embeddings`](docs/api/embeddings.md)
-- Rerank: [OpenAI/Jina compatible `POST /v1/rerank`](docs/api/rerank.md)
-- Responses WebSocket mode: [protocol and Aether behavior](docs/WebSocket-Mode.md)
-- WebSocket probes: [Codex](docs/operations/codex-responses-websocket-probe.md) · [OpenAI Responses](docs/operations/openai-responses-websocket-probe.md)
+- [Embeddings 和 Rerank 格式转换](docs/api/format-conversion-audit.md#embedding-and-rerank)涵盖 `POST /v1/embeddings` 和 `POST /v1/rerank`，路径匹配见[路由定义](apps/aether-gateway/src/api/control/route/ai.rs)。
+- [Responses WebSocket 网关实现](apps/aether-gateway/src/api/handlers/proxy/websocket/responses)包含会话、协议帧处理和结算逻辑。
+- WebSocket 诊断工具源码包括 [Codex](apps/aether-gateway/src/bin/aether-codex-ws-probe.rs) 和 [OpenAI Responses](apps/aether-gateway/src/bin/aether-openai-responses-ws-probe.rs)。
 
 ## 环境变量
 

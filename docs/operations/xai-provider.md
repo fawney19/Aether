@@ -145,6 +145,6 @@ local `initdb`, `postgres`, and `pg_ctl` (already provided by the gateway CI job
 or an explicit `AETHER_TEST_DATABASE_URL` pointing to an isolated test database.
 
 ```sh
-cargo test -p aether-ai-formats -p aether-provider-transport -p aether-video-tasks-core --lib
+cargo test -p aether-ai-formats -p aether-provider-transport -p aether-video-tasks --lib
 cargo test -p aether-gateway --lib xai
 ```

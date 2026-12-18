@@ -4,7 +4,7 @@ use clap::Parser;
 use tracing::info;
 
 use aether_gateway::{serve_execution_runtime_tcp, serve_execution_runtime_unix};
-use aether_runtime::{init_service_runtime, ServiceRuntimeConfig};
+use aether_runtime_base::{init_service_runtime, ServiceRuntimeConfig};
 use aether_runtime_state::{RedisClientConfig, RuntimeSemaphoreConfig, RuntimeState};
 
 #[derive(Parser, Debug)]
@@ -72,7 +72,7 @@ struct Args {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 

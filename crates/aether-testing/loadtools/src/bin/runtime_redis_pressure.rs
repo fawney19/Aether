@@ -4,11 +4,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aether_loadtools::{init_load_runtime_for, ManagedRedisServer};
 use aether_runtime_state::{
     DataLayerError, RedisClientConfig, RedisRuntimeDiagnostics, RuntimeQueueStore,
     RuntimeSemaphoreConfig, RuntimeState,
 };
+use aether_testing_loadtools::{init_load_runtime_for, ManagedRedisServer};
 use futures_util::stream::{self, StreamExt};
 use serde::Serialize;
 
@@ -122,7 +122,7 @@ impl SummaryCollector {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -549,6 +549,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-loadtools --bin runtime_redis_pressure -- [--kv-total 20000] [--kv-concurrency 200] [--lock-total 10000] [--lock-concurrency 100] [--semaphore-total 5000] [--semaphore-concurrency 100] [--stream-total 10000] [--stream-concurrency 100] [--blocking-probe-total 1000] [--blocking-probe-concurrency 100] [--command-timeout-ms 2000] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/runtime_redis_pressure.json]"
+        "usage: cargo run -p aether-testing-loadtools --bin runtime_redis_pressure -- [--kv-total 20000] [--kv-concurrency 200] [--lock-total 10000] [--lock-concurrency 100] [--semaphore-total 5000] [--semaphore-concurrency 100] [--stream-total 10000] [--stream-concurrency 100] [--blocking-probe-total 1000] [--blocking-probe-concurrency 100] [--command-timeout-ms 2000] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/runtime_redis_pressure.json]"
     );
 }

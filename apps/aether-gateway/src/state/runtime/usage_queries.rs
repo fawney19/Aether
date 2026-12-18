@@ -58,6 +58,16 @@ impl AppState {
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
+    pub(crate) async fn read_request_candidates_by_request_ids(
+        &self,
+        request_ids: &[String],
+    ) -> Result<Vec<candidates::StoredRequestCandidate>, GatewayError> {
+        self.data
+            .list_request_candidates_by_request_ids(request_ids)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
     pub(crate) async fn read_request_candidates_by_provider_id(
         &self,
         provider_id: &str,
@@ -408,7 +418,7 @@ impl AppState {
     pub(crate) async fn list_users_by_ids(
         &self,
         user_ids: &[String],
-    ) -> Result<Vec<aether_data::repository::users::StoredUserSummary>, GatewayError> {
+    ) -> Result<Vec<aether_data_runtime::repository::users::StoredUserSummary>, GatewayError> {
         self.data
             .list_users_by_ids(user_ids)
             .await

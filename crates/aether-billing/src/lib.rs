@@ -1,18 +1,23 @@
+mod authorization;
 mod default_rule;
 mod event_enrichment;
 mod formula_engine;
 mod models;
 mod precision;
 mod pricing;
+mod request_pricing;
 mod schema;
 mod service;
 mod token_normalization;
 
-pub use aether_usage_runtime::{
+pub use aether_billing_contracts::{BillingModelContextLookup, StoredBillingModelContext};
+pub use aether_billing_pricing::{BillingMultiplierSnapshot, CustomerPricing, PricingError, Usd};
+pub use aether_usage_metering::{
     map_usage, map_usage_from_response, StandardizedUsage, UsageMapper,
 };
+pub use authorization::AuthorizationBounds;
 pub use default_rule::{normalize_task_type, DefaultBillingRuleGenerator, VirtualBillingRule};
-pub use event_enrichment::{enrich_usage_event_with_billing, BillingModelContextLookup};
+pub use event_enrichment::enrich_usage_event_with_billing;
 pub use formula_engine::{
     extract_variable_names, BillingIncompleteError, ExpressionEvaluationError, FormulaEngine,
     FormulaEvaluationResult, FormulaEvaluationStatus, UnsafeExpressionError,
@@ -27,6 +32,7 @@ pub use pricing::{
     BillingPricingConfigurationError, BillingPricingResolution, BillingPricingSource,
     BillingUsageInput,
 };
+pub use request_pricing::RequestPricing;
 pub use schema::{
     BillingSnapshot, BillingSnapshotStatus, CostResult, BILLING_SNAPSHOT_SCHEMA_VERSION,
 };

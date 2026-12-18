@@ -18,20 +18,20 @@ use aether_contracts::tunnel::{
     TUNNEL_RELAY_AUTH_SIGNATURE_HEADER, TUNNEL_RELAY_AUTH_TIMESTAMP_HEADER,
     TUNNEL_RELAY_FORWARDED_BY_HEADER, TUNNEL_RELAY_OWNER_INSTANCE_HEADER,
 };
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::proxy_nodes::{InMemoryProxyNodeRepository, StoredProxyNode};
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::proxy_nodes::{InMemoryProxyNodeRepository, StoredProxyNode};
 use aether_runtime_state::{RedisClientConfig, RuntimeState};
-use aether_scheduler_core::{
+use aether_scheduling_selection::{
     build_scheduler_affinity_cache_key_for_api_key_id_with_client_session_and_scope,
     SchedulerAffinityScope,
 };
-use aether_test_support::ManagedRedisServer;
+use aether_testing_support::ManagedRedisServer;
 use sha2::{Digest, Sha256};
 
 const RELAY_TEST_SECRET: &str = "relay-test-secret-at-least-32-bytes";
@@ -369,8 +369,9 @@ fn signed_affinity_headers(
     );
 
     let timestamp = current_unix_secs();
-    let metadata = crate::tunnel::build_tunnel_affinity_auth_metadata(method, uri, &headers)
-        .expect("affinity authentication metadata should build");
+    let metadata =
+        crate::infrastructure::tunnel::build_tunnel_affinity_auth_metadata(method, uri, &headers)
+            .expect("affinity authentication metadata should build");
     let payload_digest = tunnel_relay_payload_digest(&metadata, body);
     let signature = sign_tunnel_relay_request(
         RELAY_TEST_SECRET.as_bytes(),
@@ -1100,7 +1101,7 @@ async fn gateway_forwards_public_request_to_remote_tunnel_owner_before_fallback_
     ])))
     .with_system_config_values_for_tests(vec![(
         tunnel_attachment_key("node-owner"),
-        serde_json::to_value(crate::tunnel::TunnelAttachmentRecord {
+        serde_json::to_value(crate::infrastructure::tunnel::TunnelAttachmentRecord {
             gateway_instance_id: "gateway-b".to_string(),
             relay_base_url: owner_url.clone(),
             tunnel_generation: "test-generation-owner".to_string(),
@@ -1128,7 +1129,7 @@ async fn gateway_forwards_public_request_to_remote_tunnel_owner_before_fallback_
         system_default_affinity_cache_key("api-key-affinity-1", "openai:chat", "gpt-4.1");
     state.remember_scheduler_affinity_target(
         &affinity_cache_key,
-        crate::cache::SchedulerAffinityTarget {
+        crate::infrastructure::cache::SchedulerAffinityTarget {
             provider_id: "provider-owner".to_string(),
             endpoint_id: "endpoint-owner".to_string(),
             key_id: "key-owner".to_string(),
@@ -1395,7 +1396,7 @@ async fn gateway_aggregates_sync_sse_from_remote_tunnel_owner_before_returning_t
     ])))
     .with_system_config_values_for_tests(vec![(
         tunnel_attachment_key("node-cli-owner"),
-        serde_json::to_value(crate::tunnel::TunnelAttachmentRecord {
+        serde_json::to_value(crate::infrastructure::tunnel::TunnelAttachmentRecord {
             gateway_instance_id: "gateway-b".to_string(),
             relay_base_url: owner_url.clone(),
             tunnel_generation: "test-generation-cli-owner".to_string(),
@@ -1418,7 +1419,7 @@ async fn gateway_aggregates_sync_sse_from_remote_tunnel_owner_before_returning_t
         system_default_affinity_cache_key("api-key-affinity-cli-1", "openai:responses", "gpt-5.4");
     state.remember_scheduler_affinity_target(
         &affinity_cache_key,
-        crate::cache::SchedulerAffinityTarget {
+        crate::infrastructure::cache::SchedulerAffinityTarget {
             provider_id: "provider-cli-owner".to_string(),
             endpoint_id: "endpoint-cli-owner".to_string(),
             key_id: "key-cli-owner".to_string(),
@@ -1653,7 +1654,7 @@ async fn gateway_streamifies_sync_json_from_remote_tunnel_owner_before_returning
     ])))
     .with_system_config_values_for_tests(vec![(
         tunnel_attachment_key("node-cli-owner"),
-        serde_json::to_value(crate::tunnel::TunnelAttachmentRecord {
+        serde_json::to_value(crate::infrastructure::tunnel::TunnelAttachmentRecord {
             gateway_instance_id: "gateway-b".to_string(),
             relay_base_url: owner_url.clone(),
             tunnel_generation: "test-generation-cli-owner".to_string(),
@@ -1680,7 +1681,7 @@ async fn gateway_streamifies_sync_json_from_remote_tunnel_owner_before_returning
         system_default_affinity_cache_key("api-key-affinity-cli-1", "openai:responses", "gpt-5.4");
     state.remember_scheduler_affinity_target(
         &affinity_cache_key,
-        crate::cache::SchedulerAffinityTarget {
+        crate::infrastructure::cache::SchedulerAffinityTarget {
             provider_id: "provider-cli-owner".to_string(),
             endpoint_id: "endpoint-cli-owner".to_string(),
             key_id: "key-cli-owner".to_string(),

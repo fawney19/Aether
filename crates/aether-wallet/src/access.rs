@@ -1,3 +1,4 @@
+use crate::quantize_money;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,22 +65,13 @@ impl WalletSnapshot {
     }
 
     pub fn access_decision(&self, _is_admin: bool) -> WalletAccessDecision {
-        if self.status != WalletStatus::Active {
-            return WalletAccessDecision::wallet_unavailable(self.balance_snapshot());
+        crate::WalletFunds {
+            recharge: self.recharge_balance,
+            gift: self.gift_balance,
+            mode: self.limit_mode,
+            status: self.status,
         }
-        if self.recharge_balance < 0.0 {
-            return WalletAccessDecision::balance_denied(Some(quantize_money(
-                self.recharge_balance,
-            )));
-        }
-        if self.limit_mode == WalletLimitMode::Unlimited {
-            return WalletAccessDecision::allowed(None);
-        }
-        let remaining = self.spendable_balance();
-        if remaining <= 0.0 {
-            return WalletAccessDecision::balance_denied(Some(remaining));
-        }
-        WalletAccessDecision::allowed(Some(remaining))
+        .access()
     }
 }
 
@@ -120,10 +112,6 @@ impl WalletAccessDecision {
             failure: Some(WalletAccessFailure::BalanceDenied),
         }
     }
-}
-
-pub fn quantize_money(value: f64) -> f64 {
-    (value * 100_000_000.0).round() / 100_000_000.0
 }
 
 #[cfg(test)]

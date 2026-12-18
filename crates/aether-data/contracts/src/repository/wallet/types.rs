@@ -43,6 +43,15 @@ pub struct InitializeAuthWalletOutcome {
 }
 
 impl StoredWalletSnapshot {
+    pub fn funds(&self) -> aether_wallet::WalletFunds {
+        aether_wallet::WalletFunds {
+            recharge: self.balance,
+            gift: self.gift_balance,
+            mode: aether_wallet::WalletLimitMode::parse(&self.limit_mode),
+            status: aether_wallet::WalletStatus::parse(&self.status),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: String,

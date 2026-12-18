@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultPlatformOptions, getInstallCommand, platformPresets } from '@/config/platform-presets'
+import { defaultPlatformOptions, getInstallCommand, platformPresets } from '@/config/platformPresets'
 
 describe('platform presets', () => {
   it('keeps the shared default options as the default preset source', () => {

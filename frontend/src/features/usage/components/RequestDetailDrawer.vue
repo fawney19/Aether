@@ -491,7 +491,7 @@ import Tabs from '@/components/ui/tabs.vue'
 import TabsContent from '@/components/ui/tabs-content.vue'
 import { AlertTriangle, Check, Columns2, RefreshCw, X, Monitor, Server, MessageSquareText, Code2, Terminal, Play } from 'lucide-vue-next'
 import { dashboardApi, type RequestBodyField, type RequestDetail } from '@/api/dashboard'
-import { formatRequestBodyLoadError, formatStoredBodyLoadError } from '../utils/body-load-error'
+import { formatRequestBodyLoadError, formatStoredBodyLoadError } from '../utils/bodyLoadError'
 import {
   asRecord,
   formatMetadataDisplayValue,
@@ -508,16 +508,16 @@ import {
 import type { RequestStateStatus } from '../utils/requestDetailDisplay'
 import type { ImageProgress, RequestTrace } from '@/api/requestTrace'
 import type { UsageRecord } from '../types'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import {
   formatDateTimeFull,
   formatShortRequestId,
 } from '@/utils/format'
 import { log } from '@/utils/logger'
-import { getEffectiveInputTokens } from '../token-normalization'
+import { getEffectiveInputTokens } from '../utils/tokenNormalization'
 import {
   getDisplayOutputRate,
-} from '../performance'
+} from '../utils/performance'
 import {
   formatUsageStreamLabel,
   isUsageUpstreamStream,
@@ -533,12 +533,12 @@ import {
 } from '../utils/recordSync'
 
 // 子组件
-import RequestHeadersContent from './RequestDetailDrawer/RequestHeadersContent.vue'
-import JsonContent from './RequestDetailDrawer/JsonContent.vue'
+import RequestHeadersContent from './request-detail-drawer/RequestHeadersContent.vue'
+import JsonContent from './request-detail-drawer/JsonContent.vue'
 import JsonContentPanel from './JsonContentPanel.vue'
-import BodyConversationContent from './RequestDetailDrawer/BodyConversationContent.vue'
-import { BodyDocument } from '../utils/body-document'
-import { BodyDocumentError, MAX_BODY_BYTES } from '../utils/body-document-protocol'
+import BodyConversationContent from './request-detail-drawer/BodyConversationContent.vue'
+import { BodyDocument } from '../utils/bodyDocument'
+import { BodyDocumentError, MAX_BODY_BYTES } from '../utils/bodyDocumentProtocol'
 import { useToast } from '@/composables/useToast'
 import HorizontalRequestTimeline from './HorizontalRequestTimeline.vue'
 import ReplayDialog from './ReplayDialog.vue'

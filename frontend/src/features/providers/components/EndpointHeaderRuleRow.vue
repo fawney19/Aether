@@ -136,8 +136,8 @@ import {
   Switch,
 } from '@/components/ui'
 import EndpointConditionEditor from './EndpointConditionEditor.vue'
-import type { EditableConditionNode } from './endpoint-rule-condition'
-import type { EditableRule } from './endpoint-rule-editing'
+import type { EditableConditionNode } from '../utils/endpointRuleCondition'
+import type { EditableRule } from '../utils/endpointRuleEditing'
 
 export type HeaderRuleAction = EditableRule['action']
 export type HeaderRuleField = 'key' | 'value' | 'from' | 'to'

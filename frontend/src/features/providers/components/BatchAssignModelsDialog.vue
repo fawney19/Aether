@@ -208,7 +208,7 @@ import { useUpstreamModelsCache } from '../composables/useUpstreamModelsCache'
 import {
   getGlobalModels,
   type GlobalModelResponse
-} from '@/api/endpoints/global-models'
+} from '@/api/endpoints/globalModels'
 import {
   getProviderModels,
   getProviderKeys,

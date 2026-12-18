@@ -473,7 +473,7 @@ import WalletTransactionsTable from './WalletTransactionsTable.vue'
 import {
   adminWalletApi,
   type AdminWallet,
-} from '@/api/admin-wallets'
+} from '@/api/adminWallets'
 import type { RefundRequest, WalletTransaction } from '@/api/wallet'
 import { parseApiError } from '@/utils/errorParser'
 import { parseNumberInput } from '@/utils/form'

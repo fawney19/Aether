@@ -18,7 +18,8 @@ import {
   upsertModelSchedulingRule,
   upsertModelPolicy,
 } from '../utils/routingPolicy'
-import { sortCandidateTraces, summarizeRoutingTrace, type RoutingDecisionTrace } from '../utils/routingTrace'
+import type { RoutingDecisionTrace } from '@/types/routing'
+import { sortCandidateTraces, summarizeRoutingTrace } from '../utils/routingTrace'
 
 describe('routingPolicy', () => {
   it('normalizes partial configs with stable defaults', () => {

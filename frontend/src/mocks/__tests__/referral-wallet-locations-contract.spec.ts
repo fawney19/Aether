@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handleReferralWalletLocationMock as handle } from '../referral-wallet-locations'
+import { handleReferralWalletLocationMock as handle } from '@/mocks/referralWalletLocations'
 
 function get(path: string) { return handle({ method: 'GET', url: path }, true)?.data as Record<string, unknown> }
 function expectStatus(action: () => unknown, status: number) {

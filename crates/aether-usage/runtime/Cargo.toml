@@ -4,14 +4,16 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Usage runtime shared types and queue primitives extracted from aether-gateway"
+description = "Usage capture, queues, persistence and settlement workers"
 
 [dependencies]
 aether-ai-formats.workspace = true
 aether-contracts.workspace = true
-aether-data.workspace = true
 aether-data-contracts.workspace = true
+aether-data-runtime.workspace = true
 aether-runtime-state.workspace = true
+aether-usage-contracts.workspace = true
+aether-usage-metering.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true

@@ -2,7 +2,7 @@ use super::{
     AdminWalletMutationOutcome, AdminWalletRefundRecord, AdminWalletTransactionRecord, AppState,
     GatewayError,
 };
-use aether_data::repository::wallet::{
+use aether_data_runtime::repository::wallet::{
     payment_order_refund_amounts_are_consistent, wallet_refund_proof_is_success,
 };
 
@@ -14,7 +14,7 @@ impl AppState {
         operator_id: Option<&str>,
     ) -> Result<
         AdminWalletMutationOutcome<(
-            aether_data::repository::wallet::StoredWalletSnapshot,
+            aether_data_runtime::repository::wallet::StoredWalletSnapshot,
             AdminWalletRefundRecord,
             AdminWalletTransactionRecord,
         )>,
@@ -194,7 +194,7 @@ impl AppState {
 
         match self
             .process_admin_wallet_refund(
-                aether_data::repository::wallet::ProcessAdminWalletRefundInput {
+                aether_data_runtime::repository::wallet::ProcessAdminWalletRefundInput {
                     wallet_id: wallet_id.to_string(),
                     refund_id: refund_id.to_string(),
                     operator_id: operator_id.map(ToOwned::to_owned),
@@ -202,7 +202,7 @@ impl AppState {
             )
             .await?
         {
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Applied((
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Applied((
                 wallet,
                 refund,
                 transaction,
@@ -211,12 +211,12 @@ impl AppState {
                 stored_admin_wallet_refund_to_gateway(refund),
                 stored_admin_wallet_transaction_to_gateway(transaction),
             ))),
-            Some(aether_data::repository::wallet::WalletMutationOutcome::NotFound) => {
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::NotFound) => {
                 Ok(AdminWalletMutationOutcome::NotFound)
             }
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Invalid(detail)) => {
-                Ok(AdminWalletMutationOutcome::Invalid(detail))
-            }
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Invalid(
+                detail,
+            )) => Ok(AdminWalletMutationOutcome::Invalid(detail)),
             None => Ok(AdminWalletMutationOutcome::Unavailable),
         }
     }
@@ -292,7 +292,7 @@ impl AppState {
 
         match self
             .complete_admin_wallet_refund(
-                aether_data::repository::wallet::CompleteAdminWalletRefundInput {
+                aether_data_runtime::repository::wallet::CompleteAdminWalletRefundInput {
                     wallet_id: wallet_id.to_string(),
                     refund_id: refund_id.to_string(),
                     gateway_refund_id: gateway_refund_id.map(ToOwned::to_owned),
@@ -302,15 +302,17 @@ impl AppState {
             )
             .await?
         {
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Applied(refund)) => Ok(
-                AdminWalletMutationOutcome::Applied(stored_admin_wallet_refund_to_gateway(refund)),
-            ),
-            Some(aether_data::repository::wallet::WalletMutationOutcome::NotFound) => {
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Applied(
+                refund,
+            )) => Ok(AdminWalletMutationOutcome::Applied(
+                stored_admin_wallet_refund_to_gateway(refund),
+            )),
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::NotFound) => {
                 Ok(AdminWalletMutationOutcome::NotFound)
             }
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Invalid(detail)) => {
-                Ok(AdminWalletMutationOutcome::Invalid(detail))
-            }
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Invalid(
+                detail,
+            )) => Ok(AdminWalletMutationOutcome::Invalid(detail)),
             None => Ok(AdminWalletMutationOutcome::Unavailable),
         }
     }
@@ -323,7 +325,7 @@ impl AppState {
         operator_id: Option<&str>,
     ) -> Result<
         AdminWalletMutationOutcome<(
-            aether_data::repository::wallet::StoredWalletSnapshot,
+            aether_data_runtime::repository::wallet::StoredWalletSnapshot,
             AdminWalletRefundRecord,
             Option<AdminWalletTransactionRecord>,
         )>,
@@ -530,7 +532,7 @@ impl AppState {
 
         match self
             .fail_admin_wallet_refund(
-                aether_data::repository::wallet::FailAdminWalletRefundInput {
+                aether_data_runtime::repository::wallet::FailAdminWalletRefundInput {
                     wallet_id: wallet_id.to_string(),
                     refund_id: refund_id.to_string(),
                     reason: reason.to_string(),
@@ -539,7 +541,7 @@ impl AppState {
             )
             .await?
         {
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Applied((
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Applied((
                 wallet,
                 refund,
                 transaction,
@@ -548,19 +550,19 @@ impl AppState {
                 stored_admin_wallet_refund_to_gateway(refund),
                 transaction.map(stored_admin_wallet_transaction_to_gateway),
             ))),
-            Some(aether_data::repository::wallet::WalletMutationOutcome::NotFound) => {
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::NotFound) => {
                 Ok(AdminWalletMutationOutcome::NotFound)
             }
-            Some(aether_data::repository::wallet::WalletMutationOutcome::Invalid(detail)) => {
-                Ok(AdminWalletMutationOutcome::Invalid(detail))
-            }
+            Some(aether_data_runtime::repository::wallet::WalletMutationOutcome::Invalid(
+                detail,
+            )) => Ok(AdminWalletMutationOutcome::Invalid(detail)),
             None => Ok(AdminWalletMutationOutcome::Unavailable),
         }
     }
 }
 
 fn stored_admin_wallet_refund_to_gateway(
-    refund: aether_data::repository::wallet::StoredAdminWalletRefund,
+    refund: aether_data_runtime::repository::wallet::StoredAdminWalletRefund,
 ) -> AdminWalletRefundRecord {
     AdminWalletRefundRecord {
         id: refund.id,
@@ -590,7 +592,7 @@ fn stored_admin_wallet_refund_to_gateway(
 }
 
 fn stored_admin_wallet_transaction_to_gateway(
-    transaction: aether_data::repository::wallet::StoredAdminWalletTransaction,
+    transaction: aether_data_runtime::repository::wallet::StoredAdminWalletTransaction,
 ) -> AdminWalletTransactionRecord {
     AdminWalletTransactionRecord {
         id: transaction.id,
@@ -613,101 +615,4 @@ fn stored_admin_wallet_transaction_to_gateway(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn refund_with_proof(proof: serde_json::Value) -> AdminWalletRefundRecord {
-        AdminWalletRefundRecord {
-            id: "refund-proof-lifecycle".to_string(),
-            refund_no: "rf-proof-lifecycle".to_string(),
-            wallet_id: "wallet-proof-lifecycle".to_string(),
-            user_id: Some("user-proof-lifecycle".to_string()),
-            payment_order_id: None,
-            source_type: "manual".to_string(),
-            source_id: None,
-            refund_mode: "original_channel".to_string(),
-            amount_usd: 4.0,
-            status: "processing".to_string(),
-            reason: Some("proof lifecycle regression".to_string()),
-            failure_reason: None,
-            gateway_refund_id: Some("gateway-proof-lifecycle".to_string()),
-            payout_method: Some("wxpay".to_string()),
-            payout_reference: None,
-            payout_proof: Some(proof),
-            requested_by: Some("user-proof-lifecycle".to_string()),
-            approved_by: Some("admin-proof-lifecycle".to_string()),
-            processed_by: Some("admin-proof-lifecycle".to_string()),
-            created_at_unix_ms: 1_710_000_000,
-            updated_at_unix_secs: 1_710_000_000,
-            processed_at_unix_secs: Some(1_710_000_010),
-            completed_at_unix_secs: None,
-        }
-    }
-
-    #[tokio::test]
-    async fn completion_preserves_processing_proof_on_non_terminal_retry() {
-        let processing_proof = json!({
-            "gateway": "wxpay",
-            "id": "gateway-proof-lifecycle",
-            "status": "processing"
-        });
-        let state = AppState::new()
-            .expect("gateway state should build")
-            .with_admin_wallet_refunds_for_tests([refund_with_proof(processing_proof.clone())]);
-
-        let outcome = state
-            .admin_complete_wallet_refund(
-                "wallet-proof-lifecycle",
-                "refund-proof-lifecycle",
-                Some("gateway-proof-lifecycle"),
-                None,
-                Some(json!({
-                    "gateway": "wxpay",
-                    "id": "gateway-proof-lifecycle",
-                    "status": "pending",
-                    "attempt": 2
-                })),
-            )
-            .await
-            .expect("completion should resolve");
-        let AdminWalletMutationOutcome::Applied(refund) = outcome else {
-            panic!("completion should apply");
-        };
-        assert_eq!(refund.status, "succeeded");
-        assert_eq!(refund.payout_proof, Some(processing_proof));
-    }
-
-    #[tokio::test]
-    async fn completion_allows_terminal_success_proof_to_upgrade_processing_evidence() {
-        let state = AppState::new()
-            .expect("gateway state should build")
-            .with_admin_wallet_refunds_for_tests([refund_with_proof(json!({
-                "gateway": "wxpay",
-                "id": "gateway-proof-lifecycle",
-                "status": "processing"
-            }))]);
-        let success_proof = json!({
-            "gateway": "wxpay",
-            "id": "gateway-proof-lifecycle",
-            "status": "succeeded",
-            "processed_at": "2026-08-29T00:00:00Z"
-        });
-
-        let outcome = state
-            .admin_complete_wallet_refund(
-                "wallet-proof-lifecycle",
-                "refund-proof-lifecycle",
-                Some("gateway-proof-lifecycle"),
-                None,
-                Some(success_proof.clone()),
-            )
-            .await
-            .expect("completion should resolve");
-        let AdminWalletMutationOutcome::Applied(refund) = outcome else {
-            panic!("completion should apply");
-        };
-        assert_eq!(refund.status, "succeeded");
-        assert_eq!(refund.payout_proof, Some(success_proof));
-    }
-}
+mod tests;

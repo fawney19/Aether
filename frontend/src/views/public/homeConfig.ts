@@ -1,33 +1,36 @@
 import { computed, reactive, type Ref } from 'vue'
-import { getInstallCommand, platformPresets } from '@/config/platform-presets'
+import { getInstallCommand, platformPresets } from '@/config/platformPresets'
 import type { CliName } from './home/gateway'
 
 export const cliNames = { codex: 'Codex CLI', claude: 'Claude Code', gemini: 'Gemini CLI' }
 
 // Use the current gateway as the endpoint for each configuration example.
-export function useCliSetup(cli: Readonly<Ref<CliName>>, baseUrl = window.location.origin) {
+export function useCliSetup(cli: Readonly<Ref<CliName>>, baseUrl = window.location.origin, modelName?: string) {
   const platform = reactive<Record<CliName, string>>({
     codex: platformPresets.codex.defaultValue,
     claude: platformPresets.claude.defaultValue,
     gemini: platformPresets.gemini.defaultValue,
   })
   const command = computed(() => getInstallCommand(cli.value, platform[cli.value]))
-  const claudeConfig = `{
-  "env": {
-    "ANTHROPIC_AUTH_TOKEN": "your-api-key",
-    "ANTHROPIC_BASE_URL": "${baseUrl}"
-  }
-}`
+  const gateway = baseUrl.trim().replace(/\/+$/, '')
+  const model = modelName?.trim() || 'latest-model-name'
+  const claudeConfig = JSON.stringify({
+    env: {
+      ANTHROPIC_AUTH_TOKEN: 'your-api-key',
+      ANTHROPIC_BASE_URL: gateway,
+      ...(modelName?.trim() && { ANTHROPIC_MODEL: model }),
+    },
+  }, null, 2)
 
   const codexConfig = `model_provider = "aether"
-model = "latest-model-name"
+model = ${JSON.stringify(model)}
 model_reasoning_effort = "high"
 network_access = "enabled"
 disable_response_storage = true
 
 [model_providers.aether]
 name = "OpenAI"
-base_url = "${baseUrl}/v1"
+base_url = ${JSON.stringify(gateway + '/v1')}
 wire_api = "responses"
 requires_openai_auth = true`
 
@@ -35,9 +38,10 @@ requires_openai_auth = true`
   "OPENAI_API_KEY": "your-api-key"
 }`
 
-  const geminiEnvConfig = `GOOGLE_GEMINI_BASE_URL=${baseUrl}
+  const envLiteral = (value: string) => /^[a-z0-9_./:@+-]+$/i.test(value) ? value : JSON.stringify(value)
+  const geminiEnvConfig = `GOOGLE_GEMINI_BASE_URL=${envLiteral(gateway)}
 GEMINI_API_KEY=your-api-key
-GEMINI_MODEL=latest-model-name`
+GEMINI_MODEL=${envLiteral(model)}`
 
   const geminiSettingsConfig = `{
   "ide": {

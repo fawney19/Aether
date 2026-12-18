@@ -11,7 +11,7 @@ const toastMocks = vi.hoisted(() => ({
   error: vi.fn(),
 }))
 
-vi.mock('@/api/models-dev', () => modelsDevMocks)
+vi.mock('@/api/modelsDev', () => modelsDevMocks)
 
 vi.mock('@/composables/useToast', () => ({
   useToast: () => toastMocks,

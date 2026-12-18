@@ -10,7 +10,7 @@ async fn dashboard_chart_history_coverage_matches_legacy_request_scope_without_r
     };
     let pool = PgPool::connect(server.database_url()).await.unwrap();
     prepare_and_apply_clean_postgres_database(&pool).await;
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     let start = "2020-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap();
     query("INSERT INTO stats_summary(id,cutoff_date) VALUES('history',$1)")
         .bind(start + Duration::days(4))

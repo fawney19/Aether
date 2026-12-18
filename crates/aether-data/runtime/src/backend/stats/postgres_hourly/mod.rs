@@ -17,7 +17,8 @@ impl PostgresBackend {
         &self,
         now: DateTime<Utc>,
     ) -> Result<u64, DataLayerError> {
-        let repository = aether_data_postgres::SqlxUsageReadRepository::new(self.pool().clone());
+        let repository =
+            aether_data_adapters_postgres::SqlxUsageReadRepository::new(self.pool().clone());
         let merged = repository.merge_overview_dirty_events().await?;
         let retained = repository.maintain_dashboard_projection(now, 1_000).await?;
         Ok(merged + u64::from(retained))
@@ -27,7 +28,8 @@ impl PostgresBackend {
         &self,
         input: &StatsHourlyAggregationInput,
     ) -> Result<usize, DataLayerError> {
-        let repository = aether_data_postgres::SqlxUsageReadRepository::new(self.pool().clone());
+        let repository =
+            aether_data_adapters_postgres::SqlxUsageReadRepository::new(self.pool().clone());
         let cleaned = repository
             .maintain_dashboard_projection(input.aggregated_at, 1_000)
             .await?;

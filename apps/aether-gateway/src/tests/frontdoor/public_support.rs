@@ -17,26 +17,6 @@ use crate::tests::{
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::announcements::{AnnouncementListQuery, AnnouncementReadRepository};
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeyExportRecord, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::auth_modules::{
-    InMemoryAuthModuleReadRepository, StoredLdapModuleConfig, StoredOAuthProviderModuleConfig,
-};
-use aether_data::repository::billing::InMemoryBillingReadRepository;
-use aether_data::repository::management_tokens::{
-    InMemoryManagementTokenRepository, ManagementTokenReadRepository, StoredManagementToken,
-    StoredManagementTokenUserSummary, StoredManagementTokenWithUser,
-};
-use aether_data::repository::usage::InMemoryUsageReadRepository;
-use aether_data::repository::users::{
-    InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserExportRow, UpsertUserGroupRecord,
-    UserReadRepository,
-};
-use aether_data::repository::wallet::{
-    InMemoryWalletRepository, StoredWalletSnapshot, WalletWriteRepository,
-};
 use aether_data_contracts::repository::billing::{
     AdminBillingMutationOutcome, BillingPlanWriteInput, BillingReadRepository,
     PaymentGatewayConfigWriteInput,
@@ -44,6 +24,28 @@ use aether_data_contracts::repository::billing::{
 use aether_data_contracts::repository::global_models::StoredProviderActiveGlobalModel;
 use aether_data_contracts::repository::provider_catalog::ProviderCatalogReadRepository;
 use aether_data_contracts::repository::usage::{StoredRequestUsageAudit, UsageRepository};
+use aether_data_runtime::repository::announcements::{
+    AnnouncementListQuery, AnnouncementReadRepository,
+};
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeyExportRecord, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::auth_modules::{
+    InMemoryAuthModuleReadRepository, StoredLdapModuleConfig, StoredOAuthProviderModuleConfig,
+};
+use aether_data_runtime::repository::billing::InMemoryBillingReadRepository;
+use aether_data_runtime::repository::management_tokens::{
+    InMemoryManagementTokenRepository, ManagementTokenReadRepository, StoredManagementToken,
+    StoredManagementTokenUserSummary, StoredManagementTokenWithUser,
+};
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::users::{
+    InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserExportRow, UpsertUserGroupRecord,
+    UserReadRepository,
+};
+use aether_data_runtime::repository::wallet::{
+    InMemoryWalletRepository, StoredWalletSnapshot, WalletWriteRepository,
+};
 use axum::response::IntoResponse;
 use chrono::{TimeZone, Utc};
 
@@ -76,18 +78,13 @@ async fn referral_invite_prevalidation_does_not_consume_registration_rate_limit(
     handle.abort();
 }
 
-#[path = "public_support/announcement_user_list.rs"]
 mod announcement_user_list;
 mod api_key_routing;
-#[path = "public_support/auth_cookie.rs"]
 mod auth_cookie;
-#[path = "public_support/dashboard.rs"]
+mod daily;
 mod dashboard;
-#[path = "public_support/module_status.rs"]
 mod module_status;
-#[path = "public_support/routing_groups.rs"]
 mod routing_groups;
-#[path = "public_support/vscodex.rs"]
 mod vscodex;
 
 #[tokio::test]
@@ -612,7 +609,7 @@ async fn gateway_creates_announcement_locally_with_trusted_admin_principal() {
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/announcements"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -703,7 +700,7 @@ async fn gateway_updates_announcement_locally_with_trusted_admin_principal() {
 
     let response = reqwest::Client::new()
         .put(format!("{gateway_url}/api/announcements/announcement-1"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -793,7 +790,7 @@ async fn gateway_deletes_announcement_locally_with_trusted_admin_principal() {
 
     let response = reqwest::Client::new()
         .delete(format!("{gateway_url}/api/announcements/announcement-1"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -877,7 +874,7 @@ async fn gateway_returns_service_unavailable_for_admin_announcement_writes_witho
 
     let create_response = client
         .post(format!("{gateway_url}/api/announcements"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -898,7 +895,7 @@ async fn gateway_returns_service_unavailable_for_admin_announcement_writes_witho
 
     let update_response = client
         .put(format!("{gateway_url}/api/announcements/announcement-1"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -917,7 +914,7 @@ async fn gateway_returns_service_unavailable_for_admin_announcement_writes_witho
 
     let delete_response = client
         .delete(format!("{gateway_url}/api/announcements/announcement-1"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -3025,13 +3022,13 @@ fn sample_auth_session(
     client_device_id: &str,
     refresh_token: &str,
     now: chrono::DateTime<chrono::Utc>,
-) -> crate::data::state::StoredUserSessionRecord {
-    crate::data::state::StoredUserSessionRecord::new(
+) -> crate::data::repositories::StoredUserSessionRecord {
+    crate::data::repositories::StoredUserSessionRecord::new(
         session_id.to_string(),
         user_id.to_string(),
         client_device_id.to_string(),
         None,
-        crate::data::state::StoredUserSessionRecord::hash_refresh_token(refresh_token),
+        crate::data::repositories::StoredUserSessionRecord::hash_refresh_token(refresh_token),
         None,
         None,
         Some(now),
@@ -3080,7 +3077,7 @@ fn sample_usage_auth_snapshot(
 async fn start_auth_gateway_with_state(
     user: StoredUserAuthRecord,
     wallet: StoredWalletSnapshot,
-    sessions: impl IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
+    sessions: impl IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
 ) -> (
     String,
     Arc<Mutex<usize>>,
@@ -3120,7 +3117,7 @@ async fn start_auth_gateway_with_state(
 async fn start_auth_gateway_with_usage_state<T>(
     user: StoredUserAuthRecord,
     wallet: StoredWalletSnapshot,
-    sessions: impl IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
+    sessions: impl IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
     usage_repository: Arc<T>,
 ) -> (
     String,
@@ -3165,7 +3162,7 @@ where
 async fn start_auth_dashboard_gateway_with_state<TUsage, TCatalog>(
     user: StoredUserAuthRecord,
     wallet: StoredWalletSnapshot,
-    sessions: impl IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
+    sessions: impl IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
     usage_repository: Arc<TUsage>,
     provider_catalog_repository: Arc<TCatalog>,
 ) -> (
@@ -3212,8 +3209,8 @@ where
 async fn start_auth_gateway_with_preferences_state(
     user: StoredUserAuthRecord,
     wallet: StoredWalletSnapshot,
-    sessions: impl IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
-    preferences: impl IntoIterator<Item = crate::data::state::StoredUserPreferenceRecord>,
+    sessions: impl IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
+    preferences: impl IntoIterator<Item = crate::data::repositories::StoredUserPreferenceRecord>,
 ) -> (
     String,
     Arc<Mutex<usize>>,
@@ -3319,7 +3316,7 @@ fn sample_user_usage_audit(
 async fn start_auth_announcement_gateway_with_state<T>(
     user: StoredUserAuthRecord,
     wallet: StoredWalletSnapshot,
-    sessions: impl IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
+    sessions: impl IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
     announcement_repository: Arc<T>,
 ) -> (
     String,
@@ -3329,7 +3326,7 @@ async fn start_auth_announcement_gateway_with_state<T>(
 )
 where
     T: AnnouncementReadRepository
-        + aether_data::repository::announcements::AnnouncementWriteRepository
+        + aether_data_runtime::repository::announcements::AnnouncementWriteRepository
         + 'static,
 {
     let upstream_hits = Arc::new(Mutex::new(0usize));
@@ -4379,7 +4376,7 @@ async fn gateway_redeems_wallet_code_locally() {
     )]));
     let batch = wallet_repository
         .create_admin_redeem_code_batch(
-            aether_data::repository::wallet::CreateAdminRedeemCodeBatchInput {
+            aether_data_runtime::repository::wallet::CreateAdminRedeemCodeBatchInput {
                 name: "测试兑换".to_string(),
                 amount_usd: 6.5,
                 currency: "USD".to_string(),
@@ -6230,7 +6227,9 @@ async fn gateway_handles_users_me_preferences_locally_without_proxying_upstream(
             )],
             {
                 let mut preference =
-                    crate::data::state::StoredUserPreferenceRecord::default_for_user("user-auth-1");
+                    crate::data::repositories::StoredUserPreferenceRecord::default_for_user(
+                        "user-auth-1",
+                    );
                 preference.default_provider_id = Some("provider-openai".to_string());
                 preference.default_provider_name = Some("openai".to_string());
                 vec![preference]

@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use serde_json::Value;
 
-use aether_routing_core::RoutingGroupBindingSubject;
+use aether_scheduling_routing::RoutingGroupBindingSubject;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredRoutingGroup {

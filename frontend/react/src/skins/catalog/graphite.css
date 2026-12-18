@@ -1,0 +1,27 @@
+/* A compact technical theme can change component details without page selectors. */
+.rail-nav h2,
+.table-sort,
+.legend button,
+.pager,
+.tag {
+  font-family: var(--mono);
+  letter-spacing: 0.01em;
+}
+.rail-nav h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.rail-nav:not(.sidebar-nav) section + section {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  margin-top: 13px;
+}
+.segment-indicator {
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+.switch__control {
+  border-radius: var(--r-control);
+}
+.switch-thumb {
+  border-radius: calc(var(--r-control) - 2px);
+}

@@ -1,5 +1,5 @@
+use aether_data_adapters_postgres::SqlxUserReadRepository;
 use aether_data_contracts::repository::users::StoredUserPreferenceRecord;
-use aether_data_postgres::SqlxUserReadRepository;
 use sqlx::{query, query_scalar, PgPool};
 
 use super::{ManagedPostgresServer, POSTGRES_MIGRATOR};

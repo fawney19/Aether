@@ -1,19 +1,19 @@
 import { ref, computed, type Ref } from 'vue'
 import { usageApi } from '@/api/usage'
 import { meApi } from '@/api/me'
+import type { DateRangeParams } from '@/types/dateRange'
 import type {
   UsageStatsState,
   ModelStatsItem,
   ProviderStatsItem,
   ApiFormatStatsItem,
   UsageRecord,
-  DateRangeParams,
   EnhancedModelStatsItem
 } from '../types'
 import { createDefaultStats } from '../types'
 import { mergeUsageBillingSnapshot } from '../utils/usageBilling'
 import { log } from '@/utils/logger'
-import { getErrorStatus } from '@/types/api-error'
+import { getErrorStatus } from '@/types/apiError'
 import { isUsageProviderVisible, normalizeUsageProviderStats } from '../utils/providerStats'
 import {
   mergeUsageRecordErrorMessage,
@@ -27,6 +27,7 @@ export interface UseUsageDataOptions {
 }
 
 export interface LoadStatsOptions {
+  personalRecords?: Pick<FilterParams, 'search' | 'api_format' | 'status' | 'api_key_id' | 'model' | 'client_family' | 'record_scope'> & { limit: number; offset: number; hide_unknown?: boolean }
   force?: boolean
   preserveOnFailure?: boolean
 }
@@ -52,6 +53,7 @@ export interface FilterParams {
   provider?: string
   api_format?: string
   status?: string
+  record_scope?: 'dashboard'
   client_family?: string
   hideUnknownRecords?: boolean
 }
@@ -61,7 +63,12 @@ export function useUsageData(options: UseUsageDataOptions) {
 
   // 加载状态
   const isLoadingStats = ref(true)
+  const statsFailed = ref(false)
   const isLoadingRecords = ref(false)
+  const recordsFailed = ref(false)
+  const recordsTotalEstimated = ref(false)
+  const personalFiltersApplied = ref(false)
+  const personalRecordScope = ref<'dashboard' | 'all'>()
   const loading = computed(() => isLoadingStats.value || isLoadingRecords.value)
 
   // 统计数据
@@ -78,7 +85,7 @@ export function useUsageData(options: UseUsageDataOptions) {
   const currentDateRange = ref<DateRangeParams | undefined>(undefined)
   let loadStatsRequestId = 0
   let loadRecordsRequestId = 0
-  let currentAdminRecordTotalState: { key: string; exact: boolean } | null = null
+  let currentAdminRecordTotalKey: string | null = null
   const adminRecordExactTotalCache = new Map<string, number>()
 
   // 可用的筛选选项（从统计数据获取，而不是从记录中）
@@ -113,33 +120,38 @@ export function useUsageData(options: UseUsageDataOptions) {
     total: number,
     totalIsEstimated: boolean
   ) {
+    const sameScope = currentAdminRecordTotalKey === totalKey
+    currentAdminRecordTotalKey = totalKey
+    recordsTotalEstimated.value = false
     const normalizedTotal = Number.isFinite(total) && total > 0 ? total : 0
 
     if (!totalIsEstimated) {
       totalRecords.value = normalizedTotal
-      currentAdminRecordTotalState = { key: totalKey, exact: true }
       adminRecordExactTotalCache.set(totalKey, normalizedTotal)
       return
     }
 
+    // A count from a previous page can be useful while the new count is pending.
+    // It is not yet confirmed for this request, even if re-counting later fails.
+    recordsTotalEstimated.value = true
     const cachedExactTotal = adminRecordExactTotalCache.get(totalKey)
     if (cachedExactTotal !== undefined) {
       totalRecords.value = cachedExactTotal
-      currentAdminRecordTotalState = { key: totalKey, exact: true }
       return
     }
 
-    const previousTotal = currentAdminRecordTotalState?.key === totalKey
+    const previousTotal = sameScope
       ? totalRecords.value
       : 0
     totalRecords.value = Math.max(previousTotal, normalizedTotal)
-    currentAdminRecordTotalState = { key: totalKey, exact: false }
   }
 
   // 加载统计数据（不加载记录）
   async function loadStats(dateRange?: DateRangeParams, options: LoadStatsOptions = {}): Promise<boolean> {
     const requestId = ++loadStatsRequestId
+    const recordsGeneration = isAdminPage.value ? null : ++loadRecordsRequestId
     isLoadingStats.value = true
+    statsFailed.value = false
     currentDateRange.value = dateRange
 
     try {
@@ -265,11 +277,15 @@ export function useUsageData(options: UseUsageDataOptions) {
           markFailure(error)
         }
 
+        statsFailed.value = hadFailure
         return hadFailure
       }
 
-      // 用户页面
-      const userData = await meApi.getUsage(dateRange)
+      // Personal summaries and these records share one request.
+      isLoadingRecords.value = true
+      recordsFailed.value = false
+      recordsTotalEstimated.value = false
+      const userData = await meApi.getUsage(options.personalRecords ? { ...dateRange, ...options.personalRecords } : dateRange)
       if (requestId !== loadStatsRequestId) {
         return false
       }
@@ -320,11 +336,15 @@ export function useUsageData(options: UseUsageDataOptions) {
       // 用户页面：记录直接从 userData 获取（数量较少）
       // 使用 mergeRecordStatus 保护已有的活跃状态，避免轮询更新被覆盖
       const nextRecords = (userData.records || []) as UsageRecord[]
-      currentRecords.value = mergeRecordStatus(currentRecords.value, nextRecords)
-      totalRecords.value = userData.pagination?.total ?? currentRecords.value.length
+      if (recordsGeneration === loadRecordsRequestId) {
+        currentRecords.value = mergeRecordStatus(currentRecords.value, nextRecords)
+        totalRecords.value = userData.pagination?.total ?? currentRecords.value.length
+        personalFiltersApplied.value = userData.pagination?.filters_applied === true
+        personalRecordScope.value = userData.pagination?.record_scope
+      }
 
       // 从记录中提取筛选选项
-      const models = new Set<string>()
+      const models = new Set((userData.summary_by_model || []).map(row => row.model).filter(Boolean))
       const providers = new Set<string>()
       currentRecords.value.forEach(record => {
         if (record.model) models.add(record.model)
@@ -358,15 +378,20 @@ export function useUsageData(options: UseUsageDataOptions) {
       if (getErrorStatus(error) !== 403) {
         log.error('加载统计数据失败:', error)
       }
+      statsFailed.value = true
       if (!isAdminPage.value) {
         stats.value = createDefaultStats()
         modelStats.value = []
-        // 用户页的 records 依赖 stats 一起加载；管理员页的 records 是独立分页，不应被统计失败清空。
-        currentRecords.value = []
-        totalRecords.value = 0
+        // A later page or filter request owns its records even if this call fails.
+        if (recordsGeneration === loadRecordsRequestId) {
+          recordsFailed.value = true
+          currentRecords.value = []
+          totalRecords.value = 0
+        }
       }
       return true
     } finally {
+      if (recordsGeneration === loadRecordsRequestId) isLoadingRecords.value = false
       if (requestId === loadStatsRequestId) {
         isLoadingStats.value = false
       }
@@ -380,6 +405,7 @@ export function useUsageData(options: UseUsageDataOptions) {
     dateRange?: DateRangeParams
   ): Promise<void> {
     const requestId = ++loadRecordsRequestId
+    recordsFailed.value = false
     isLoadingRecords.value = true
 
     try {
@@ -446,20 +472,29 @@ export function useUsageData(options: UseUsageDataOptions) {
           void refreshAdminRecordTotal(params, requestId, totalKey)
         }
       } else {
-        // 用户页面：使用用户 API
+        // 日报下钻与后台分页保持同一筛选范围。
+        if (filters?.model) params.model = filters.model
+        if (filters?.api_key_id) params.api_key_id = filters.api_key_id
+        if (filters?.client_family) params.client_family = filters.client_family
+        if (filters?.hideUnknownRecords) params.hide_unknown = true
+        if (filters?.record_scope) params.record_scope = filters.record_scope
         const userData = await meApi.getUsage(params)
         if (requestId !== loadRecordsRequestId) {
           return
         }
         const nextRecords = (userData.records || []) as UsageRecord[]
         currentRecords.value = mergeRecordStatus(currentRecords.value, nextRecords)
-        totalRecords.value = userData.pagination?.total || currentRecords.value.length
+        totalRecords.value = userData.pagination?.total ?? currentRecords.value.length
+        personalFiltersApplied.value = userData.pagination?.filters_applied === true
+        personalRecordScope.value = userData.pagination?.record_scope
       }
     } catch (error) {
       if (requestId !== loadRecordsRequestId) {
         return
       }
       log.error('加载记录失败:', error)
+      recordsFailed.value = true
+      recordsTotalEstimated.value = false
       currentRecords.value = []
       totalRecords.value = 0
     } finally {
@@ -478,7 +513,7 @@ export function useUsageData(options: UseUsageDataOptions) {
       const total = await usageApi.getAllUsageRecordTotal(params)
       if (requestId === loadRecordsRequestId) {
         adminRecordExactTotalCache.set(totalKey, total)
-        currentAdminRecordTotalState = { key: totalKey, exact: true }
+        recordsTotalEstimated.value = false
         totalRecords.value = total
       }
     } catch (error) {
@@ -755,7 +790,12 @@ export function useUsageData(options: UseUsageDataOptions) {
     // 状态
     loading,
     isLoadingStats,
+    statsFailed,
     isLoadingRecords,
+    recordsFailed,
+    recordsTotalEstimated,
+    personalFiltersApplied,
+    personalRecordScope,
     stats,
     modelStats,
     providerStats,

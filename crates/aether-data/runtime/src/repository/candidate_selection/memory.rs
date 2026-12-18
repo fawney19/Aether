@@ -1,4 +1,4 @@
-use std::sync::RwLock;
+mod pool;
 
 use aether_data_contracts::repository::candidate_selection::provider_model_mapping_api_format_covers;
 use async_trait::async_trait;
@@ -13,7 +13,8 @@ use crate::DataLayerError;
 
 #[derive(Debug, Default)]
 pub struct InMemoryMinimalCandidateSelectionReadRepository {
-    rows: RwLock<Vec<StoredMinimalCandidateSelectionRow>>,
+    rows: Vec<StoredMinimalCandidateSelectionRow>,
+    pool: pool::PoolIndex,
 }
 
 impl InMemoryMinimalCandidateSelectionReadRepository {
@@ -21,9 +22,9 @@ impl InMemoryMinimalCandidateSelectionReadRepository {
     where
         I: IntoIterator<Item = StoredMinimalCandidateSelectionRow>,
     {
-        Self {
-            rows: RwLock::new(rows.into_iter().collect()),
-        }
+        let rows = rows.into_iter().collect::<Vec<_>>();
+        let pool = pool::PoolIndex::build(&rows);
+        Self { rows, pool }
     }
 }
 
@@ -36,19 +37,8 @@ impl MinimalCandidateSelectionReadRepository for InMemoryMinimalCandidateSelecti
         let api_format = api_format.trim();
         let mut rows = self
             .rows
-            .read()
-            .expect("candidate selection repository lock")
             .iter()
-            .filter(|row| {
-                row.provider_is_active
-                    && row.endpoint_is_active
-                    && row.key_is_active
-                    && row.model_is_active
-                    && row.model_is_available
-                    && api_format_matches(&row.endpoint_api_format, api_format)
-                    && row.key_supports_api_format(api_format)
-                    && key_auth_channel_matches(row, api_format)
-            })
+            .filter(|row| row_active(row) && eligible_for_format(row, api_format))
             .cloned()
             .collect::<Vec<_>>();
         rows.sort_by(|left, right| {
@@ -136,96 +126,37 @@ impl MinimalCandidateSelectionReadRepository for InMemoryMinimalCandidateSelecti
         &self,
         query: &StoredPoolKeyCandidateRowsQuery,
     ) -> Result<Vec<StoredMinimalCandidateSelectionRow>, DataLayerError> {
-        let mut rows = self
-            .list_for_exact_api_format(&query.api_format)
-            .await?
-            .into_iter()
-            .filter(|row| {
-                row.provider_id == query.provider_id
-                    && row.endpoint_id == query.endpoint_id
-                    && row.model_id == query.model_id
-            })
-            .collect::<Vec<_>>();
-        sort_pool_key_rows(&mut rows, &query.order);
-        Ok(rows
-            .into_iter()
-            .skip(query.offset as usize)
-            .take(query.limit as usize)
-            .collect())
+        Ok(self.pool.page(&self.rows, query))
     }
 
     async fn list_pool_key_rows_for_group_key_ids(
         &self,
         query: &StoredPoolKeyCandidateRowsByKeyIdsQuery,
     ) -> Result<Vec<StoredMinimalCandidateSelectionRow>, DataLayerError> {
-        if query.key_ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let key_order = query
-            .key_ids
-            .iter()
-            .enumerate()
-            .map(|(index, key_id)| (key_id.as_str(), index))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        let mut rows = self
-            .list_for_exact_api_format(&query.api_format)
-            .await?
-            .into_iter()
-            .filter(|row| {
-                row.provider_id == query.provider_id
-                    && row.endpoint_id == query.endpoint_id
-                    && row.model_id == query.model_id
-                    && key_order.contains_key(row.key_id.as_str())
-            })
-            .collect::<Vec<_>>();
-        rows.sort_by(|left, right| {
-            key_order
-                .get(left.key_id.as_str())
-                .cmp(&key_order.get(right.key_id.as_str()))
-                .then(left.key_id.cmp(&right.key_id))
-        });
-        Ok(rows)
+        Ok(self.pool.by_ids(&self.rows, query))
     }
 }
 
-fn sort_pool_key_rows(
-    rows: &mut [StoredMinimalCandidateSelectionRow],
-    order: &StoredPoolKeyCandidateOrder,
-) {
-    rows.sort_by(|left, right| match order {
-        StoredPoolKeyCandidateOrder::LoadBalance { seed } => {
-            stable_pool_key_hash(seed.as_str(), left.key_id.as_str())
-                .cmp(&stable_pool_key_hash(seed.as_str(), right.key_id.as_str()))
-                .then(left.key_id.cmp(&right.key_id))
-        }
-        _ => left
-            .key_internal_priority
-            .cmp(&right.key_internal_priority)
-            .then(left.key_id.cmp(&right.key_id)),
-    });
+fn row_active(row: &StoredMinimalCandidateSelectionRow) -> bool {
+    row.provider_is_active
+        && row.endpoint_is_active
+        && row.key_is_active
+        && row.model_is_active
+        && row.model_is_available
 }
 
-fn stable_pool_key_hash(seed: &str, key_id: &str) -> u64 {
-    let mut hash = 0xcbf29ce484222325u64;
-    for byte in seed
-        .as_bytes()
-        .iter()
-        .copied()
-        .chain(std::iter::once(b':'))
-        .chain(key_id.as_bytes().iter().copied())
-    {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
+fn eligible_for_format(row: &StoredMinimalCandidateSelectionRow, api_format: &str) -> bool {
+    api_format_matches(&row.endpoint_api_format, api_format)
+        && row.key_supports_api_format(api_format)
+        && key_auth_channel_matches(row, api_format)
 }
 
 fn normalize_api_format(value: &str) -> String {
-    aether_api_metadata::normalize_api_format_alias(value)
+    aether_ai_metadata::normalize_api_format_alias(value)
 }
 
 fn api_format_matches(left: &str, right: &str) -> bool {
-    aether_api_metadata::api_format_alias_matches(left, right)
+    aether_ai_metadata::api_format_alias_matches(left, right)
 }
 
 fn row_matches_requested_model(
@@ -938,6 +869,108 @@ mod tests {
                 .map(|row| row.key_id.as_str())
                 .collect::<Vec<_>>(),
             vec!["key-2", "key-3"]
+        );
+    }
+
+    #[tokio::test]
+    async fn indexed_pool_pages_wrap_and_filter_before_offset_like_postgres() {
+        use crate::repository::candidate_selection::StoredPoolKeyCandidateRowsByKeyIdsQuery;
+        let mut rows = Vec::new();
+        for id in [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "disabled",
+            "format",
+            "other",
+            "wrong-auth",
+        ] {
+            let mut row = sample_row("provider-pool", "openai:chat", "gpt-5", 10);
+            row.key_id = id.to_string();
+            row.endpoint_id = "endpoint-pool".into();
+            row.model_id = "model-pool".into();
+            match id {
+                "disabled" => row.key_is_active = false,
+                "format" => row.key_api_formats = Some(vec!["other".into()]),
+                "other" => row.model_id = "other".into(),
+                "wrong-auth" => row.key_auth_type = "oauth".into(),
+                _ => (),
+            }
+            rows.push(row);
+        }
+        let repository = InMemoryMinimalCandidateSelectionReadRepository::seed(rows);
+        let mut query = StoredPoolKeyCandidateRowsQuery {
+            api_format: "openai:chat".into(),
+            provider_id: "provider-pool".into(),
+            endpoint_id: "endpoint-pool".into(),
+            model_id: "model-pool".into(),
+            selected_provider_model_name: "gpt-5".into(),
+            order: StoredPoolKeyCandidateOrder::LoadBalance { seed: "d".into() },
+            offset: 0,
+            limit: 2,
+        };
+        let mut ids = vec![];
+        for offset in [0, 2, 4, 6] {
+            query.offset = offset;
+            ids.extend(
+                repository
+                    .list_pool_key_rows_for_group(&query)
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .map(|r| r.key_id),
+            );
+        }
+        assert_eq!(ids, ["d", "f", "b", "e", "a", "c"]);
+        for (i, id) in ids.iter().enumerate() {
+            query.offset = 0;
+            query.limit = 10;
+            query.order = StoredPoolKeyCandidateOrder::LoadBalanceAfter {
+                seed: "d".into(),
+                after_key_id: id.clone(),
+            };
+            let rest = repository
+                .list_pool_key_rows_for_group(&query)
+                .await
+                .unwrap();
+            assert_eq!(
+                rest.into_iter().map(|r| r.key_id).collect::<Vec<_>>(),
+                ids[i + 1..]
+            );
+        }
+        let by_ids = StoredPoolKeyCandidateRowsByKeyIdsQuery {
+            api_format: query.api_format,
+            provider_id: query.provider_id,
+            endpoint_id: query.endpoint_id,
+            model_id: query.model_id,
+            selected_provider_model_name: query.selected_provider_model_name,
+            key_ids: [
+                "b",
+                "format",
+                "disabled",
+                "other",
+                "wrong-auth",
+                "missing",
+                "d",
+                "b",
+                "e",
+            ]
+            .map(String::from)
+            .to_vec(),
+        };
+        let selected = repository
+            .list_pool_key_rows_for_group_key_ids(&by_ids)
+            .await
+            .unwrap();
+        assert_eq!(
+            selected
+                .iter()
+                .map(|r| r.key_id.as_str())
+                .collect::<Vec<_>>(),
+            ["d", "b", "e"]
         );
     }
 }

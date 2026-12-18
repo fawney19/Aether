@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProxyNode } from '@/api/proxy-nodes'
+import type { ProxyNode } from '@/api/proxyNodes'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Cpu } from 'lucide-vue-next'
 import { computed } from 'vue'

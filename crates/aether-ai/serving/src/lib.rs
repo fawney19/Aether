@@ -24,14 +24,14 @@ pub mod runtime_miss;
 pub mod surface_spec;
 
 pub use aether_ai_formats::UPSTREAM_IS_STREAM_KEY;
-pub use aether_pool_core::{
+pub use aether_scheduling_pool::{
     normalize_enabled_pool_presets, run_pool_scheduler, PoolCandidateFacts, PoolCandidateInput,
     PoolCandidateOrchestration, PoolMemberSignals, PoolRuntimeState, PoolScheduledCandidate,
     PoolSchedulerOutcome, PoolSchedulingConfig, PoolSchedulingPreset, PoolSkippedCandidate,
     POOL_ACCOUNT_BLOCKED_SKIP_REASON, POOL_ACCOUNT_EXHAUSTED_SKIP_REASON,
     POOL_COOLDOWN_SKIP_REASON, POOL_COST_LIMIT_REACHED_SKIP_REASON,
 };
-pub use aether_pool_core::{
+pub use aether_scheduling_pool::{
     normalize_enabled_pool_presets as normalize_enabled_ai_pool_presets,
     run_pool_scheduler as run_ai_pool_scheduler, PoolCandidateFacts as AiPoolCandidateFacts,
     PoolCandidateInput as AiPoolCandidateInput,
@@ -45,7 +45,7 @@ pub use aether_pool_core::{
     POOL_COOLDOWN_SKIP_REASON as AI_POOL_COOLDOWN_SKIP_REASON,
     POOL_COST_LIMIT_REACHED_SKIP_REASON as AI_POOL_COST_LIMIT_REACHED_SKIP_REASON,
 };
-pub use aether_pool_core::{
+pub use aether_scheduling_pool::{
     probe_freshness_score, probe_freshness_score_with_ttl, score_pool_member,
     score_pool_member_with_rules, PoolMemberScoreInput, PoolMemberScoreOutput,
     PoolMemberScoreRules, PoolMemberScoreWeights, POOL_SCORE_VERSION,

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 // 架构守卫在独立 integration test 中是顶层模块；helper 统一 pub(crate)，
 // 子模块经 `use super::*` / `use super::{...}` 访问（与原 lib 内布局一致）。
 pub(crate) fn collect_rust_files(root: &Path, files: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(root).expect("directory should be readable") {
+    for entry in fs::read_dir(root).unwrap_or_else(|error| panic!("{}: {error}", root.display())) {
         let entry = entry.expect("directory entry should be readable");
         let path = entry.path();
         if path.is_dir() {
@@ -179,7 +179,8 @@ pub(crate) fn read_workspace_file(path: &str) -> String {
         .join("../..")
         .canonicalize()
         .expect("workspace root should resolve");
-    fs::read_to_string(workspace_root.join(path)).expect("source file should be readable")
+    fs::read_to_string(workspace_root.join(path))
+        .unwrap_or_else(|error| panic!("cannot read {path}: {error}"))
 }
 
 pub(crate) fn read_workspace_module_tree(path: &str) -> String {
@@ -213,6 +214,30 @@ pub(crate) fn read_workspace_module_tree(path: &str) -> String {
     contents.join("\n")
 }
 
+pub(crate) fn is_test_path(path: &Path) -> bool {
+    let stem = path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    path.components().any(|part| part.as_os_str() == "tests")
+        || stem == "tests"
+        || stem.ends_with("_tests")
+}
+
+pub(crate) fn read_gateway_production_module(relative: &str) -> String {
+    let root = format!("apps/aether-gateway/src/{relative}");
+    let files = collect_workspace_rust_files(&root);
+    let parts = files
+        .into_iter()
+        .filter(|path| !is_test_path(path))
+        .map(|path| {
+            fs::read_to_string(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()))
+        })
+        .collect::<Vec<_>>();
+    assert!(!parts.is_empty(), "empty module directory {root}");
+    parts.join("\n")
+}
+
 mod admin_billing;
 mod admin_model;
 mod admin_observability;
@@ -221,6 +246,7 @@ mod admin_shared;
 mod admin_system;
 mod admin_users;
 mod ai_serving;
+mod layout;
 mod runtime_and_security;
 mod sql_and_data;
 mod usage;

@@ -4,7 +4,7 @@
     :title="isEditMode ? t('ui.editProvider') : t('guide.nav.concepts.addProvider')"
     :description="isEditMode ? t('ui.updateProviderConfigurationApiEndpointsAndKeysAreManagedSeparately') : t('ui.createANewProviderConfigurationYouCanAddApiEndpoints')"
     :icon="isEditMode ? SquarePen : Server"
-    size="xl"
+    :size="compactCreate && !isEditMode ? 'lg' : 'xl'"
     @update:model-value="handleDialogUpdate"
   >
     <form
@@ -57,6 +57,21 @@
         </div>
       </div>
 
+      <button
+        v-if="compactCreate && !isEditMode"
+        type="button"
+        aria-controls="provider-advanced"
+        :aria-expanded="expandAdvanced"
+        class="flex w-full items-center gap-2 border-t border-border pt-4 text-left text-sm"
+        @click="expandAdvanced = !expandAdvanced"
+      >
+        <ChevronDown class="size-4 transition-transform" :class="{ '-rotate-90': !expandAdvanced }" />
+        <span class="font-medium">{{ locale === 'zh-CN' ? '高级设置' : 'Advanced' }}</span>
+        <span class="ml-auto text-xs text-muted-foreground">
+          {{ locale === 'zh-CN' ? '超时、转移限制与功能开关' : 'Timeouts, transfer limits and features' }}
+        </span>
+      </button>
+      <div id="provider-advanced" v-show="!compactCreate || isEditMode || expandAdvanced" class="space-y-5">
       <!-- 请求配置 -->
       <div class="space-y-3">
         <h3 class="text-sm font-medium border-b pb-2">
@@ -234,6 +249,7 @@
           </div>
         </div>
       </div>
+      </div>
     </form>
 
     <template #footer>
@@ -246,7 +262,7 @@
         {{ t('common.cancel') }}
       </Button>
       <Button
-        :disabled="loading || !form.name"
+        :disabled="loading || !form.name.trim()"
         @click="handleSubmit"
       >
         {{ submitLabel }}
@@ -264,7 +280,7 @@ import {
   Label,
   Switch,
 } from '@/components/ui'
-import { Server, SquarePen } from 'lucide-vue-next'
+import { ChevronDown, Server, SquarePen } from 'lucide-vue-next'
 import HelpHint from '@/components/common/HelpHint.vue'
 import ProviderTypeSelect from './ProviderTypeSelect.vue'
 import { useToast } from '@/composables/useToast'
@@ -282,6 +298,7 @@ import { parseNumberInput } from '@/utils/form'
 
 const props = defineProps<{
   modelValue: boolean
+  compactCreate?: boolean
   provider?: ProviderWithEndpointsSummary | null  // 编辑模式时传入
   routingGroupId?: string
   routingGroupName?: string
@@ -290,11 +307,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  'providerCreated': []
+  'providerCreated': [id?: string]
   'providerUpdated': [provider: ProviderWithEndpointsSummary]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const expandAdvanced = ref(false)
+watch(() => props.modelValue, () => { expandAdvanced.value = false })
 
 const { success, error: showError } = useToast()
 
@@ -435,11 +454,12 @@ watch(() => form.value.provider_type, () => {
 
 // 提交表单
 const handleSubmit = async () => {
+  if (loading.value || !form.value.name.trim()) return
   loading.value = true
   try {
     const currentPoolAdvanced = normalizePoolAdvancedConfig(props.provider?.pool_advanced)
     const basePayload = {
-      name: form.value.name,
+      name: form.value.name.trim(),
       provider_type: form.value.provider_type,
       description: form.value.description || undefined,
       website: form.value.website || undefined,
@@ -484,9 +504,9 @@ const handleSubmit = async () => {
       emit('providerUpdated', updated)
     } else {
       // 创建提供商（优先级由后端自动置顶）
-      await createProvider({ ...basePayload, routing_group_id: props.routingGroupId })
+      const created = await createProvider({ ...basePayload, routing_group_id: props.routingGroupId })
       success(t('ui.providerCreatedYouCanAddEndpointsAndKeysAndAdjust'), t('ui.createdSuccessfully'))
-      emit('providerCreated')
+      emit('providerCreated', created?.id)
     }
 
     emit('update:modelValue', false)

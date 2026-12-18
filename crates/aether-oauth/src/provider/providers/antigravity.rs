@@ -1,8 +1,8 @@
 use super::generic::{
     provider_account_state_from_metadata, template_for_provider_type, GenericProviderOAuthAdapter,
 };
-use crate::core::OAuthError;
 use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::OAuthError;
 use crate::provider::{ProviderOAuthAdapter, ProviderOAuthTokenSet, ProviderOAuthTransportContext};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -144,10 +144,10 @@ impl ProviderOAuthAdapter for AntigravityProviderOAuthAdapter {
         ctx: &crate::provider::ProviderOAuthTransportContext,
         state: &str,
         code_challenge: Option<&str>,
-    ) -> Result<crate::core::OAuthAuthorizeResponse, crate::core::OAuthError> {
+    ) -> Result<crate::protocol::OAuthAuthorizeResponse, crate::protocol::OAuthError> {
         let mut response = self.inner.build_authorize_url(ctx, state, code_challenge)?;
         let mut url = url::Url::parse(&response.authorize_url).map_err(|_| {
-            crate::core::OAuthError::invalid_request("authorize_url must be absolute")
+            crate::protocol::OAuthError::invalid_request("authorize_url must be absolute")
         })?;
         {
             let mut query = url.query_pairs_mut();
@@ -165,7 +165,7 @@ impl ProviderOAuthAdapter for AntigravityProviderOAuthAdapter {
         code: &str,
         state: &str,
         pkce_verifier: Option<&str>,
-    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::core::OAuthError> {
+    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::protocol::OAuthError> {
         let result = self
             .inner
             .exchange_code(executor, ctx, code, state, pkce_verifier)
@@ -178,7 +178,7 @@ impl ProviderOAuthAdapter for AntigravityProviderOAuthAdapter {
         executor: &dyn crate::network::OAuthHttpExecutor,
         ctx: &crate::provider::ProviderOAuthTransportContext,
         input: crate::provider::ProviderOAuthImportInput,
-    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::core::OAuthError> {
+    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::protocol::OAuthError> {
         let result = self.inner.import_credentials(executor, ctx, input).await?;
         self.enrich_google_identity(executor, ctx, result).await
     }
@@ -188,14 +188,14 @@ impl ProviderOAuthAdapter for AntigravityProviderOAuthAdapter {
         executor: &dyn crate::network::OAuthHttpExecutor,
         ctx: &crate::provider::ProviderOAuthTransportContext,
         account: &crate::provider::ProviderOAuthAccount,
-    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::core::OAuthError> {
+    ) -> Result<crate::provider::ProviderOAuthTokenSet, crate::protocol::OAuthError> {
         self.inner.refresh(executor, ctx, account).await
     }
 
     fn resolve_request_auth(
         &self,
         account: &crate::provider::ProviderOAuthAccount,
-    ) -> Result<crate::provider::ProviderOAuthRequestAuth, crate::core::OAuthError> {
+    ) -> Result<crate::provider::ProviderOAuthRequestAuth, crate::protocol::OAuthError> {
         self.inner.resolve_request_auth(account)
     }
 
@@ -211,7 +211,8 @@ impl ProviderOAuthAdapter for AntigravityProviderOAuthAdapter {
         _executor: &dyn crate::network::OAuthHttpExecutor,
         _ctx: &crate::provider::ProviderOAuthTransportContext,
         account: &crate::provider::ProviderOAuthAccount,
-    ) -> Result<Option<crate::provider::ProviderOAuthProbeResult>, crate::core::OAuthError> {
+    ) -> Result<Option<crate::provider::ProviderOAuthProbeResult>, crate::protocol::OAuthError>
+    {
         Ok(Some(provider_account_state_from_metadata(
             "antigravity",
             account,
@@ -262,7 +263,7 @@ mod tests {
         async fn execute(
             &self,
             _request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             unreachable!("metadata probe should not execute network requests")
         }
     }
@@ -272,7 +273,7 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             let request_id = request.request_id.clone();
             self.requests
                 .lock()

@@ -1,5 +1,5 @@
-use crate::core::{current_unix_secs, redacted_oauth_error_body_excerpt, OAuthError};
 use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::{current_unix_secs, redacted_oauth_error_body_excerpt, OAuthError};
 use crate::provider::ProviderOAuthAdapter;
 use crate::provider::{
     ProviderOAuthAccount, ProviderOAuthCapabilities, ProviderOAuthImportInput,
@@ -617,7 +617,7 @@ fn token_set_from_kiro_auth_config(
         .filter(|value| !value.is_empty())
         .ok_or_else(|| OAuthError::invalid_response("kiro auth_config missing access_token"))?
         .to_string();
-    let token_set = crate::core::OAuthTokenSet {
+    let token_set = crate::protocol::OAuthTokenSet {
         access_token,
         refresh_token: auth_config.refresh_token.clone(),
         token_type: Some("Bearer".to_string()),
@@ -773,7 +773,7 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             *self.seen_request.lock().expect("mutex should lock") = Some(request);
             Ok(OAuthHttpResponse {
                 status_code: 200,

@@ -22,7 +22,7 @@ import {
   getVisibleCodexResetCreditItems as getVisibleCodexResetCreditItemsFromSnapshot,
   mergeCodexQuotaDisplays,
   readPendingCodexResetCreditIdempotencyKey,
-} from '@/features/providers/components/codex-reset-credit-display'
+} from '@/features/providers/utils/codexResetCreditDisplay'
 
 export function quotaSnapshotHasDisplayData(quota: QuotaStatusSnapshot | null | undefined): boolean {
   if (!quota) return false

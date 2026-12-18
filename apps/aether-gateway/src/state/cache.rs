@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 use std::time::Duration;
 
-use super::super::error::GatewayError;
-use super::super::provider_transport;
+use crate::error::GatewayError;
+use crate::provider_transport;
 use tokio::sync::Notify;
 
 #[derive(Debug, Clone)]

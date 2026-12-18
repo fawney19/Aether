@@ -1,0 +1,461 @@
+html[data-console] .dashboard-overview {
+  container-type: inline-size;
+}
+html[data-console] .usage-strip {
+  border: var(--panel-border);
+  background: var(--surface);
+  border-radius: var(--r-panel);
+  box-shadow: var(--panel-shadow);
+  min-width: 0;
+}
+html[data-console] .usage-heading {
+  padding: calc(var(--pad) * 0.7) var(--pad) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-console] .usage-heading .actions {
+  min-width: 0;
+  flex-wrap: nowrap;
+  margin-right: -6px;
+}
+html[data-console] .usage-heading h2 {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 570;
+}
+html[data-console] .usage-heading small {
+  font-size: 12px;
+  text-align: right;
+  line-height: 1.5;
+}
+html[data-console] .usage-scope {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 8px;
+}
+html[data-console] .usage-scope span + span::before {
+  content: '·';
+  margin-inline-end: 8px;
+}
+@container (max-width:660px) {
+  html[data-console] .usage-scope {
+    display: grid;
+  }
+  html[data-console] .usage-scope span + span::before {
+    display: none;
+  }
+}
+@container (max-width:470px) {
+  html[data-console] .usage-heading {
+    flex-wrap: wrap;
+    position: relative;
+    gap: 6px;
+    padding-block: 16px 5px;
+  }
+  html[data-console] .usage-heading .actions {
+    margin: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  html[data-console] .usage-heading .usage-scope {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  html[data-console] .usage-heading .tools-icon {
+    position: absolute;
+    top: 9px;
+    right: calc(var(--pad) - 6px);
+  }
+  html[data-console] .usage-heading .usage-scope span {
+    white-space: nowrap;
+  }
+}
+html[data-console] .usage-strip > .stat-strip {
+  box-shadow: none;
+  border: 0;
+  background: none;
+  padding-block: calc(var(--pad) * 0.73) calc(var(--pad) * 1.2);
+}
+html[data-console] .usage-strip .stat-strip strong {
+  font-size: clamp(21px, 2.5cqi, 34px);
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+html[data-console] .dashboard-overview .metric-detail {
+  margin-top: 1px;
+}
+@container (max-width: 750px) {
+  html[data-console] .usage-heading small {
+    font-size: 11px;
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+}
+html[data-console] :is(.report-period, .metric-groups, .report-actions, .report-empty) {
+  font-variant-numeric: tabular-nums;
+}
+html[data-console] .report-period {
+  container-type: inline-size;
+  background: var(--surface);
+  border: var(--panel-border);
+  box-shadow: var(--panel-shadow);
+  border-radius: var(--r-panel);
+  min-width: 0;
+}
+html[data-console] .report-period > .stat-strip {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding-block: var(--pad);
+  border-top: 1px solid var(--line);
+}
+html[data-console] .report-period .stat-strip strong {
+  font-size: clamp(20px, 2cqi, 29px);
+}
+html[data-console] .report-toolbar,
+html[data-console] .report-toolbar > div,
+html[data-console] .report-actions,
+html[data-console] .period-breakdown > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+html[data-console] .report-toolbar,
+html[data-console] .report-actions,
+html[data-console] .period-breakdown > header {
+  padding: calc(var(--pad) * 0.78) var(--pad);
+  justify-content: space-between;
+}
+html[data-console] .report-toolbar {
+  color: var(--sub);
+  min-width: 0;
+  font-size: 13px;
+}
+html[data-console] .report-toolbar strong {
+  font-weight: 540;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html[data-console] .report-actions,
+html[data-console] .metric-groups,
+html[data-console] .period-breakdown {
+  border-top: 1px solid var(--line);
+}
+html[data-console] .report-actions {
+  justify-content: flex-start;
+  font-size: 13px;
+}
+html[data-console] .report-actions > span {
+  margin-inline-end: auto;
+  color: var(--sub);
+}
+html[data-console] .metric-groups {
+  padding: var(--pad);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--section-gap);
+  overflow-wrap: anywhere;
+}
+html[data-console] .metric-groups h3 {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 450;
+}
+html[data-console] .metric-groups strong {
+  display: block;
+  margin-block: 4px;
+  font-size: 15px;
+  font-weight: 550;
+}
+html[data-console] .task-screen .task-matches {
+  font-size: 13px;
+  color: var(--sub);
+  margin-right: auto;
+}
+html[data-console] .task-screen .grid-tools > .select-field {
+  flex: 0 0 auto;
+}
+@media (max-width: 660px) {
+  html[data-console] .task-screen .grid-tools {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+  html[data-console] .task-screen .task-matches {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  html[data-console] .task-screen .grid-tools > button {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  html[data-console] .task-screen .grid-tools .task-query {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+html[data-console] .task-screen button.report-count[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}
+html[data-console] .report-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  max-width: 100%;
+  color: var(--ink);
+  cursor: pointer;
+}
+html[data-console] .report-count svg {
+  flex: none;
+  align-self: center;
+  color: var(--quiet);
+}
+html[data-console] .report-count[data-warning],
+html[data-console] .report-count[data-warning] svg {
+  color: var(--error);
+}
+html[data-console] :is(.report-count, .report-grid a, .report-period small a):hover {
+  color: var(--active);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+html[data-console] .report-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  max-width: 100%;
+}
+html[data-console] .report-note {
+  font: 500 11px/1.45 var(--font-body);
+  color: var(--warn);
+  letter-spacing: normal;
+}
+html[data-console] .failure-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 11px var(--pad);
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+  background: color-mix(in srgb, var(--soft) 36%, transparent);
+  font-size: 13px;
+  line-height: 1.6;
+}
+html[data-console] .failure-summary strong {
+  color: var(--ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+html[data-console] .failure-summary p {
+  min-width: 0;
+  margin: 0;
+}
+html[data-console] .report-coverage {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 10px var(--pad);
+  font-size: 12px;
+  color: var(--sub);
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--warn) 5%, transparent);
+  line-height: 1.7;
+}
+html[data-console] .report-coverage svg {
+  color: var(--warn);
+  flex: none;
+}
+html[data-console] .period-breakdown h3 {
+  font-size: 15px;
+  font-weight: 560;
+}
+html[data-console] .period-breakdown h3 small {
+  font-weight: 430;
+  margin-left: 6px;
+}
+html[data-console] .report-grid-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+html[data-console] .report-grid {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: right;
+  line-height: 1.5;
+}
+html[data-console] .report-grid :is(th, td) {
+  text-align: right;
+  font-weight: 450;
+  border-top: 1px solid var(--line);
+  padding: 11px var(--pad);
+  overflow-wrap: anywhere;
+}
+html[data-console] .report-grid thead th {
+  font-size: 12px;
+  color: var(--quiet);
+  background: color-mix(in srgb, var(--soft) 46%, transparent);
+  padding-block: 7px;
+}
+html[data-console] .report-grid thead button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 26px;
+  cursor: pointer;
+}
+html[data-console] .report-grid thead th[aria-sort] button {
+  color: var(--ink);
+  font-weight: 550;
+}
+html[data-console] .report-grid thead button:hover {
+  color: var(--active);
+}
+html[data-console] .report-grid th:first-child {
+  text-align: left;
+  width: 30%;
+}
+html[data-console] .report-grid th:last-child {
+  width: 24%;
+}
+html[data-console] .report-grid tbody th {
+  font-weight: 540;
+}
+html[data-console] .report-grid tbody tr:hover {
+  background: var(--soft);
+}
+html[data-console] .report-grid .report-price {
+  justify-content: flex-end;
+}
+html[data-console] .report-empty {
+  padding: 36px var(--pad);
+  text-align: center;
+  color: var(--sub);
+  font-size: 14px;
+}
+html[data-console] .gateway-start {
+  container-type: inline-size;
+}
+html[data-console] .gateway-start .report-actions {
+  padding-block: 14px;
+  gap: 10px 24px;
+}
+html[data-console] .report-title {
+  font-size: 17px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+html[data-console] .report-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+html[data-console] .report-title-row small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+@container (max-width:780px) {
+  html[data-console] .report-grid :is(th, td) {
+    padding-inline: 12px;
+  }
+  html[data-console] .metric-groups {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  html[data-console] .report-period .stat-strip[data-count='5'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  html[data-console] .report-period .stat-strip[data-count='5'] > div:nth-child(4) {
+    border-left: none;
+  }
+}
+@container (max-width:550px) {
+  html[data-console] .report-period .stat-strip[data-count='5'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-console] .report-period .stat-strip[data-count='5'] > div:nth-child(odd) {
+    border-left: none;
+  }
+  html[data-console] .report-period .stat-strip[data-count='5'] > div:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+  html[data-console] .report-period .stat-strip[data-count='5'] > div:last-child {
+    grid-column: 1/-1;
+  }
+  html[data-console] .report-grid {
+    font-size: 12px;
+  }
+  html[data-console] .report-grid :is(th, td) {
+    padding-inline: 6px;
+  }
+  html[data-console] .report-grid :is(th, td):first-child {
+    padding-inline-start: var(--pad);
+  }
+  html[data-console] .report-grid :is(th, td):last-child {
+    padding-inline-end: var(--pad);
+  }
+  html[data-console] .report-grid :is(th, td):nth-child(4) {
+    display: none;
+  }
+  html[data-console] .report-grid th:first-child {
+    width: 32%;
+  }
+  html[data-console] .report-grid th:last-child {
+    width: 29%;
+  }
+  html[data-console] .report-grid .report-note {
+    font-size: 10px;
+  }
+  html[data-console] .report-grid thead button {
+    min-height: 31px;
+    gap: 1px;
+  }
+  html[data-console] .report-grid thead button svg {
+    width: 10px;
+    flex: none;
+  }
+  html[data-console] .report-grid tbody td:nth-child(2)::after {
+    display: block;
+    content: attr(data-rate);
+    color: var(--quiet);
+    font-size: 11px;
+  }
+  html[data-console] .report-grid thead th:nth-child(2)::after {
+    display: block;
+    content: attr(data-rate);
+    font-size: 10px;
+  }
+  html[data-console] .period-breakdown > header {
+    gap: 12px;
+  }
+  html[data-console] .period-breakdown .segments {
+    width: 100%;
+  }
+  html[data-console] .period-breakdown .segment {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+}

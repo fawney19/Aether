@@ -580,7 +580,7 @@ import type {
 import {
   cacheMultiplierFromPrice,
   cachePriceFromInputMultiplier,
-} from '@/features/models/utils/tiered-pricing-multipliers'
+} from '@/features/models/utils/tieredPricingMultipliers'
 import {
   DEFAULT_IMAGE_OUTPUT_SIZES,
   DEFAULT_IMAGE_OUTPUT_PIXEL_LIMITS,
@@ -609,7 +609,7 @@ import {
   getImageOutputPrice,
   getImageOutputRangePrice,
   parseFloatInput,
-} from '@/features/models/utils/tiered-pricing-editor'
+} from '@/features/models/utils/tieredPricingEditor'
 import type {
   ImageOutputQuality,
   ImageOutputPriceRow,
@@ -623,7 +623,7 @@ import type {
   ProcessingTierMultiplierDraft,
   CompactProcessingTierOption,
   CompactProcessingTierGroup,
-} from '@/features/models/utils/tiered-pricing-editor'
+} from '@/features/models/utils/tieredPricingEditor'
 
 const props = withDefaults(defineProps<{
   modelValue?: TieredPricingConfig | null

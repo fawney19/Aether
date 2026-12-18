@@ -24,11 +24,11 @@ vi.mock('@/api/endpoints/keys', () => ({
   refreshProviderQuota: apiMocks.refreshProviderQuota,
 }))
 
-vi.mock('@/api/endpoints/provider_oauth', () => ({
+vi.mock('@/api/endpoints/providerOauth', () => ({
   refreshProviderOAuth: apiMocks.refreshProviderOAuth,
 }))
 
-vi.mock('@/stores/proxy-nodes', () => ({
+vi.mock('@/stores/proxyNodes', () => ({
   useProxyNodesStore: () => ({ nodes: [], ensureLoaded: vi.fn() }),
 }))
 

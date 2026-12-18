@@ -8,19 +8,19 @@ use http_body_util::BodyExt;
 use serde_json::json;
 
 use aether_runtime_state::{RedisClientConfig, RuntimeState};
-use aether_test_support::ManagedRedisServer;
+use aether_testing_support::ManagedRedisServer;
 
 use super::super::super::send_request;
 use super::super::{build_router_with_state, start_server, AppState};
-use crate::admin_api::{
+use crate::api::admin_api::{
     maybe_build_local_admin_security_response, AdminAppState, AdminRequestContext,
 };
-use crate::audit::AdminAuditEvent;
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_MANAGEMENT_TOKEN_ID_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER,
     TRUSTED_ADMIN_USER_ID_HEADER, TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
-use crate::control::resolve_public_request_context;
+use crate::api::control::resolve_public_request_context;
+use crate::observability::audit::AdminAuditEvent;
 
 #[tokio::test]
 async fn gateway_blocks_blacklisted_ip_before_routing() {
@@ -149,9 +149,9 @@ async fn gateway_fails_closed_when_ip_blacklist_state_is_unavailable() {
     assert_eq!(
         response
             .headers()
-            .get(crate::constants::EXECUTION_PATH_HEADER)
+            .get(crate::api::constants::EXECUTION_PATH_HEADER)
             .and_then(|value| value.to_str().ok()),
-        Some(crate::constants::EXECUTION_PATH_LOCAL_AUTH_DENIED)
+        Some(crate::api::constants::EXECUTION_PATH_LOCAL_AUTH_DENIED)
     );
     let payload = response
         .into_body()
@@ -274,7 +274,7 @@ async fn send_admin_security_request_on_large_stack(
     let mut request_builder = Request::builder()
         .method(method.as_str())
         .uri(&path)
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123");

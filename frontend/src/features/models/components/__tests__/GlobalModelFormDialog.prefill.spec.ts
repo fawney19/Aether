@@ -8,8 +8,8 @@ import {
   type App,
 } from 'vue'
 
-import type { ModelsDevModelItem } from '@/api/models-dev'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { ModelsDevModelItem } from '@/api/modelsDev'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import GlobalModelFormDialog from '../GlobalModelFormDialog.vue'
 
 const modelsDevMocks = vi.hoisted(() => ({
@@ -23,13 +23,13 @@ const globalModelMocks = vi.hoisted(() => ({
   updateGlobalModel: vi.fn(),
 }))
 
-vi.mock('@/api/models-dev', () => ({
+vi.mock('@/api/modelsDev', () => ({
   getModelsDevList: modelsDevMocks.getModelsDevList,
   refreshModelsDevList: modelsDevMocks.refreshModelsDevList,
   getProviderLogoUrl: (providerId: string) => `/logos/${providerId}.svg`,
 }))
 
-vi.mock('@/api/global-models', () => ({
+vi.mock('@/api/globalModels', () => ({
   createGlobalModel: globalModelMocks.createGlobalModel,
   listGlobalModels: globalModelMocks.listGlobalModels,
   updateGlobalModel: globalModelMocks.updateGlobalModel,

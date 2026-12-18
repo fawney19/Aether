@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogEndpoint;
-use aether_pool_core::PoolSchedulingPreset;
+use aether_provider_catalog::repository::StoredProviderCatalogEndpoint;
+use aether_scheduling_pool::PoolSchedulingPreset;
 use serde_json::{Map, Value};
 
 use crate::capability::ProviderPoolCapabilities;
@@ -109,7 +109,7 @@ impl ProviderPoolAdapter for CodexProviderPoolAdapter {
 }
 
 fn codex_explicit_quota_block_active(
-    key: &aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey,
+    key: &aether_provider_catalog::repository::StoredProviderCatalogKey,
     provider_type: &str,
 ) -> bool {
     if let Some(bucket) = codex_newer_account_quota_metadata(key, provider_type) {
@@ -146,7 +146,7 @@ fn codex_explicit_quota_block_from_bucket(bucket: &Map<String, Value>) -> bool {
 /// Do not keep an old account-level block once a newer quota observation exists.
 /// Identity-only or model-only updates cannot clear an account quota decision.
 fn codex_newer_account_quota_metadata<'a>(
-    key: &'a aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey,
+    key: &'a aether_provider_catalog::repository::StoredProviderCatalogKey,
     provider_type: &str,
 ) -> Option<&'a Map<String, Value>> {
     let snapshot = provider_pool_member_quota_snapshot(key, provider_type)?;

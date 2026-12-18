@@ -1,7 +1,7 @@
+import type { RoutingGroupConfig } from '@/types/routing'
 import {
   getModelPolicy,
   setModelProviderPriorityOverrides,
-  type RoutingGroupConfig,
 } from '@/features/routing/utils/routingPolicy'
 
 interface RankedProvider { id: string; name: string; provider_priority: number }

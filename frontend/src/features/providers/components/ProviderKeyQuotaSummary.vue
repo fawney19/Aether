@@ -646,7 +646,7 @@ import { getGeminiCliAccountCreditsText } from '@/features/providers/utils/provi
 import {
   formatCodexResetCreditCount as formatCodexResetCreditCountLabel,
   formatCodexResetCreditExpiresAt,
-} from './codex-reset-credit-display'
+} from '../utils/codexResetCreditDisplay'
 import {
   getClaudeCodeQuotaUpdatedAt,
   getClaudeCodeResetCreditAvailableCount,

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::proxy_nodes::{InMemoryProxyNodeRepository, StoredProxyNode};
+use aether_data_runtime::repository::proxy_nodes::{InMemoryProxyNodeRepository, StoredProxyNode};
 use axum::body::Body;
 use axum::extract::ws::Message;
 use axum::routing::any;
@@ -16,15 +16,15 @@ use super::super::super::{
     build_router_with_state, sample_proxy_node, start_server, with_tunnel_control_plane_key,
     AppState, TUNNEL_CONTROL_PLANE_TEST_GENERATION, TUNNEL_CONTROL_PLANE_TEST_PSK,
 };
-use crate::constants::{
+use crate::api::admin_api::{
+    set_admin_external_models_source_url_for_tests, ADMIN_EXTERNAL_MODELS_CONFIG_MUTATION_LOCK_KEY,
+};
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
 use crate::data::GatewayDataState;
-use crate::handlers::admin::{
-    set_admin_external_models_source_url_for_tests, ADMIN_EXTERNAL_MODELS_CONFIG_MUTATION_LOCK_KEY,
-};
-use crate::tunnel::{tunnel_protocol, TunnelProxyConn};
+use crate::infrastructure::tunnel::{tunnel_protocol, TunnelProxyConn};
 
 fn trusted_admin(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     request
@@ -338,7 +338,7 @@ async fn gateway_fetches_external_models_through_connected_tunnel_node() {
         .expect("gateway should build")
         .with_data_state_for_tests(data_state);
     let tunnel_state = state.tunnel.app_state();
-    let (proxy_tx, mut proxy_rx) = aether_runtime::bounded_queue(8);
+    let (proxy_tx, mut proxy_rx) = aether_runtime_base::bounded_queue(8);
     let (proxy_close_tx, _) = watch::channel(false);
     tunnel_state.hub.register_proxy(Arc::new(
         TunnelProxyConn::new(

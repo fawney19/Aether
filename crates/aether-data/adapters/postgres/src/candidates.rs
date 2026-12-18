@@ -1086,6 +1086,22 @@ impl RequestCandidateReadRepository for SqlxRequestCandidateReadRepository {
         Self::list_by_request_id(self, request_id).await
     }
 
+    async fn list_by_request_ids(
+        &self,
+        request_ids: &[String],
+    ) -> Result<Vec<StoredRequestCandidate>, DataLayerError> {
+        if request_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut builder = QueryBuilder::<Postgres>::new(candidate_columns());
+        builder
+            .push(" WHERE request_id = ANY(")
+            .push_bind(request_ids)
+            .push(")");
+        builder.push(" ORDER BY request_id, candidate_index, retry_index, created_at");
+        collect_query_rows(builder.build().fetch(&self.pool), map_request_candidate_row).await
+    }
+
     async fn list_attempted_by_request_id(
         &self,
         request_id: &str,

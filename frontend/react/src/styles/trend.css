@@ -1,0 +1,188 @@
+html[data-console] .trend {
+  --trace: var(--chart-1);
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding: calc(var(--pad) * 0.85) var(--pad) var(--pad);
+  container-type: inline-size;
+}
+html[data-console] .trend[data-field='failed'] {
+  --trace: var(--error);
+}
+html[data-console] .trend[data-field='cost'] {
+  --trace: var(--chart-3);
+}
+html[data-console] .trend-value .minor-link {
+  font-size: 12px;
+  margin-left: 6px;
+}
+html[data-console] .trend[data-field='tokens'] {
+  --trace: var(--chart-3);
+}
+html[data-console] .trend[data-field='response'] {
+  --trace: var(--chart-2);
+}
+html[data-console] .trend-heading,
+html[data-console] .trend-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+html[data-console] .trend-heading {
+  margin-bottom: 15px;
+  justify-content: space-between;
+  gap: 12px;
+}
+html[data-console] .trend-value > span {
+  border-right: 1px solid var(--line);
+  margin-right: 5px;
+  padding-right: 12px;
+  color: var(--sub);
+  font-size: 13px;
+}
+html[data-console] .trend-value > strong {
+  font: 550 20px/1.4 var(--font-metric);
+  letter-spacing: -0.034em;
+}
+html[data-console] .trend-heading .segments {
+  padding: 3px;
+}
+html[data-console] .trend-heading .segment {
+  font-size: 12px;
+  min-height: 29px;
+  padding-inline: 11px;
+  flex: 1;
+}
+html[data-console] .trend-unavailable,
+html[data-console] .trend-plot {
+  height: clamp(155px, 15cqi, 200px);
+  display: flex;
+  font-size: 11px;
+  color: var(--quiet);
+}
+html[data-console] .trend-unavailable {
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+html[data-console] .trend-plot {
+  gap: 12px;
+  padding-bottom: 25px;
+}
+html[data-console] .trend-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: end;
+  min-width: 3.25em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+html[data-console] .trend-chart {
+  color: var(--trace);
+  transition: color var(--t-panel) var(--ease);
+  cursor: crosshair;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y;
+  user-select: none;
+  margin-right: 4px;
+}
+html[data-console] .trend-chart:focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 5px;
+}
+html[data-console] .trend-chart > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+html[data-console] .trend-line {
+  animation: trend-draw var(--t-scene) var(--ease) backwards;
+}
+@keyframes trend-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.6;
+  }
+  to {
+    clip-path: inset(-2px);
+    opacity: 1;
+  }
+}
+html[data-console] .trend-cursor {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+html[data-console] .trend-cursor::before {
+  position: absolute;
+  content: '';
+  inset-block: 4.5%;
+  width: 1px;
+  opacity: 0;
+  transition: opacity var(--t-press) var(--ease);
+  background-color: currentColor;
+}
+html[data-console] .trend-cursor[data-selected]::before {
+  opacity: 0.46;
+}
+html[data-console] .trend-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  transition: top var(--t-panel) var(--ease);
+  background: var(--surface);
+  border: 1.6px solid currentColor;
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+html[data-console] .trend-cursor .trend-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  background: currentColor;
+  box-shadow: 0 1px 4px #0002;
+}
+html[data-console] .trend-labels {
+  width: 100%;
+  position: absolute;
+  top: calc(100% + 3px);
+  white-space: nowrap;
+  color: var(--quiet);
+}
+html[data-console] .trend-labels span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+html[data-console] .trend-labels span:first-child {
+  transform: none;
+}
+html[data-console] .trend-labels span:last-child {
+  transform: translateX(-100%);
+}
+@container (max-width:674px) {
+  html[data-console] .trend-labels span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+}
+@container (max-width:480px) {
+  html[data-console] .trend-labels span:not(:first-child, :last-child) {
+    display: none;
+  }
+  html[data-console] .trend-heading .segments {
+    width: 100%;
+  }
+  html[data-console] .trend-heading .segment {
+    padding-inline: 3px;
+    min-width: 0;
+    font-size: 11px;
+  }
+}

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 
-import type { PublicGlobalModel } from '@/api/public-models'
+import type { PublicGlobalModel } from '@/api/publicModels'
 import UserModelDetailDrawer from '../UserModelDetailDrawer.vue'
 
 vi.mock('@/composables/useClipboard', () => ({

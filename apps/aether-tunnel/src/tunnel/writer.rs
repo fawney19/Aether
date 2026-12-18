@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use aether_contracts::tunnel::{MsgType, HEADER_SIZE};
 #[cfg(test)]
-use aether_runtime::QueueSnapshot;
-use aether_runtime::{bounded_queue, BoundedQueueSender, QueueSendError};
+use aether_runtime_base::QueueSnapshot;
+use aether_runtime_base::{bounded_queue, BoundedQueueSender, QueueSendError};
 use futures_util::SinkExt;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;

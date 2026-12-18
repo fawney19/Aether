@@ -1,23 +1,8 @@
+import type { RoutingFailoverPolicy, RoutingFailoverRule } from '@/types/routing'
 import { translate as t } from '@/i18n'
 
 export const MAX_ROUTING_FAILOVER_RULES = 64
 export const MAX_ROUTING_FAILOVER_PATTERN_BYTES = 4096
-
-export interface RoutingFailoverRule {
-  pattern: string
-  status_codes: number[]
-}
-
-export interface RoutingFailoverRules {
-  success_failover_patterns: RoutingFailoverRule[]
-  error_stop_patterns: RoutingFailoverRule[]
-}
-
-export interface RoutingFailoverPolicy {
-  max_transfer_count: number
-  max_transfer_timeout_seconds: number
-  failover_rules: RoutingFailoverRules
-}
 
 export function normalizeRoutingFailoverPolicy(value?: Partial<RoutingFailoverPolicy>): RoutingFailoverPolicy {
   const rules = value?.failover_rules

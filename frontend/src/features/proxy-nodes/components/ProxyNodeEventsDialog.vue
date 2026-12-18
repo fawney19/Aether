@@ -71,7 +71,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Badge, Button, Dialog } from '@/components/ui'
-import type { ProxyNode, ProxyNodeEvent } from '@/api/proxy-nodes'
+import type { ProxyNode, ProxyNodeEvent } from '@/api/proxyNodes'
 import { useI18n } from '@/i18n'
 import {
   formatProxyNodeNumber,
@@ -79,7 +79,7 @@ import {
   proxyNodeEventDetail,
   proxyNodeEventTypeLabel,
   proxyNodeEventTypeVariant,
-} from './proxy-node-display'
+} from '../utils/proxyNodeDisplay'
 
 const props = defineProps<{
   open: boolean

@@ -376,9 +376,9 @@ import {
   getGlobalModel,
   listGlobalModels,
   type GlobalModelResponse,
-} from '@/api/global-models'
+} from '@/api/globalModels'
 import TieredPricingEditor from '@/features/models/components/TieredPricingEditor.vue'
-import { tieredPricingHasImageOutputPricing } from '@/features/models/utils/tiered-pricing'
+import { tieredPricingHasImageOutputPricing } from '@/features/models/utils/tieredPricing'
 import type {
   Model,
   ProviderTieredPricingConfig,
@@ -390,7 +390,7 @@ import {
   buildProviderModelUpdatePayload,
   mergeProviderTieredPricingForEditing,
   modelSupportsEmbedding,
-} from './provider-model-form-helpers'
+} from '../utils/providerModelFormHelpers'
 
 interface Props {
   open: boolean

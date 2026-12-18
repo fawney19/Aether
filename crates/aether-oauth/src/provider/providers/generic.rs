@@ -1,8 +1,8 @@
-use crate::core::{
+use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::{
     current_unix_secs, redacted_oauth_error_body_excerpt, OAuthAuthorizeResponse, OAuthError,
     OAuthTokenSet,
 };
-use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
 use crate::provider::ProviderOAuthAdapter;
 use crate::provider::{
     ProviderOAuthAccount, ProviderOAuthAccountState, ProviderOAuthCapabilities,
@@ -959,8 +959,8 @@ mod tests {
         ANTIGRAVITY_OAUTH_CLIENT_SECRET_ENV, CODEX_IDENTITY_FINGERPRINT_FIELD,
         GEMINI_CLI_OAUTH_CLIENT_SECRET_ENV,
     };
-    use crate::core::OAuthError;
     use crate::network::{OAuthHttpExecutor, OAuthHttpRequest, OAuthHttpResponse};
+    use crate::protocol::OAuthError;
     use crate::provider::ProviderOAuthAdapter;
     use crate::provider::{ProviderOAuthAccount, ProviderOAuthTransportContext};
     use async_trait::async_trait;
@@ -1202,7 +1202,7 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             *self.seen_request.lock().expect("mutex should lock") = Some(request);
             Ok(OAuthHttpResponse {
                 status_code: 200,

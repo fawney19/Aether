@@ -118,6 +118,12 @@ WHERE version=20260919000000;
             20261007000000,
             20261008000000,
             20261009000000,
+            20261214000000,
+            20261214000100,
+            20261214000200,
+            20261214000300,
+            20261214000400,
+            20261214000500,
         ]
     );
     assert_eq!(
@@ -204,7 +210,7 @@ WHERE version=20260919000000;
     .await
     .unwrap();
     assert_eq!(written, (2, 2, 4));
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     assert_eq!(
         repo.rebuild_overview_buckets(chrono::Utc::now() + chrono::Duration::days(1), 8)
             .await

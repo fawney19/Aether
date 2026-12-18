@@ -436,7 +436,7 @@ mod tests {
 
     #[tokio::test]
     async fn restarts_worker_after_redis_renew_error_when_backend_recovers() {
-        let Ok(mut server) = aether_test_support::ManagedRedisServer::start().await else {
+        let Ok(mut server) = aether_testing_support::ManagedRedisServer::start().await else {
             return;
         };
         let redis_config = aether_runtime_state::RedisClientConfig {
@@ -497,7 +497,7 @@ mod tests {
 
     #[tokio::test]
     async fn redis_backend_allows_only_one_owner_when_available() {
-        let Ok(server) = aether_test_support::ManagedRedisServer::start().await else {
+        let Ok(server) = aether_testing_support::ManagedRedisServer::start().await else {
             return;
         };
         let config = aether_runtime_state::RedisClientConfig {

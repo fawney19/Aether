@@ -50,7 +50,7 @@
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui'
 import { ShieldCheck } from 'lucide-vue-next'
 import { useI18n } from '@/i18n'
-import type { UserBatchQuotaMode } from './user-management-types'
+import type { UserBatchQuotaMode } from '../types'
 
 defineProps<{
   modelValue: UserBatchQuotaMode

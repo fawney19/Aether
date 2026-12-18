@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aether_loadtools::{
+use aether_testing_loadtools::{
     fetch_prometheus_samples, find_metric_value_u64, run_http_load_probe_with_options,
     HttpLoadProbeConfig, HttpLoadProbeOptions, HttpLoadProbeResponseMode, HttpLoadProbeResult,
     PrometheusSample,
@@ -3045,7 +3045,7 @@ fn metric_name_matches(actual: &str, expected: &str) -> bool {
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-loadtools --bin gateway_pressure_probe -- --url <URL> --metrics-url <URL> --requests <N> --concurrency <N> [--warmup-url <URL>] [--warmup-connections N] [--method GET] [--timeout-ms 30000] [--connect-timeout-ms 10000] [--client-shards 1] [--pool-max-idle-per-host N] [--start-ramp-ms 0] [--first-body-hold-ms 0] [--http1-only | --http2-prior-knowledge] [--sample-interval-ms 500] [--settle-after-ms 10000] [-H 'Name: value'] [--api-key-file path | --api-key-list-file path] [--body JSON | --body-file path] [--response-mode headers|first-body-byte|full] [--require-sse-done] [--output /tmp/gateway_pressure.json]"
+        "usage: cargo run -p aether-testing-loadtools --bin gateway_pressure_probe -- --url <URL> --metrics-url <URL> --requests <N> --concurrency <N> [--warmup-url <URL>] [--warmup-connections N] [--method GET] [--timeout-ms 30000] [--connect-timeout-ms 10000] [--client-shards 1] [--pool-max-idle-per-host N] [--start-ramp-ms 0] [--first-body-hold-ms 0] [--http1-only | --http2-prior-knowledge] [--sample-interval-ms 500] [--settle-after-ms 10000] [-H 'Name: value'] [--api-key-file path | --api-key-list-file path] [--body JSON | --body-file path] [--response-mode headers|first-body-byte|full] [--require-sse-done] [--output /tmp/gateway_pressure.json]"
     );
 }
 

@@ -2,6 +2,14 @@ use serde_json::Value;
 
 pub const UPSTREAM_IS_STREAM_KEY: &str = "upstream_is_stream";
 
+pub fn normalize_provider_service_tier(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.is_empty() || value.len() > 64 {
+        return None;
+    }
+    Some(value.to_ascii_lowercase())
+}
+
 pub fn resolve_openai_prompt_cache_ttl_minutes(
     provider_api_format: &str,
     provider_model: &str,

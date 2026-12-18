@@ -11,7 +11,8 @@
 import { computed } from 'vue'
 
 import RoutingModelPolicyEditor from './RoutingModelPolicyEditor.vue'
-import { normalizeRoutingGroupConfig, type RoutingGroupConfig, type RoutingModelPolicy } from '../utils/routingPolicy'
+import type { RoutingGroupConfig, RoutingModelPolicy } from '@/types/routing'
+import { normalizeRoutingGroupConfig } from '../utils/routingPolicy'
 
 const props = defineProps<{
   config: RoutingGroupConfig

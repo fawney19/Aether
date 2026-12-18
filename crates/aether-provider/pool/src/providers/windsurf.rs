@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use aether_data_contracts::repository::provider_catalog::{
+use aether_provider_catalog::repository::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
 };
-use aether_pool_core::PoolSchedulingPreset;
+use aether_scheduling_pool::PoolSchedulingPreset;
 use serde_json::{json, Map, Value};
 
 use crate::capability::ProviderPoolCapabilities;
@@ -228,7 +228,7 @@ pub(crate) fn windsurf_quota_exhausted_from_bucket(bucket: &Map<String, Value>) 
 #[cfg(test)]
 mod tests {
     use super::{windsurf_quota_exhausted_from_bucket, windsurf_quota_snapshot_hard_exhausted};
-    use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey;
+    use aether_provider_catalog::repository::StoredProviderCatalogKey;
     use serde_json::json;
 
     fn sample_key_with_quota(code: &str, exhausted: bool) -> StoredProviderCatalogKey {

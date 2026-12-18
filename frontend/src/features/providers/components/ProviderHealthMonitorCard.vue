@@ -18,14 +18,14 @@ import { useI18n } from '@/i18n'
 
 import { Server } from 'lucide-vue-next'
 import HealthMonitorSection from './HealthMonitorSection.vue'
-import type { HealthMonitorSectionData } from './health-monitor-utils'
+import type { HealthMonitorSectionData } from '../utils/healthMonitorUtils'
 import { getProviderStatusMonitor } from '@/api/endpoints/health'
 import type { ProviderStatusMonitor } from '@/api/endpoints/types'
 import {
   formatCompactNumber,
   type HealthMonitorDetailTarget,
   type HealthMonitorSectionSummary,
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 withDefaults(defineProps<{
   title?: string

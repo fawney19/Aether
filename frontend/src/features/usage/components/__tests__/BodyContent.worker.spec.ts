@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, shallowRef, type App } from 'vue'
-import JsonContent from '../RequestDetailDrawer/JsonContent.vue'
-import BodyConversationContent from '../RequestDetailDrawer/BodyConversationContent.vue'
-import { BodyDocumentEngine } from '../../utils/body-document-engine'
-import type { BodyDocument } from '../../utils/body-document'
-import type { BodyJsonOptions } from '../../utils/body-document-protocol'
+import JsonContent from '../request-detail-drawer/JsonContent.vue'
+import BodyConversationContent from '../request-detail-drawer/BodyConversationContent.vue'
+import { BodyDocumentEngine } from '../../utils/bodyDocumentEngine'
+import type { BodyDocument } from '../../utils/bodyDocument'
+import type { BodyJsonOptions } from '../../utils/bodyDocumentProtocol'
 
 const apps: Array<{ app: App, root: HTMLElement }> = []
 afterEach(() => { for (const { app, root } of apps.splice(0)) { app.unmount(); root.remove() } })

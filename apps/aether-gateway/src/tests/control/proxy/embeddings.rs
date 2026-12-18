@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use aether_contracts::{ExecutionPlan, ExecutionResult, ResponseBody};
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
 use base64::Engine as _;
 use http::StatusCode;
 use serde_json::json;
@@ -14,7 +14,7 @@ use super::super::{
     start_server, AppState, GatewayDataState, InMemoryAuthApiKeySnapshotRepository,
     InMemoryProviderCatalogReadRepository, Json, Router,
 };
-use crate::constants::{
+use crate::api::constants::{
     CONTROL_ENDPOINT_SIGNATURE_HEADER, CONTROL_EXECUTION_RUNTIME_HEADER,
     CONTROL_ROUTE_FAMILY_HEADER, CONTROL_ROUTE_KIND_HEADER, EXECUTION_PATH_HEADER,
     EXECUTION_PATH_LOCAL_AUTH_DENIED,

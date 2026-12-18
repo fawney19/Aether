@@ -16,7 +16,7 @@ import {
   getModelsDevList,
   refreshModelsDevList,
   updateExternalModelsAccessConfig,
-} from '@/api/models-dev'
+} from '@/api/modelsDev'
 
 beforeEach(() => {
   clearModelsDevCache()

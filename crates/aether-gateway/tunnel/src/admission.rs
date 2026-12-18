@@ -1,4 +1,4 @@
-use aether_admission_core::{
+use aether_admission::{
     AdmissionDecision, AdmissionPolicy, AdmissionRejectReason, AdmissionRequest,
     DefaultAdmissionPolicy, ResourceClass,
 };
@@ -66,7 +66,7 @@ const fn resource_class(class: TunnelAdmissionClass) -> ResourceClass {
 #[cfg(test)]
 mod tests {
     use super::{TunnelAdmissionClass, TunnelAdmissionPolicy, TunnelAdmissionRequest};
-    use aether_admission_core::{AdmissionDecision, AdmissionRejectReason, DbClass};
+    use aether_admission::{AdmissionDecision, AdmissionRejectReason, DbClass};
 
     use crate::DEFAULT_TUNNEL_PROBE_BODY_LIMIT_BYTES;
 

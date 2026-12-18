@@ -8,7 +8,11 @@ use aether_data_contracts::DataLayerError;
 use chrono::{DateTime, TimeZone, Timelike, Utc};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn metadata<'a>(row: &'a StoredRequestUsageAudit, group: &str, field: &str) -> Option<&'a str> {
+pub(super) fn metadata<'a>(
+    row: &'a StoredRequestUsageAudit,
+    group: &str,
+    field: &str,
+) -> Option<&'a str> {
     row.request_metadata
         .as_ref()?
         .get(group)?
@@ -52,7 +56,7 @@ pub(super) fn attribution(
         _ => "unknown",
     }
 }
-fn available(row: &StoredRequestUsageAudit, key: &str) -> bool {
+pub(super) fn available(row: &StoredRequestUsageAudit, key: &str) -> bool {
     row.request_metadata
         .as_ref()
         .and_then(|metadata| metadata.get(key))
@@ -81,7 +85,7 @@ fn provider_display_label(
         .or_else(|| Some(id.to_owned()))
 }
 // The legacy audit contract stores epoch seconds despite its historical field name.
-fn usage_started_ms(row: &StoredRequestUsageAudit) -> u64 {
+pub(super) fn usage_started_ms(row: &StoredRequestUsageAudit) -> u64 {
     row.created_at_unix_ms.saturating_mul(1000)
 }
 
@@ -102,12 +106,21 @@ fn amount_units(value: &Option<String>) -> Option<i128> {
     )
 }
 
-fn apply_allocations(
+pub(super) fn apply_allocations(
     metrics: &mut UsageAnalyticsMetrics,
     rows: &[&StoredRequestUsageAudit],
     allocations: &BTreeMap<String, UsageAnalyticsAllocation>,
 ) {
-    let selected = rows
+    apply_reporting_allocations(metrics, rows, rows, allocations);
+}
+
+pub(super) fn apply_reporting_allocations(
+    metrics: &mut UsageAnalyticsMetrics,
+    allocated_rows: &[&StoredRequestUsageAudit],
+    priced_rows: &[&StoredRequestUsageAudit],
+    allocations: &BTreeMap<String, UsageAnalyticsAllocation>,
+) {
+    let selected = allocated_rows
         .iter()
         .filter_map(|row| allocations.get(&row.request_id))
         .collect::<Vec<_>>();
@@ -138,7 +151,7 @@ fn apply_allocations(
     metrics.wallet_recharge_debit_amount = sum(&selected, |a| &a.wallet_recharge_debit_amount);
     metrics.wallet_gift_debit_amount = sum(&selected, |a| &a.wallet_gift_debit_amount);
     metrics.wallet_overdraft_amount = sum(&selected, |a| &a.wallet_overdraft_amount);
-    let priced = rows
+    let priced = priced_rows
         .iter()
         .filter(|row| {
             available(row, USAGE_AVAILABLE_METADATA_KEY)
@@ -155,7 +168,7 @@ fn apply_allocations(
         .filter(|allocation| allocation.cache_estimated_full_cost_amount.is_some())
         .count() as u64;
 }
-fn decimal_sum(
+pub(super) fn decimal_sum(
     rows: &[&StoredRequestUsageAudit],
     value: impl Fn(&StoredRequestUsageAudit) -> Option<f64>,
 ) -> Option<String> {
@@ -180,7 +193,7 @@ fn decimal_sum(
         ))
     }
 }
-fn metrics(
+pub(super) fn metrics(
     rows: &[&StoredRequestUsageAudit],
     slow: u64,
     keys: &BTreeMap<String, bool>,

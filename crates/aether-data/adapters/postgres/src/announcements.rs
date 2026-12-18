@@ -61,17 +61,20 @@ LIMIT $3
 "#;
 
 const LIST_USER_ANNOUNCEMENTS_SQL: &str = r#"
-WITH visible AS MATERIALIZED (
+WITH candidates AS (
+  SELECT a.*, (a.is_active = TRUE
+    AND (a.start_time IS NULL OR a.start_time <= TO_TIMESTAMP($2::double precision))
+    AND (a.end_time IS NULL OR a.end_time >= TO_TIMESTAMP($2::double precision))) AS published
+  FROM announcements a
+), visible AS MATERIALIZED (
   SELECT a.*, EXISTS (
     SELECT 1 FROM announcement_reads r WHERE r.user_id = $1 AND r.announcement_id = a.id
   ) AS is_read
-  FROM announcements a
-  WHERE a.is_active = TRUE
-    AND (a.start_time IS NULL OR a.start_time <= TO_TIMESTAMP($2::double precision))
-    AND (a.end_time IS NULL OR a.end_time >= TO_TIMESTAMP($2::double precision))
+  FROM candidates a
+  WHERE a.published OR ($6 AND NOT $3)
 ), counts AS (
   SELECT count(*) FILTER (WHERE NOT $3 OR NOT is_read)::bigint AS total,
-         count(*) FILTER (WHERE NOT is_read)::bigint AS unread_count
+         count(*) FILTER (WHERE published AND NOT is_read)::bigint AS unread_count
   FROM visible
 )
 SELECT
@@ -317,6 +320,7 @@ impl AnnouncementReadRepository for SqlxAnnouncementReadRepository {
             .bind(query.unread_only)
             .bind(query.limit as i64)
             .bind(query.offset as i64)
+            .bind(query.include_unpublished)
             .fetch_all(&self.pool)
             .await
             .map_postgres_err()?;
@@ -536,6 +540,7 @@ mod tests {
             .await
             .unwrap();
         let mut query = UserAnnouncementListQuery {
+            include_unpublished: false,
             unread_only: false,
             offset: 0,
             limit: 1,
@@ -548,6 +553,19 @@ mod tests {
         assert_eq!((first.total, first.unread_count), (3, 2));
         assert_eq!(first.items[0].announcement.id, "pinned");
         assert!(first.items[0].is_read);
+        let listing = repository
+            .list_user_announcements(
+                "reader",
+                &UserAnnouncementListQuery {
+                    include_unpublished: true,
+                    limit: 10,
+                    ..query.clone()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!((listing.total, listing.unread_count), (6, 2));
+        assert!(listing.items.iter().any(|row| !row.announcement.is_active));
         query.unread_only = true;
         query.offset = 1;
         let second = repository

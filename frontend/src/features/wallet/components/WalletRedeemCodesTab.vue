@@ -355,7 +355,7 @@ import {
   adminPaymentsApi,
   type RedeemCodeBatch,
   type RedeemCodeRecord,
-} from '@/api/admin-payments'
+} from '@/api/adminPayments'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'

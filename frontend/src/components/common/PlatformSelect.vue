@@ -62,7 +62,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, ChevronDown } from 'lucide-vue-next'
-import { defaultPlatformOptions, type PlatformOption } from '@/config/platform-presets'
+import { defaultPlatformOptions, type PlatformOption } from '@/config/platformPresets'
 import { useI18n } from '@/i18n'
 
 const props = defineProps<{

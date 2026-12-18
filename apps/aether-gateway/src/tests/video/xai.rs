@@ -1,12 +1,12 @@
 use super::*;
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
 use aether_data_contracts::repository::candidate_selection::{
     StoredMinimalCandidateSelectionRow, StoredProviderModelMapping,
 };
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -90,7 +90,7 @@ async fn xai_video_native_and_compatibility_http_lifecycle_postgres() {
     let configured_database_url = std::env::var("AETHER_TEST_DATABASE_URL").ok();
     let managed_database = if configured_database_url.is_none() {
         Some(
-            aether_testkit::ManagedPostgresServer::start()
+            aether_testing_harness::ManagedPostgresServer::start()
                 .await
                 .expect("temporary PostgreSQL should start"),
         )
@@ -109,7 +109,7 @@ async fn xai_video_native_and_compatibility_http_lifecycle_postgres() {
         .connect(&database_url)
         .await
         .expect("test database should connect");
-    aether_data::driver::postgres::run_migrations(&pool)
+    aether_data_runtime::driver::postgres::run_migrations(&pool)
         .await
         .expect("test database should migrate");
     // Preserve the production column constraints and unique indexes while isolating test rows.
@@ -117,8 +117,9 @@ async fn xai_video_native_and_compatibility_http_lifecycle_postgres() {
         .execute(&pool)
         .await
         .expect("isolated video task table should be created");
-    let repository =
-        Arc::new(aether_data::repository::video_tasks::SqlxVideoTaskRepository::new(pool.clone()));
+    let repository = Arc::new(
+        aether_data_runtime::repository::video_tasks::SqlxVideoTaskRepository::new(pool.clone()),
+    );
     Box::pin(assert_xai_video_http_lifecycle(repository)).await;
     pool.close().await;
 }

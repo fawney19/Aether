@@ -7,5 +7,5 @@
  */
 
 export * from './types'
-export * from './schema-utils'
-export { executeFieldHook } from './field-hooks'
+export * from './schemaUtils'
+export { executeFieldHook } from './fieldHooks'

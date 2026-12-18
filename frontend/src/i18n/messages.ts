@@ -1,11 +1,12 @@
-import { userMessages } from './user-messages'
-import { providerMessages } from './provider-messages'
-import { uiMessages } from './ui-messages'
-import { feedbackMessages } from './feedback-messages'
+import { userMessages } from '@/i18n/userMessages'
+import { providerMessages } from '@/i18n/providerMessages'
+import { zhCnUi } from '@/i18n/ui/zhCn'
+import { enUsUi } from '@/i18n/ui/enUs'
+import { feedbackMessages } from '@/i18n/feedbackMessages'
 
 export const messages = {
   'zh-CN': {
-    ...uiMessages['zh-CN'],
+    ...zhCnUi,
     ...feedbackMessages['zh-CN'],
     ...providerMessages['zh-CN'],
     ...userMessages['zh-CN'],
@@ -325,6 +326,7 @@ export const messages = {
     'vscodex.devices.refresh': '刷新设备',
     'vscodex.devices.loading': '正在加载设备...',
     'vscodex.devices.loadFailed': '无法加载设备，请检查网络后重试。',
+    'vscodex.devices.unavailable': 'VS Codex 远程服务暂不可用。请稍后重试，或联系管理员检查服务配置。',
     'vscodex.devices.emptyTitle': '尚未连接设备',
     'vscodex.devices.emptyDescription': '安装 aether-vscodex 插件后，在 VS Code 命令面板运行“Codex Remote: Pair with Aether”连接此账户。',
     'vscodex.devices.checkConnection': '检查连接',
@@ -397,6 +399,7 @@ export const messages = {
     'stats.column.name': '名称',
     'stats.column.members': '成员',
     'nav.costAnalysis': '成本分析',
+    'nav.daily': '每日洞察',
     'nav.performanceAnalysis': '性能分析',
     'nav.userManagement': '用户管理',
     'nav.providers': '提供商',
@@ -502,7 +505,7 @@ export const messages = {
     'breadcrumb.routingConfig': '调度策略配置',
   },
   'en-US': {
-    ...uiMessages['en-US'],
+    ...enUsUi,
     ...feedbackMessages['en-US'],
     ...providerMessages['en-US'],
     ...userMessages['en-US'],
@@ -822,6 +825,7 @@ export const messages = {
     'vscodex.devices.refresh': 'Refresh devices',
     'vscodex.devices.loading': 'Loading devices...',
     'vscodex.devices.loadFailed': 'Devices could not be loaded. Check your connection and retry.',
+    'vscodex.devices.unavailable': 'The VS Codex remote service is unavailable. Try again later or ask an administrator to check the service configuration.',
     'vscodex.devices.emptyTitle': 'No connected devices',
     'vscodex.devices.emptyDescription': 'After installing aether-vscodex, run “Codex Remote: Pair with Aether” from the VS Code Command Palette to connect this account.',
     'vscodex.devices.checkConnection': 'Check connection',
@@ -894,6 +898,7 @@ export const messages = {
     'stats.column.name': 'Name',
     'stats.column.members': 'Members',
     'nav.costAnalysis': 'Cost analysis',
+    'nav.daily': 'Daily insights',
     'nav.performanceAnalysis': 'Performance analysis',
     'nav.userManagement': 'Users',
     'nav.providers': 'Providers',

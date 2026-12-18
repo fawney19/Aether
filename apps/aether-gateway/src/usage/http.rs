@@ -7,8 +7,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::{AppState, GatewayError};
-use aether_data::repository::audit::RequestAuditBundle;
 use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
+use aether_data_runtime::repository::audit::RequestAuditBundle;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct GetRequestAuditBundleQuery {

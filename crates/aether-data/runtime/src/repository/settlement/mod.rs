@@ -1,7 +1,7 @@
 mod memory;
-pub use aether_data_contracts::repository::settlement::*;
 #[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxSettlementRepository;
+pub use aether_data_adapters_postgres::SqlxSettlementRepository;
+pub use aether_data_contracts::repository::settlement::*;
 pub use memory::InMemorySettlementRepository;
 
 #[cfg(test)]

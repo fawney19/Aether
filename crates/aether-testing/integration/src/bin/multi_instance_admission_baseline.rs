@@ -8,7 +8,7 @@ use aether_contracts::{ExecutionPlan, ExecutionTimeouts, RequestBody};
 use aether_runtime_state::{
     RedisClientConfig, RuntimeSemaphore, RuntimeSemaphoreConfig, RuntimeState,
 };
-use aether_testkit::{
+use aether_testing_harness::{
     init_test_runtime_for, insert_tunnel_harness_auth_headers, run_multi_url_http_load_probe,
     BenchmarkRuntimeSampler, BenchmarkRuntimeSnapshot, ExecutionRuntimeHarness,
     ExecutionRuntimeHarnessConfig, GatewayHarness, GatewayHarnessConfig, HttpLoadProbeConfig,
@@ -95,7 +95,7 @@ struct WebSocketAdmissionProbeResult {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -701,6 +701,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin multi_instance_admission_baseline -- [--gateway-requests 200] [--gateway-concurrency 20] [--execution-runtime-requests 200] [--execution-runtime-concurrency 20] [--tunnel-attempts 40] [--tunnel-concurrency 10] [--tunnel-hold-ms 100] [--upstream-delay-ms 100] [--request-limit 8] [--tunnel-request-limit 4] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/multi_instance_admission_baseline.json]"
+        "usage: cargo run -p aether-testing-integration --bin multi_instance_admission_baseline -- [--gateway-requests 200] [--gateway-concurrency 20] [--execution-runtime-requests 200] [--execution-runtime-concurrency 20] [--tunnel-attempts 40] [--tunnel-concurrency 10] [--tunnel-hold-ms 100] [--upstream-delay-ms 100] [--request-limit 8] [--tunnel-request-limit 4] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/multi_instance_admission_baseline.json]"
     );
 }

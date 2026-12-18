@@ -196,49 +196,10 @@ impl GatewayUserSessionView {
 }
 
 #[cfg(test)]
-mod gateway_user_session_view_tests {
-    use super::GatewayUserSessionView;
-    use chrono::{Duration, Utc};
+mod gateway_user_session_view_tests;
 
-    fn session_with_rotation(rotated_at: chrono::DateTime<Utc>) -> GatewayUserSessionView {
-        GatewayUserSessionView::new(
-            "session-1".to_string(),
-            "user-1".to_string(),
-            "device-1".to_string(),
-            None,
-            GatewayUserSessionView::hash_refresh_token("current-token"),
-            Some(GatewayUserSessionView::hash_refresh_token("previous-token")),
-            Some(rotated_at),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        )
-        .expect("session should build")
-    }
-
-    #[test]
-    fn refresh_grace_rejects_future_rotation_timestamps() {
-        let now = Utc::now();
-        assert_eq!(
-            session_with_rotation(now - Duration::seconds(1))
-                .verify_refresh_token("previous-token", now),
-            (true, true)
-        );
-        assert_eq!(
-            session_with_rotation(now + Duration::milliseconds(1))
-                .verify_refresh_token("previous-token", now),
-            (false, false)
-        );
-    }
-}
-
-impl From<crate::data::state::StoredUserSessionRecord> for GatewayUserSessionView {
-    fn from(value: crate::data::state::StoredUserSessionRecord) -> Self {
+impl From<crate::data::repositories::StoredUserSessionRecord> for GatewayUserSessionView {
+    fn from(value: crate::data::repositories::StoredUserSessionRecord) -> Self {
         Self {
             id: value.id,
             user_id: value.user_id,
@@ -266,7 +227,7 @@ impl From<&GatewayUserSessionView> for GatewayUserSessionView {
     }
 }
 
-impl From<GatewayUserSessionView> for crate::data::state::StoredUserSessionRecord {
+impl From<GatewayUserSessionView> for crate::data::repositories::StoredUserSessionRecord {
     fn from(value: GatewayUserSessionView) -> Self {
         Self {
             id: value.id,
@@ -325,8 +286,8 @@ impl GatewayUserPreferenceView {
     }
 }
 
-impl From<crate::data::state::StoredUserPreferenceRecord> for GatewayUserPreferenceView {
-    fn from(value: crate::data::state::StoredUserPreferenceRecord) -> Self {
+impl From<crate::data::repositories::StoredUserPreferenceRecord> for GatewayUserPreferenceView {
+    fn from(value: crate::data::repositories::StoredUserPreferenceRecord) -> Self {
         Self {
             user_id: value.user_id,
             avatar_url: value.avatar_url,
@@ -350,7 +311,7 @@ impl From<&GatewayUserPreferenceView> for GatewayUserPreferenceView {
     }
 }
 
-impl From<GatewayUserPreferenceView> for crate::data::state::StoredUserPreferenceRecord {
+impl From<GatewayUserPreferenceView> for crate::data::repositories::StoredUserPreferenceRecord {
     fn from(value: GatewayUserPreferenceView) -> Self {
         Self {
             user_id: value.user_id,

@@ -1,20 +1,20 @@
 use std::sync::Arc;
 
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use axum::body::Body;
 use http::{HeaderMap, HeaderValue, Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 
 use super::super::super::{build_router_with_state, sample_endpoint, sample_provider, AppState};
-use crate::admin_api::{maybe_build_local_admin_response, AdminRouteRequest};
-use crate::audit::AdminAuditEvent;
-use crate::constants::{
+use crate::api::admin_api::{maybe_build_local_admin_response, AdminRouteRequest};
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
-use crate::control::resolve_public_request_context;
+use crate::api::control::resolve_public_request_context;
 use crate::data::GatewayDataState;
+use crate::observability::audit::AdminAuditEvent;
 use crate::tests::send_request;
 
 fn seeded_state() -> AppState {

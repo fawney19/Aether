@@ -1,0 +1,17 @@
+[package]
+name = "aether-scheduling-contracts"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Scheduling candidates, decision traces and pool score repository contracts"
+
+[dependencies]
+aether-ai-metadata.workspace = true
+aether-contracts.workspace = true
+aether-data-types.workspace = true
+aether-provider-catalog.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true

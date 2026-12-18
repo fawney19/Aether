@@ -50,6 +50,11 @@ export interface UpdateAnnouncementRequest {
 }
 
 export const announcementApi = {
+  async getManagementAnnouncements(params: { limit: number; offset: number }): Promise<AnnouncementListResponse> {
+    const response = await apiClient.get<AnnouncementListResponse>('/api/admin/announcements', { params })
+    return response.data
+  },
+
   async getUserAnnouncements(params?: {
     unread_only?: boolean
     limit?: number

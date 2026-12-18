@@ -329,7 +329,7 @@ import TableCell from '@/components/ui/table-cell.vue'
 import { formatTokens } from '@/utils/format'
 import ProcessingTierPricingSummary from './ProcessingTierPricingSummary.vue'
 
-import type { PublicGlobalModel } from '@/api/public-models'
+import type { PublicGlobalModel } from '@/api/publicModels'
 import type { TieredPricingConfig, PricingTier } from '@/api/endpoints/types'
 
 defineProps<Props>()

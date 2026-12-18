@@ -1,8 +1,8 @@
-use crate::data::state::{
+use crate::api::handlers::shared::{system_config_bool, REFERRAL_ENABLED_CONFIG_KEY};
+use crate::data::repositories::{
     ReferralRelationshipListQuery, ReferralRelationshipRecord, ReferralRewardConfig,
     ReferralRewardListQuery, ReferralRewardRecord, ReferralUserDashboard,
 };
-use crate::handlers::shared::{system_config_bool, REFERRAL_ENABLED_CONFIG_KEY};
 use crate::{AppState, GatewayError};
 use axum::http::StatusCode;
 use tracing::warn;
@@ -27,9 +27,9 @@ fn safe_referral_invalid_input_detail(detail: &str) -> &'static str {
     }
 }
 
-fn referral_data_error(err: aether_data::DataLayerError) -> GatewayError {
+fn referral_data_error(err: aether_data_runtime::DataLayerError) -> GatewayError {
     match err {
-        aether_data::DataLayerError::InvalidInput(detail) => {
+        aether_data_runtime::DataLayerError::InvalidInput(detail) => {
             let safe_detail = safe_referral_invalid_input_detail(&detail);
             if safe_detail == REFERRAL_INVALID_INPUT_FALLBACK {
                 warn!(
@@ -89,8 +89,8 @@ impl AppState {
         default_group_id: Option<&str>,
     ) -> Result<
         Option<(
-            aether_data::repository::users::StoredUserAuthRecord,
-            aether_data::repository::wallet::StoredWalletSnapshot,
+            aether_data_runtime::repository::users::StoredUserAuthRecord,
+            aether_data_runtime::repository::wallet::StoredWalletSnapshot,
             bool,
         )>,
         GatewayError,
@@ -237,7 +237,7 @@ impl AppState {
         Option<(
             Vec<ReferralRelationshipRecord>,
             u64,
-            crate::data::state::ReferralAdminStats,
+            crate::data::repositories::ReferralAdminStats,
         )>,
         GatewayError,
     > {
@@ -254,7 +254,7 @@ impl AppState {
         Option<(
             Vec<ReferralRewardRecord>,
             u64,
-            crate::data::state::ReferralAdminStats,
+            crate::data::repositories::ReferralAdminStats,
         )>,
         GatewayError,
     > {
@@ -291,7 +291,7 @@ impl AppState {
             referral_config_bool, referral_config_number, referral_config_string,
         };
         Ok(Some(serde_json::json!({"stats": stats,"rules":{
-            "available":crate::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE",true),
+            "available":crate::api::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE",true),
             "enabled":referral_config_bool(values.get("referral_enabled"),false),
             "reward_mode":referral_config_string(values.get("referral_reward_mode")).unwrap_or_else(||"percent".into()),
             "recharge_percent":referral_config_number(values.get("referral_recharge_percent")),
@@ -302,7 +302,7 @@ impl AppState {
     pub(crate) async fn referral_reward_detail(
         &self,
         reward_id: &str,
-    ) -> Result<Option<crate::data::state::ReferralRewardDetail>, GatewayError> {
+    ) -> Result<Option<crate::data::repositories::ReferralRewardDetail>, GatewayError> {
         self.data
             .referral_reward_detail(reward_id)
             .await
@@ -335,7 +335,7 @@ impl AppState {
 
     pub(crate) async fn apply_referral_rewards_for_paid_order(
         &self,
-        order: &aether_data::repository::wallet::StoredAdminPaymentOrder,
+        order: &aether_data_runtime::repository::wallet::StoredAdminPaymentOrder,
     ) -> Result<Vec<ReferralRewardRecord>, GatewayError> {
         self.data
             .settle_paid_order_referral_rewards(&order.id)
@@ -366,7 +366,7 @@ impl AppState {
 
     pub(crate) async fn reconcile_referral_rewards_once(
         &self,
-    ) -> Result<crate::data::state::ReferralReconciliationSummary, GatewayError> {
+    ) -> Result<crate::data::repositories::ReferralReconciliationSummary, GatewayError> {
         self.data
             .reconcile_referral_rewards_once(None)
             .await
@@ -375,44 +375,4 @@ impl AppState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{referral_data_error, REFERRAL_INVALID_INPUT_FALLBACK};
-
-    #[test]
-    fn referral_invalid_input_projection_allowlists_domain_messages() {
-        let known = super::referral_data_error(aether_data::DataLayerError::InvalidInput(
-            "邀请码无效".to_string(),
-        ));
-        match known {
-            crate::GatewayError::Client { message, .. } => assert_eq!(message, "邀请码无效"),
-            other => panic!("expected client error, got {other:?}"),
-        }
-
-        let secret = "database table referral_rewards row reward-secret has invalid wallet";
-        let unknown = referral_data_error(aether_data::DataLayerError::InvalidInput(
-            secret.to_string(),
-        ));
-        match unknown {
-            crate::GatewayError::Client { message, .. } => {
-                assert_eq!(message, REFERRAL_INVALID_INPUT_FALLBACK);
-                assert!(!message.contains("reward-secret"));
-                assert!(!message.contains("referral_rewards"));
-            }
-            other => panic!("expected client error, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn referral_void_race_is_a_safe_conflict() {
-        let error = referral_data_error(aether_data::DataLayerError::InvalidInput(
-            "返利状态已变化，请刷新后重试".to_string(),
-        ));
-        match error {
-            crate::GatewayError::Client { status, message } => {
-                assert_eq!(status, axum::http::StatusCode::CONFLICT);
-                assert_eq!(message, "返利状态已变化，请刷新后重试");
-            }
-            other => panic!("expected client error, got {other:?}"),
-        }
-    }
-}
+mod tests;

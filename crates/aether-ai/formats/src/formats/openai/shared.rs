@@ -139,7 +139,7 @@ pub fn map_openai_reasoning_effort_to_gemini_budget(value: &str) -> Option<u64> 
     map_openai_reasoning_effort_to_thinking_budget(value)
 }
 
-pub use aether_api_metadata::map_thinking_budget_to_openai_reasoning_effort;
+pub use aether_ai_metadata::map_thinking_budget_to_openai_reasoning_effort;
 
 pub fn extract_openai_reasoning_effort(request: &Map<String, Value>) -> Option<String> {
     request

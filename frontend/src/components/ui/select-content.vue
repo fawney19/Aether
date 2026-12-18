@@ -65,7 +65,7 @@ import { DIALOG_CONTEXT_KEY } from './dialog/context'
 import {
   SELECT_SEARCH_CONTEXT_KEY,
   type RegisteredSelectItem,
-} from './select-search-context'
+} from './selectSearchContext'
 import { matchesSearchQuery, preloadPinyin } from '@/utils/search'
 import { useI18n } from '@/i18n'
 

@@ -1,4 +1,4 @@
-pub use aether_data_contracts::DataLayerError;
+pub use aether_data_types::DataLayerError;
 
 pub(crate) fn redis_error(error: impl std::fmt::Display) -> DataLayerError {
     DataLayerError::redis(error)

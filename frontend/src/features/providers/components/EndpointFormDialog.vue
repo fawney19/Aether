@@ -661,12 +661,12 @@ import EndpointHeaderRuleRow from './EndpointHeaderRuleRow.vue'
 import EndpointBodyRuleRow from './EndpointBodyRuleRow.vue'
 import EndpointRulesRevealDialog from './EndpointRulesRevealDialog.vue'
 import ProxyNodeSelect from './ProxyNodeSelect.vue'
-import { getDefaultEndpointBaseUrl, getDefaultEndpointPath } from './endpoint-default-paths'
+import { getDefaultEndpointBaseUrl, getDefaultEndpointPath } from '../utils/endpointDefaultPaths'
 import {
   fixedEndpointUpstreamStreamPolicy,
   isWebSocketEndpointApiFormat,
-} from './endpoint-protocol-policy'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+} from '../utils/endpointProtocolPolicy'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import {
   createEndpoint,
   getDefaultBodyRules,
@@ -678,17 +678,17 @@ import {
   type BodyRule,
 } from '@/api/endpoints'
 import { adminApi } from '@/api/admin'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import {
   conditionEquals,
   conditionToEditable,
   createEmptyConditionLeaf,
   type EditableConditionNode,
   validateEditableCondition,
-} from './endpoint-rule-condition'
+} from '../utils/endpointRuleCondition'
 import {
   retainsEndpointSecret,
-} from './endpoint-secret-markers'
+} from '../utils/endpointSecretMarkers'
 import {
   RESPONSE_HEADER_RULES_CONFIG_KEY,
   RESPONSE_HEADER_RULES_CAMEL_CONFIG_KEY,
@@ -705,8 +705,8 @@ import {
   editableHeaderRulesChanged,
   rulesToHeaderRules,
   endpointConfigWithResponseHeaderRules,
-} from './endpoint-rule-editing'
-import type { EditableRule, BodyRuleAction, EditableBodyRule, BodyRuleEditableField } from './endpoint-rule-editing'
+} from '../utils/endpointRuleEditing'
+import type { EditableRule, BodyRuleAction, EditableBodyRule, BodyRuleEditableField } from '../utils/endpointRuleEditing'
 
 // 端点编辑状态（仅 URL、路径、规则，格式转换是直接保存的）
 interface EndpointEditState {

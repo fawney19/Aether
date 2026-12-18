@@ -5,7 +5,7 @@
     :aria-label="t('ui.providerSchedulingWorkspace')"
   >
     <div
-      v-if="groupTabs.length || (!loading && !loadingError)"
+      v-if="!customDirectory && (groupTabs.length || (!loading && !loadingError))"
       class="group-navigation -mt-2 mb-5 flex min-w-0 items-center gap-3"
     >
       <div
@@ -92,12 +92,12 @@
     </div>
     <div
       id="provider-group-panel"
-      :role="selectedValue ? 'tabpanel' : undefined"
-      :aria-labelledby="selectedValue ? `provider-group-tab-${selectedValue}` : undefined"
+      :role="selectedValue && !customDirectory ? 'tabpanel' : undefined"
+      :aria-labelledby="selectedValue && !customDirectory ? `provider-group-tab-${selectedValue}` : undefined"
       class="min-w-0"
     >
       <div
-        v-if="!draft"
+        v-if="!draft && !customDirectory"
         class="p-8 text-center"
       >
         <p class="text-sm text-muted-foreground">
@@ -116,7 +116,23 @@
         class="min-w-0"
         :aria-label="t('ui.providerDirectory')"
       >
-        <slot />
+        <slot
+          :groups="groupTabs"
+          :selected="selectedValue"
+          :change-group="changeGroup"
+          :create-group="openCreate"
+          :edit-group="openSettings"
+          :retry="refreshGroups"
+          :open-default="openDefault"
+          :save="saveDraft"
+          :discard="reloadCurrentGroup"
+          :enabled="draft?.enabled"
+          :busy="busy"
+          :dirty="draftDirty"
+          :saving="saving"
+          :failed="!!loadingError"
+          :mode="schedulingMode"
+        />
       </div>
     </div>
 
@@ -566,6 +582,13 @@ import { GitBranch, LayoutGrid, Plus, Save, Settings2, SlidersHorizontal, Star, 
 import { Button, Dialog, Input, Switch } from '@/components/ui'
 import { AlertDialog } from '@/components/common'
 import HelpHint from '@/components/common/HelpHint.vue'
+import type {
+  RoutingFailoverPolicy,
+  RoutingGroupConfig,
+  RoutingModelPolicy,
+  RoutingPriorityMode,
+  RoutingSchedulingMode,
+} from '@/types/routing'
 import {
   DEFAULT_STICKY_KEY_ATTEMPTS,
   DEFAULT_ROUTING_POLICY_MODEL,
@@ -574,23 +597,28 @@ import {
   MAX_STICKY_KEY_ATTEMPTS,
   parseStickyKeyAttempts,
   parseBillingMultiplier,
-  type RoutingModelPolicy,
-  type RoutingPriorityMode,
-  type RoutingSchedulingMode,
-  type RoutingGroupConfig,
 } from '@/features/routing/utils/routingPolicy'
 import RoutingFailoverPolicyEditor from '@/features/routing/components/RoutingFailoverPolicyEditor.vue'
 import RoutingSchedulingPolicyEditor from '@/features/routing/components/RoutingSchedulingPolicyEditor.vue'
 import { normalizeProviderSchedulingConfig } from '@/features/routing/utils/schedulingPolicies'
-import { normalizeRoutingFailoverPolicy, validateRoutingFailoverPolicy, type RoutingFailoverPolicy } from '@/features/routing/utils/routingFailover'
-import { createRoutingGroup, deleteRoutingGroup, listRoutingGroups, updateRoutingGroup, type RoutingGroupRecord } from '@/api/routing-profiles'
-import { getGlobalModels, type GlobalModelResponse } from '@/api/global-models'
+import { normalizeRoutingFailoverPolicy, validateRoutingFailoverPolicy } from '@/features/routing/utils/routingFailover'
+import { createRoutingGroup, deleteRoutingGroup, listRoutingGroups, updateRoutingGroup, type RoutingGroupRecord } from '@/api/routingProfiles'
+import { getGlobalModels, type GlobalModelResponse } from '@/api/globalModels'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/composables/useConfirm'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
 
-withDefaults(defineProps<{ providerRevision?: number }>(), { providerRevision: 0 })
+const props = withDefaults(defineProps<{
+  providerRevision?: number
+  customDirectory?: boolean
+  readOnly?: boolean
+}>(), { providerRevision: 0 })
+
+function openDefault() { openGroup(defaultGroupId.value) }
+function openSettings() {
+  if (draft.value?.id && !props.readOnly && !busy.value) settingsOpen.value = true
+}
 
 const emit = defineEmits<{
   'inspect-provider': [providerId: string]
@@ -773,7 +801,7 @@ function selectGroup(group: RoutingGroupRecord, preserveSelection = false): void
 }
 
 function openCreate(): void {
-  if (busy.value || isNewDraft.value) return
+  if (props.readOnly || busy.value || isNewDraft.value) return
   openGroup('new')
 }
 
@@ -799,6 +827,11 @@ function clearDraft(): void {
 
 function syncRouteState(): void {
   if (loading.value) return
+  if (routeGroupId.value === 'new' && props.readOnly) {
+    if (defaultGroupId.value) openDefault()
+    else clearDraft()
+    return
+  }
   if (routeGroupId.value === 'new') {
     if (!isNewDraft.value) startNewDraft()
     return
@@ -964,7 +997,7 @@ async function loadGlobalModels(options: { cacheTtlMs?: number } = {}): Promise<
 }
 
 async function saveDraft(): Promise<boolean> {
-  if (!draft.value || busy.value) return false
+  if (props.readOnly || !draft.value || busy.value) return false
   const name = draft.value.name.trim()
   if (!name) {
     settingsOpen.value = true

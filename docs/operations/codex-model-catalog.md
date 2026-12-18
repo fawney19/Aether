@@ -2,7 +2,7 @@
 
 `GET /codex/models` 返回随 Aether 发布的完整官方 Codex 模型目录。该入口使用现有 Aether API Key 鉴权及 `openai:responses` 格式权限，响应为 `application/json`。
 
-目录直接来自仓库中的 `apps/aether-gateway/src/handlers/public/support/models/codex_models.json`。请求不依赖上游账号在线状态或候选模型查询，也不按 Aether 模型映射裁剪或改写元数据。实际推理请求仍执行原有模型权限与路由规则。
+目录直接来自仓库中的 `apps/aether-gateway/src/api/handlers/public/support/models/codex_models.json`。请求不依赖上游账号在线状态或候选模型查询，也不按 Aether 模型映射裁剪或改写元数据。实际推理请求仍执行原有模型权限与路由规则。
 
 ## 客户端版本
 

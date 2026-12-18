@@ -94,6 +94,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label } 
 import { useI18n } from '@/i18n'
 import type { ProviderType } from '@/api/endpoints/types'
 import { listProviderPlugins, type InstalledPluginVersion, type ProviderPlugin } from '@/api/providerPlugins'
+import { pluginProviderType } from '../utils/pluginCompatibility'
 import { parseApiError } from '@/utils/errorParser'
 
 const props = defineProps<{ fixedType?: ProviderType }>()
@@ -118,21 +119,6 @@ const builtinLabels = computed(() => ({
 }) satisfies Record<ProviderType, string>)
 const builtinTypes = computed(() => props.fixedType ? [props.fixedType] : Object.keys(builtinLabels.value) as ProviderType[])
 
-function pluginProviderType(id: string, release: InstalledPluginVersion): ProviderType | undefined {
-  const supportsResponses = release.formats.includes('openai:responses')
-  if (release.kind == null && release.provider_type == null) {
-    return id === 'codex' && supportsResponses ? 'codex' : 'custom'
-  }
-  if (release.kind !== 'provider') return
-  const profile = release.provider_type === 'codex' ? 'codex_oauth' : 'api_key'
-  if (release.auth && release.auth.profile !== profile) return
-  const caps = release.capabilities
-  if (caps && (!caps.stream || caps.websocket || caps.model_discovery || caps.quota_query)) return
-  if (release.provider_type === 'custom' || (release.provider_type === 'codex' && supportsResponses)) {
-    return release.provider_type
-  }
-}
-
 function pluginLabel(id: string, release: InstalledPluginVersion | undefined, state?: string) {
   const details = [release?.author, release?.version, state].filter(Boolean).join(' · ')
   return t('plugins.providerOption', { name: release?.name || id, details })
@@ -142,13 +128,10 @@ const pluginOptions = computed(() => plugins.value.flatMap(plugin => {
   const active = plugin.versions.find(v => v.version === plugin.active_version)
   // The active version defines the provider's configuration and receives its requests.
   // For inactive plugins show an installed version compatible with the current form.
-  const release = active ?? plugin.versions.find(v => {
-    const type = pluginProviderType(plugin.id, v)
-    return type && (!props.fixedType || type === props.fixedType)
-  })
+  const release = active ?? plugin.versions.find(v => pluginProviderType(plugin.id, v, props.fixedType))
   if (!release) return []
-  const type = pluginProviderType(plugin.id, release)
-  if (!type || (props.fixedType && type !== props.fixedType)) return []
+  const type = pluginProviderType(plugin.id, release, props.fixedType)
+  if (!type) return []
   const label = pluginLabel(plugin.id, release, active ? undefined : t('plugins.inactive'))
   return [{ id: plugin.id, type, active: !!active, label }]
 }))

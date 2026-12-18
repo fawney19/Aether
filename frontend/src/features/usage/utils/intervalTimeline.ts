@@ -1,5 +1,5 @@
 import { translate } from '@/i18n'
-import type { DateRangeParams } from '../types'
+import type { DateRangeParams } from '@/types/dateRange'
 
 // 请求间隔时间线按所选时间范围折算的小时窗口
 

@@ -29,7 +29,7 @@ const { t } = useI18n()
 import { ArrowLeft } from 'lucide-vue-next'
 import SiteBrand from '@/components/brand/SiteBrand.vue'
 import { useSiteInfo } from '@/composables/useSiteInfo'
-import HealthMonitorView from '@/features/health-monitor/HealthMonitorView.vue'
+import HealthMonitorView from '@/features/health-monitor/components/HealthMonitorView.vue'
 
 const { siteName } = useSiteInfo()
 

@@ -1,4 +1,4 @@
-use aether_scheduler_core::SchedulerRankingOutcome;
+use aether_scheduling_selection::SchedulerRankingOutcome;
 use async_trait::async_trait;
 use serde_json::Value;
 
@@ -367,8 +367,8 @@ mod tests {
         let ranking = SchedulerRankingOutcome {
             original_index: 1,
             ranking_index: 0,
-            priority_mode: aether_scheduler_core::SchedulerPriorityMode::Provider,
-            ranking_mode: aether_scheduler_core::SchedulerRankingMode::CacheAffinity,
+            priority_mode: aether_scheduling_selection::SchedulerPriorityMode::Provider,
+            ranking_mode: aether_scheduling_selection::SchedulerRankingMode::CacheAffinity,
             priority_slot: 3,
             promoted_by: Some("cached_affinity"),
             demoted_by: None,

@@ -174,19 +174,26 @@ impl SqlxUsageReadRepository {
             tx.rollback().await.map_postgres_err()?;
             return Ok(false);
         }
-        let revision: Option<i64> = sqlx::query_scalar("SELECT source_revision FROM stats_bucket_state WHERE projection_version='overview-v2' AND granularity=$1 AND bucket_start=$2")
-            .bind(granularity).bind(bucket).fetch_optional(&mut *tx).await.map_postgres_err()?;
-        let Some(revision) = revision else {
+        // During a rolling upgrade the overview queue can already be active
+        // while the later daily-insights migration is still pending. Check
+        // capability in this snapshot so the next rebuild can pick it up.
+        let state: Option<(i64, bool)> = sqlx::query_as(
+            r#"SELECT source_revision,
+                      granularity='hour' AND to_regclass('analytics_hourly_totals') IS NOT NULL
+               FROM stats_bucket_state
+               WHERE projection_version='overview-v2' AND granularity=$1 AND bucket_start=$2
+                 AND coverage_status <> 'unrecoverable'"#,
+        )
+        .bind(granularity)
+        .bind(bucket)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        let Some((revision, publish_insights)) = state else {
             // Another merger may be running, or a bounded batch has not reached this bucket yet.
             tx.rollback().await.map_postgres_err()?;
             return Ok(false);
         };
-        let lost: bool = sqlx::query_scalar("SELECT coverage_status='unrecoverable' FROM stats_bucket_state WHERE projection_version='overview-v2' AND granularity=$1 AND bucket_start=$2")
-            .bind(granularity).bind(bucket).fetch_one(&mut *tx).await.map_postgres_err()?;
-        if lost {
-            tx.rollback().await.map_postgres_err()?;
-            return Ok(false);
-        }
         sqlx::query(&format!(
             "DELETE FROM {table} WHERE projection_version='overview-v2' AND bucket_start=$1"
         ))
@@ -194,23 +201,46 @@ impl SqlxUsageReadRepository {
         .execute(&mut *tx)
         .await
         .map_postgres_err()?;
-        let sql = format!(
-            r#"INSERT INTO {table}(projection_version,bucket_start,dimensions,metrics)
-          SELECT 'overview-v2',$1,dimensions,to_jsonb(m) - 'dimensions'
-          FROM (SELECT dimensions, {} FROM (
+        let reporting = if publish_insights {
+            format!(", 1 AS daily_version, {}", super::insights::hourly_fields())
+        } else {
+            String::new()
+        };
+        let grouped = format!(
+            r#"SELECT dimensions, {}{reporting} FROM (
             SELECT *, jsonb_build_object('attribution_kind',attribution_kind,'actor_user_id',actor_user_id,
               'credential_owner_id',credential_owner_id,'api_key_id',api_key_id,'model',model,
               'provider_id',provider_id,'api_format',api_format,'request_type',request_type,'record_kind',record_kind) dimensions
             FROM usage_analytics_facts_v1 WHERE created_at >= $1 AND created_at < $2 AND record_kind <> 'session'
-          ) facts GROUP BY dimensions) m"#,
+          ) facts GROUP BY dimensions"#,
             analytics_additive_metrics_sql(5000)
         );
-        sqlx::query(&sql)
-            .bind(bucket)
-            .bind(bucket + duration)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
+        let insert = format!(
+            "INSERT INTO {table}(projection_version,bucket_start,dimensions,metrics)
+             SELECT 'overview-v2',$1,dimensions,to_jsonb(m) - 'dimensions' FROM grouped m"
+        );
+        // Both publications share the expensive fact scan and commit with
+        // the matching bucket state. Day buckets retain their original shape.
+        let sql = if publish_insights {
+            format!(
+                r#"WITH grouped AS MATERIALIZED ({grouped}), written AS ({insert})
+                   INSERT INTO analytics_hourly_totals(bucket_start,source_revision,metrics)
+                   SELECT $1,$3,to_jsonb(total) FROM (
+                     SELECT 1 AS daily_version, {} FROM grouped g
+                   ) total
+                   ON CONFLICT (bucket_start) DO UPDATE
+                     SET source_revision=EXCLUDED.source_revision,
+                         published_at=EXCLUDED.published_at, metrics=EXCLUDED.metrics"#,
+                super::insights::hourly_totals_sql()
+            )
+        } else {
+            format!("WITH grouped AS ({grouped}) {insert}")
+        };
+        let mut statement = sqlx::query(&sql).bind(bucket).bind(bucket + duration);
+        if publish_insights {
+            statement = statement.bind(revision);
+        }
+        statement.execute(&mut *tx).await.map_postgres_err()?;
         let published = sqlx::query("UPDATE stats_bucket_state SET built_revision=$3,coverage_status='complete',built_at=NOW(),last_error=NULL,last_failed_at=NULL WHERE projection_version='overview-v2' AND granularity=$1 AND bucket_start=$2 AND source_revision=$3")
             .bind(granularity).bind(bucket).bind(revision).execute(&mut *tx).await.map_postgres_err()?.rows_affected();
         if published != 1 {

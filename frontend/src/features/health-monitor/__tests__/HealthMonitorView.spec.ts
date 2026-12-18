@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
-import HealthMonitorView from '../HealthMonitorView.vue'
-import type { HealthMeta, PublicHealthObject } from '@/api/endpoints/health-v2'
+import HealthMonitorView from '../components/HealthMonitorView.vue'
+import type { HealthMeta, PublicHealthObject } from '@/api/endpoints/healthV2'
 import { getI18nLocale, setI18nLocale } from '@/i18n'
 
 const api = vi.hoisted(() => ({
@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   getUserHealthSummary: vi.fn(), getUserHealthObjects: vi.fn(), getUserHealthObject: vi.fn(),
   getHealthPublication: vi.fn(), saveHealthPublication: vi.fn(),
 }))
-vi.mock('@/api/endpoints/health-v2', () => api)
+vi.mock('@/api/endpoints/healthV2', () => api)
 vi.mock('@/components/ui/dialog/Dialog.vue', () => ({
   default: defineComponent({ props: { open: Boolean, title: String }, setup: (props, { slots }) => () => props.open ? h('section', [h('h2', props.title), slots.default?.()]) : null }),
 }))

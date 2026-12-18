@@ -37,8 +37,10 @@ mod overview_dirty_events;
 mod overview_fact_metadata;
 mod overview_migration_safety;
 mod policy_nulls;
+mod pool_scheduling;
 mod provider_expenses;
 mod scoped_provider_creation;
+mod settlement;
 mod user_preferences;
 
 /// A clean PostgreSQL database is bootstrapped from the schema snapshot first;
@@ -1604,6 +1606,12 @@ fn pending_migrations_from_applied_skips_versions_already_applied() {
             20261007000000,
             20261008000000,
             20261009000000,
+            20261214000000,
+            20261214000100,
+            20261214000200,
+            20261214000300,
+            20261214000400,
+            20261214000500,
         ]
     );
 }
@@ -1974,7 +1982,7 @@ VALUES ('overview-legacy-request', 'overview-legacy-request',
                 )
             );
         }
-        let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+        let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
         let target = chrono::DateTime::parse_from_rfc3339("2026-09-17T00:00:00Z")
             .unwrap()
             .with_timezone(&chrono::Utc);
@@ -2189,7 +2197,8 @@ INSERT INTO public.usage (
     .await
     .expect("usage fixture should be inserted");
 
-    let repository = aether_data_postgres::SqlxAuthApiKeySnapshotReadRepository::new(pool.clone());
+    let repository =
+        aether_data_adapters_postgres::SqlxAuthApiKeySnapshotReadRepository::new(pool.clone());
     assert!(repository
         .delete_user_api_key("request-candidate-user", "deleted-api-key")
         .await
@@ -2547,7 +2556,8 @@ INSERT INTO public.usage (
     .await
     .expect("deleted API key identity evidence should be inserted");
 
-    let repository = aether_data_postgres::SqlxAuthApiKeySnapshotReadRepository::new(pool.clone());
+    let repository =
+        aether_data_adapters_postgres::SqlxAuthApiKeySnapshotReadRepository::new(pool.clone());
     assert!(repository
         .delete_user_api_key("leaderboard-owner", "aggregate-deleted-key")
         .await
@@ -2995,7 +3005,7 @@ WHERE request_id = 'billing-facts-cache-create'
     .expect("legacy billing-facts total should be readable");
     assert_eq!(legacy_total, 77);
 
-    let repository = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repository = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     let totals = repository
         .summarize_total_tokens_by_api_key_ids(&["billing-facts-api-key".to_string()])
         .await
@@ -3045,6 +3055,31 @@ async fn postgres_migrations_repair_invalid_concurrent_indexes() {
             20260921020100,
             "ix_usage_analytics_actor_metadata",
             "public.usage",
+        ),
+        (
+            20261214000100,
+            "ix_stats_overview_hourly_owner",
+            "public.stats_overview_hourly",
+        ),
+        (
+            20261214000200,
+            "ix_pool_key_hash",
+            "public.provider_api_keys",
+        ),
+        (
+            20261214000300,
+            "ix_pool_key_lru",
+            "public.provider_api_keys",
+        ),
+        (
+            20261214000400,
+            "ix_pool_key_affinity",
+            "public.provider_api_keys",
+        ),
+        (
+            20261214000500,
+            "ix_pool_key_single",
+            "public.provider_api_keys",
         ),
     ] {
         query(&format!("DROP INDEX CONCURRENTLY public.{index_name}"))

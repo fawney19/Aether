@@ -1,4 +1,3 @@
-import { translate } from '@/i18n'
 /**
  * Claude API 格式解析器
  */
@@ -22,6 +21,8 @@ import {
 } from './types'
 import type { RenderResult, RenderBlock, BadgeRenderBlock } from './render'
 import {
+  defaultImageLabel,
+  formatToolResult,
   createTextBlock as createTextRenderBlock,
   createCollapsibleBlock,
   createCodeBlock,
@@ -41,6 +42,12 @@ type RawObject = Record<string, unknown>
  * Claude API 格式解析器
  */
 export class ClaudeParser implements ApiFormatParser {
+  constructor(private readonly imageLabel = defaultImageLabel) {}
+
+  withImageLabel(label: string) {
+    return new ClaudeParser(label)
+  }
+
   readonly format = 'claude' as const
   readonly displayName = 'Claude'
 
@@ -376,7 +383,7 @@ export class ClaudeParser implements ApiFormatParser {
   private parseImageBlock(block: RawObject): ContentBlock | null {
     const source = block.source as RawObject | undefined
     if (!source) {
-      return createImageBlock('base64', { alt: '[图片]' })
+      return createImageBlock('base64', { alt: this.imageLabel })
     }
 
     if (source.type === 'base64') {
@@ -393,7 +400,7 @@ export class ClaudeParser implements ApiFormatParser {
       })
     }
 
-    return createImageBlock('base64', { alt: '[图片]' })
+    return createImageBlock('base64', { alt: this.imageLabel })
   }
 
   /**
@@ -661,7 +668,7 @@ export class ClaudeParser implements ApiFormatParser {
       case 'tool_result': {
         const content = typeof block.content === 'string'
           ? block.content
-          : this.formatParsedToolResultContent(block.content)
+          : formatToolResult(block.content, this.imageLabel)
         return createToolResultRenderBlock(content, block.isError)
       }
 
@@ -688,7 +695,7 @@ export class ClaudeParser implements ApiFormatParser {
   private renderImageBlock(block: RawObject): RenderBlock | null {
     const source = block.source as RawObject | undefined
     if (!source) {
-      return createImageRenderBlock({ alt: '[图片]' })
+      return createImageRenderBlock({ alt: this.imageLabel })
     }
 
     if (source.type === 'base64') {
@@ -705,7 +712,7 @@ export class ClaudeParser implements ApiFormatParser {
       })
     }
 
-    return createImageRenderBlock({ alt: '[图片]' })
+    return createImageRenderBlock({ alt: this.imageLabel })
   }
 
   /**
@@ -803,7 +810,7 @@ export class ClaudeParser implements ApiFormatParser {
       return content
         .map((item: RawObject) => {
           if (item.type === 'text') return String(item.text || '')
-          if (item.type === 'image') return translate('ui.imagea71f445')
+          if (item.type === 'image') return this.imageLabel
           return ''
         })
         .filter(Boolean)
@@ -811,21 +818,6 @@ export class ClaudeParser implements ApiFormatParser {
     }
 
     return JSON.stringify(content, null, 2)
-  }
-
-  /**
-   * 格式化已解析的工具结果内容
-   */
-  private formatParsedToolResultContent(content: ContentBlock[]): string {
-    return content
-      .map(block => {
-        if (block.type === 'text') return block.text
-        if (block.type === 'image') return translate('ui.imagea71f445')
-        if (block.type === 'error') return `[错误: ${block.message}]`
-        return ''
-      })
-      .filter(Boolean)
-      .join('\n')
   }
 }
 

@@ -28,9 +28,11 @@ async fn gateway_exposes_only_user_module_status_with_canonical_referral_switch(
         assert_eq!(response.status(), StatusCode::OK);
         let payload: serde_json::Value = response.json().await.expect("json body should parse");
         let referral_available =
-            crate::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE", true);
-        let tokens_available =
-            crate::handlers::shared::module_available_from_env("MANAGEMENT_TOKENS_AVAILABLE", true);
+            crate::api::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE", true);
+        let tokens_available = crate::api::handlers::shared::module_available_from_env(
+            "MANAGEMENT_TOKENS_AVAILABLE",
+            true,
+        );
         let enabled = enabled.unwrap_or(false);
         assert_eq!(
             payload,
@@ -64,12 +66,12 @@ async fn gateway_referral_module_toggle_controls_user_status_and_actual_rewards(
     let (gateway_url, handle) = start_server(build_router_with_state(state.clone())).await;
     let client = reqwest::Client::new();
 
-    if !crate::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE", true) {
+    if !crate::api::handlers::shared::module_available_from_env("REFERRAL_AVAILABLE", true) {
         let response = client
             .put(format!(
                 "{gateway_url}/api/admin/modules/status/referral/enabled"
             ))
-            .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+            .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
             .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
             .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
             .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -87,7 +89,7 @@ async fn gateway_referral_module_toggle_controls_user_status_and_actual_rewards(
             .put(format!(
                 "{gateway_url}/api/admin/modules/status/referral/enabled"
             ))
-            .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+            .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
             .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
             .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
             .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -126,7 +128,7 @@ async fn gateway_referral_module_toggle_controls_user_status_and_actual_rewards(
 
         let response = client
             .get(format!("{gateway_url}/api/admin/modules/status/referral"))
-            .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+            .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
             .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
             .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
             .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

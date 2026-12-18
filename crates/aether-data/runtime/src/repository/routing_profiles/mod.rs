@@ -9,4 +9,4 @@ pub(crate) use aether_data_contracts::repository::routing_profiles::{
 pub use memory::InMemoryRoutingGroupRepository;
 
 #[cfg(feature = "postgres")]
-pub use aether_data_postgres::PostgresRoutingGroupRepository;
+pub use aether_data_adapters_postgres::PostgresRoutingGroupRepository;

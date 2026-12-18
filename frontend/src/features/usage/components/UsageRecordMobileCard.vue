@@ -2,6 +2,10 @@
   <div
     class="border-b border-border/40 px-3 py-2.5"
     :class="isAdmin ? 'cursor-pointer active:bg-muted/30 transition-colors' : ''"
+    :tabindex="isAdmin ? 0 : undefined"
+    :role="isAdmin ? 'button' : undefined"
+    @keydown.enter.self="isAdmin && $emit('showDetail', record.id)"
+    @keydown.space.self="isAdmin && ($event.preventDefault(), $emit('showDetail', record.id))"
     @click="isAdmin && $emit('showDetail', record.id)"
   >
     <!-- 第一行：模型 + 费用 -->
@@ -26,7 +30,7 @@
             variant="destructive"
             class="whitespace-nowrap text-[10px] px-1.5 h-4 leading-4 inline-flex items-center flex-shrink-0"
           >
-            {{ t('ui.failed28384d7') }}
+            {{ t('ui.failed28384d7') }} {{ recordFailureCode(record) }}
           </Badge>
           <Badge
             v-else-if="getDisplayStatus(record) === 'pending'"
@@ -91,10 +95,10 @@
     <!-- 第二行：时间 + API格式 -->
     <div class="mt-1.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3.5 text-muted-foreground">
       <span class="shrink-0 tabular-nums text-foreground whitespace-nowrap">
-        {{ formatRecordTime(record.created_at) }}
+        {{ formatRecordTime(record.created_at, timezone) }}
       </span>
       <span class="shrink-0 tabular-nums whitespace-nowrap">
-        {{ formatRecordShortDate(record.created_at) }}
+        {{ formatRecordShortDate(record.created_at, timezone) }}
       </span>
       <template v-if="record.api_format">
         <span class="text-muted-foreground/40">·</span>
@@ -206,9 +210,9 @@ import { useI18n } from '@/i18n'
 import { ShieldCheck, Shuffle, Ban, RefreshCcw } from 'lucide-vue-next'
 import { Badge } from '@/components/ui'
 import { formatTokens } from '@/utils/format'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { useDarkMode } from '@/composables/useDarkMode'
-import { formatOutputRate } from '../performance'
+import { formatOutputRate } from '../utils/performance'
 import { isUsageRecordFailed, isUsageWebSocket } from '../utils/status'
 import { formatUsageWebSocketTransportTitle as getWebSocketTransportTitle } from '../utils/websocketTransport'
 import {
@@ -218,6 +222,7 @@ import {
   getUpstreamStream,
   formatRecordShortDate,
   formatRecordTime,
+  recordFailureCode,
   formatRecordUserSegment,
   getRecordEffectiveInputTokens,
   getRecordCacheReadTokens,
@@ -242,6 +247,7 @@ import UsageProviderDisplay from './UsageProviderDisplay.vue'
 /** 使用记录列表在窄屏下的单条卡片，与桌面表格行展示同一条记录 */
 defineProps<{
   record: UsageRecord
+  timezone?: string
   isAdmin: boolean
   showActualCost: boolean
 }>()

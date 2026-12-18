@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::provider_catalog::ProviderCatalogReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use axum::body::Body;
 use axum::routing::any;
 use axum::{extract::Request, Router};
@@ -12,7 +12,7 @@ use super::super::super::{
     build_router_with_state, sample_bound_key as sample_key, sample_endpoint, sample_provider,
     start_server, AppState,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -44,7 +44,7 @@ async fn gateway_returns_service_unavailable_for_admin_provider_endpoints_when_c
         .get(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-openai/endpoints?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -124,7 +124,7 @@ async fn gateway_handles_admin_provider_endpoints_locally_with_trusted_admin_pri
         .get(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-openai/endpoints?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -324,7 +324,7 @@ async fn gateway_counts_keys_with_null_api_formats_for_each_fixed_provider_endpo
         .get(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-codex/endpoints?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -399,7 +399,7 @@ async fn gateway_counts_inherited_windsurf_key_formats_for_admin_provider_endpoi
         .get(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-windsurf/endpoints?skip=0&limit=50"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -456,7 +456,7 @@ async fn gateway_returns_service_unavailable_for_admin_provider_endpoint_create_
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-openai/endpoints"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -515,7 +515,7 @@ async fn gateway_creates_admin_http_provider_endpoint_locally_with_trusted_admin
         .post(format!(
             "{gateway_url}/api/admin/endpoints/providers/provider-openai/endpoints"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -715,7 +715,7 @@ async fn gateway_updates_admin_http_provider_endpoint_locally_with_trusted_admin
         .put(format!(
             "{gateway_url}/api/admin/endpoints/endpoint-openai-chat"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -795,7 +795,7 @@ async fn gateway_updates_fixed_provider_endpoint_base_url_as_template_override()
         .put(format!(
             "{gateway_url}/api/admin/endpoints/endpoint-codex-responses"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -888,7 +888,7 @@ async fn gateway_deletes_admin_provider_endpoint_locally_with_trusted_admin_prin
         .delete(format!(
             "{gateway_url}/api/admin/endpoints/endpoint-openai-chat"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -973,7 +973,7 @@ async fn gateway_handles_admin_get_endpoint_locally_with_trusted_admin_principal
         .get(format!(
             "{gateway_url}/api/admin/endpoints/endpoint-openai-chat"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1018,7 +1018,7 @@ async fn gateway_handles_admin_default_body_rules_locally_with_trusted_admin_pri
         .get(format!(
             "{gateway_url}/api/admin/endpoints/defaults/openai:responses/body-rules?provider_type=codex"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1041,46 +1041,56 @@ async fn gateway_handles_admin_default_body_rules_locally_with_trusted_admin_pri
 
 #[test]
 fn provider_plugin_rejects_unavailable_native_format_after_binding() {
-    crate::tests::run_async_test_on_large_stack("provider_plugin_endpoint_validation", 32 * 1024 * 1024, || async {
-    let hits = Arc::new(Mutex::new(0usize));
-    let trace = hits.clone();
-    let plugin=Router::new().route("/v1/plugins",any(move ||{
+    crate::tests::run_async_test_on_large_stack(
+        "provider_plugin_endpoint_validation",
+        32 * 1024 * 1024,
+        || async {
+            let hits = Arc::new(Mutex::new(0usize));
+            let trace = hits.clone();
+            let plugin=Router::new().route("/v1/plugins",any(move ||{
         let trace=trace.clone();
         async move {
             *trace.lock().unwrap()+=1;
             axum::Json(json!({"plugins":[{"id":"sample","active_version":"1.0.0","versions":[{"version":"1.0.0","kind":"provider","provider_type":"custom","formats":["openai:responses"]}]}]}))
         }
     }));
-    let (plugin_url, plugin_handle) = start_server(plugin).await;
-    let _host =
-        crate::provider_plugin::test_host(&url::Url::parse(&plugin_url).unwrap(), "test-plugin")
+            let (plugin_url, plugin_handle) = start_server(plugin).await;
+            let _host = crate::providers::plugins::test_host(
+                &url::Url::parse(&plugin_url).unwrap(),
+                "test-plugin",
+            )
             .await;
-    let mut provider = sample_provider("provider-openai", "openai", 10);
-    provider.config = Some(json!({"provider_plugin_id":"sample"}));
-    let catalog = Arc::new(InMemoryProviderCatalogReadRepository::seed(
-        vec![provider],
-        vec![],
-        vec![],
-    ));
-    let state = AppState::new().unwrap().with_data_state_for_tests(
-        GatewayDataState::with_provider_catalog_repository_for_tests(catalog.clone()),
-    );
-    let (url, gateway) = start_server(build_router_with_state(state)).await;
-    let res=reqwest::Client::new().post(format!("{url}/api/admin/endpoints/providers/provider-openai/endpoints"))
+            let mut provider = sample_provider("provider-openai", "openai", 10);
+            provider.config = Some(json!({"provider_plugin_id":"sample"}));
+            let catalog = Arc::new(InMemoryProviderCatalogReadRepository::seed(
+                vec![provider],
+                vec![],
+                vec![],
+            ));
+            let state = AppState::new().unwrap().with_data_state_for_tests(
+                GatewayDataState::with_provider_catalog_repository_for_tests(catalog.clone()),
+            );
+            let (url, gateway) = start_server(build_router_with_state(state)).await;
+            let res=reqwest::Client::new().post(format!("{url}/api/admin/endpoints/providers/provider-openai/endpoints"))
         .header(GATEWAY_HEADER,"rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER,"admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER,"admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER,"session-123")
         .json(&json!({"provider_id":"provider-openai","api_format":"claude:messages","base_url":"https://api.example.test"}))
         .send().await.unwrap();
-    let endpoints = catalog
-        .list_endpoints_by_provider_ids(&["provider-openai".to_string()])
-        .await
-        .unwrap();
-    assert!(matches!(res.status().as_u16(), 400 | 409), "{}", res.status());
-    assert!(*hits.lock().unwrap() > 0);
-    assert!(endpoints.is_empty());
-    gateway.abort();
-    plugin_handle.abort();
-    });
+            let endpoints = catalog
+                .list_endpoints_by_provider_ids(&["provider-openai".to_string()])
+                .await
+                .unwrap();
+            assert!(
+                matches!(res.status().as_u16(), 400 | 409),
+                "{}",
+                res.status()
+            );
+            assert!(*hits.lock().unwrap() > 0);
+            assert!(endpoints.is_empty());
+            gateway.abort();
+            plugin_handle.abort();
+        },
+    );
 }

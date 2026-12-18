@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use aether_contracts::{ExecutionPlan, ExecutionTimeouts, RequestBody};
 use aether_gateway::tunnel_protocol as protocol;
-use aether_testkit::{
+use aether_testing_harness::{
     fetch_prometheus_samples, find_metric_value_u64, init_test_runtime_for,
     insert_tunnel_harness_auth_headers, run_http_load_probe, BenchmarkRuntimeSnapshot,
     ExecutionRuntimeHarness, ExecutionRuntimeHarnessConfig, GatewayHarness, GatewayHarnessConfig,
@@ -115,7 +115,7 @@ struct GateMetricSnapshot {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .thread_stack_size(8 * 1024 * 1024)
@@ -526,7 +526,7 @@ async fn capture_gate_metrics(
 }
 
 fn gate_metrics(
-    samples: &[aether_testkit::PrometheusSample],
+    samples: &[aether_testing_harness::PrometheusSample],
     gate_name: &str,
 ) -> Result<GateMetricSnapshot, Box<dyn std::error::Error>> {
     let required = |name| {
@@ -984,6 +984,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin capacity_curve_baseline -- [--points 8,16,32,64,128,256] [--requests-per-point-multiplier 8] [--sync-delay-ms 75] [--stream-chunk-delay-ms 25] [--tunnel-hold-ms 75] [--timeout-ms 10000] [--saturation-latency-multiplier 4] [--output /tmp/capacity_curve_baseline.json]"
+        "usage: cargo run -p aether-testing-integration --bin capacity_curve_baseline -- [--points 8,16,32,64,128,256] [--requests-per-point-multiplier 8] [--sync-delay-ms 75] [--stream-chunk-delay-ms 25] [--tunnel-hold-ms 75] [--timeout-ms 10000] [--saturation-latency-multiplier 4] [--output /tmp/capacity_curve_baseline.json]"
     );
 }

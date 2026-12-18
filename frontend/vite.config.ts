@@ -59,6 +59,9 @@ export default defineConfig(({ mode }) => {
             'ui-vendor': ['radix-vue', 'lucide-vue-next'],
             // 工具库
             'utils-vendor': ['axios', 'marked', 'dompurify'],
+            // 两份文案保持同步可用，单一语言更新时复用另一份缓存。
+            'messages-zh-cn': [path.resolve(__dirname, 'src/i18n/ui/zhCn.ts')],
+            'messages-en-us': [path.resolve(__dirname, 'src/i18n/ui/enUs.ts')],
             // 图表库
             'chart-vendor': ['chart.js', 'vue-chartjs'],
           },

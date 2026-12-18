@@ -1,5 +1,5 @@
 [package]
-name = "aether-data-postgres"
+name = "aether-data-adapters-postgres"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -7,8 +7,11 @@ repository.workspace = true
 description = "PostgreSQL repositories, pools, transactions, and migrations for Aether"
 
 [dependencies]
+aether-analytics.workspace = true
+aether-billing-pricing.workspace = true
+aether-wallet.workspace = true
 serde.workspace = true
-aether-api-metadata.workspace = true
+aether-ai-metadata.workspace = true
 aether-data-contracts.workspace = true
 aether-data-query.workspace = true
 async-trait.workspace = true

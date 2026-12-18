@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use aether_ai_formats::api::ExecutionRuntimeAuthContext;
 use aether_ai_formats::UPSTREAM_IS_STREAM_KEY;
-use aether_scheduler_core::SchedulerRankingOutcome;
+use aether_scheduling_selection::SchedulerRankingOutcome;
 use serde_json::{Map, Value};
 
 use crate::append_ai_ranking_metadata_to_object;
@@ -307,7 +307,7 @@ pub fn build_ai_report_context_original_request_echo(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_scheduler_core::{SchedulerPriorityMode, SchedulerRankingMode};
+    use aether_scheduling_selection::{SchedulerPriorityMode, SchedulerRankingMode};
     use serde_json::json;
 
     fn sample_auth_context() -> ExecutionRuntimeAuthContext {

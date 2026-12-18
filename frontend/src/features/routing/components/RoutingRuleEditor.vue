@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { summarizeRoutingCondition } from '../utils/routingConditions'
-import type { RoutingRule } from '../utils/routingPolicy'
+import type { RoutingRule } from '@/types/routing'
 
 defineProps<{
   rules: RoutingRule[]

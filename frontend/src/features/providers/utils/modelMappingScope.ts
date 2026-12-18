@@ -4,7 +4,7 @@ import {
   API_FORMATS,
   formatApiFormat,
   normalizeApiFormatAlias,
-} from '@/api/endpoints/types/api-format'
+} from '@/api/endpoints/types/apiFormat'
 
 export const MODEL_MAPPING_OPERATION_COMPACT = 'compact'
 

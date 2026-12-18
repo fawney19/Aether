@@ -2,7 +2,7 @@
  * 解析 API 错误响应，提取友好的错误信息
  */
 
-import { isApiError } from '@/types/api-error'
+import { isApiError } from '@/types/apiError'
 import { translate, type MessageKey } from '@/i18n'
 
 /**

@@ -14,9 +14,9 @@ use crate::tests::{
     EXECUTION_PATH_EXECUTION_RUNTIME_STREAM, EXECUTION_PATH_EXECUTION_RUNTIME_SYNC,
     EXECUTION_PATH_HEADER,
 };
-use aether_data::repository::billing::InMemoryBillingReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
-use aether_data::repository::wallet::{InMemoryWalletRepository, StoredWalletSnapshot};
+use aether_data_runtime::repository::billing::InMemoryBillingReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::wallet::{InMemoryWalletRepository, StoredWalletSnapshot};
 use base64::Engine as _;
 
 const INTERNAL_REPORT_CAPABILITY_FIELD: &str = "_aether_internal_report_capability";

@@ -4,7 +4,7 @@ use aether_data_contracts::repository::routing_profiles::{
     StoredRoutingGroup, StoredRoutingGroupBinding, StoredRoutingGroupVersion,
     UpdateRoutingGroupBindingRecord, UpdateRoutingGroupRecord,
 };
-use aether_routing_core::RoutingGroupConfig;
+use aether_scheduling_routing::RoutingGroupConfig;
 use std::sync::Arc;
 use tracing::warn;
 
@@ -66,7 +66,7 @@ impl AppState {
         } else {
             BOOTSTRAP_SYSTEM_DEFAULT_ROUTING_GROUP_NAME.to_string()
         };
-        let now = crate::clock::current_unix_secs() as i64;
+        let now = crate::infrastructure::clock::current_unix_secs() as i64;
         self.create_routing_group(CreateRoutingGroupRecord {
             id: uuid::Uuid::new_v4().to_string(),
             name,

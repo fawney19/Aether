@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use aether_pool_core::PoolSchedulingPreset;
+use aether_scheduling_pool::PoolSchedulingPreset;
 use serde_json::{json, Value};
 
 use crate::capability::ProviderPoolCapability;

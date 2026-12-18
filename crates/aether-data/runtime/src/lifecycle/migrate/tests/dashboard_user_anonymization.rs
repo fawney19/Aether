@@ -80,7 +80,7 @@ async fn dashboard_user_anonymization_preserves_totals_without_migration_backfil
         "migration must not rewrite old actors"
     );
 
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     let summary_query = UsageDashboardAnalyticsQuery {
         timezone: "UTC".into(),
     };

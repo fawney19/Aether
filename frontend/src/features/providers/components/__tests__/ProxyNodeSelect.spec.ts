@@ -11,7 +11,7 @@ const proxyNodesStore = vi.hoisted(() => ({
   ensureLoaded: vi.fn(() => Promise.resolve()),
 }))
 
-vi.mock('@/stores/proxy-nodes', () => ({
+vi.mock('@/stores/proxyNodes', () => ({
   useProxyNodesStore: () => proxyNodesStore,
 }))
 

@@ -1,7 +1,7 @@
 //! Exercise the same admin API used by the Vue plugin center. The opt-in
 //! integration case runs against a disposable host started by the local verifier.
 use super::*;
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -146,7 +146,8 @@ fn provider_plugin_creates_compatible_endpoints_and_disables_managed_urls_on_det
             );
             let (host, worker) = start_server(mock).await;
             let _host =
-                crate::provider_plugin::test_host(&url::Url::parse(&host).unwrap(), "test").await;
+                crate::providers::plugins::test_host(&url::Url::parse(&host).unwrap(), "test")
+                    .await;
             let catalog = Arc::new(InMemoryProviderCatalogReadRepository::default());
             let state = crate::AppState::new().unwrap().with_data_state_for_tests(
                 GatewayDataState::with_provider_catalog_repository_for_tests(catalog.clone()),
@@ -228,7 +229,7 @@ fn provider_plugin_native_lifecycle() {
                 .expect("use tools/verify_provider_plugins.py");
             let host = url::Url::parse(&address).unwrap();
             assert_eq!(host.host_str(), Some("127.0.0.1"));
-            let _host = crate::provider_plugin::test_host(&host, "ae-integration-fixture").await;
+            let _host = crate::providers::plugins::test_host(&host, "ae-integration-fixture").await;
             let catalog = Arc::new(InMemoryProviderCatalogReadRepository::default());
             let data = GatewayDataState::with_auth_candidate_selection_provider_catalog_request_candidates_and_usage_for_tests(
                 Arc::new(InMemoryAuthApiKeySnapshotRepository::seed(vec![])),

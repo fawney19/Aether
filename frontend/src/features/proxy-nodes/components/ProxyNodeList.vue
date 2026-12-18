@@ -272,7 +272,7 @@
 <script setup lang="ts">
 import { Activity, ChevronDown, ChevronRight, History, Loader2, Settings, SquarePen, Trash2 } from 'lucide-vue-next'
 import { Badge, Button, Pagination, SortableTableHead, Table, TableBody, TableCell, TableFilterMenu, TableHead, TableHeader, TableRow } from '@/components/ui'
-import type { ProxyNode } from '@/api/proxy-nodes'
+import type { ProxyNode } from '@/api/proxyNodes'
 import { useI18n } from '@/i18n'
 import HardwareTooltip from './HardwareTooltip.vue'
 import ProxyNodeMobileCard from './ProxyNodeMobileCard.vue'
@@ -289,8 +289,8 @@ import {
   proxyNodeStatusTitle,
   proxyNodeStatusVariant,
   proxyNodeVersion,
-} from './proxy-node-display'
-import type { ProxyNodeDetailState, ProxyNodeStatusFilterOption } from './proxy-node-types'
+} from '../utils/proxyNodeDisplay'
+import type { ProxyNodeDetailState, ProxyNodeStatusFilterOption } from '../types'
 
 defineProps<{
   nodes: ProxyNode[]

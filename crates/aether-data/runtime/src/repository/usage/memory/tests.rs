@@ -605,6 +605,76 @@ async fn overview_memory_health_does_not_treat_upstream_cancellation_as_client()
     assert_eq!(summary.overall.excluded_count, 1);
 }
 
+#[tokio::test]
+async fn daily_insights_filter_the_authenticated_owner_and_use_the_frozen_rate() {
+    use aether_analytics::*;
+    use aether_data_contracts::repository::usage::UsageAnalyticsAllocation;
+    let cal = Calendar::new(
+        "2026-01-12",
+        "Asia/Shanghai",
+        "2026-01-14T00:00:00Z".parse().unwrap(),
+    )
+    .unwrap();
+    let mut row = sample_usage("original", cal.start.timestamp());
+    row.request_metadata = Some(
+        serde_json::json!({"billing_multiplier_snapshot":{"version":1,"factors":{"plan":0.5},"multiplier":0.5}}),
+    );
+    let mut other = sample_usage("other", cal.start.timestamp());
+    other.user_id = Some("user-2".into());
+    let repo = InMemoryUsageReadRepository::seed([
+        row,
+        other,
+        sample_usage("tomorrow", cal.until.timestamp()),
+    ])
+    .with_analytics_allocations([UsageAnalyticsAllocation {
+        request_id: "original".into(),
+        complete: false,
+        cache_read_cost_amount: Some("0.01000000".into()),
+        cache_estimated_full_cost_amount: Some("0.04000000".into()),
+        wallet_debit_amount: Some("1.00000000".into()),
+        ..Default::default()
+    }]);
+    let mut query = DailyQuery {
+        calendar: cal,
+        scope: Scope::Personal("user-1".into()),
+        group_by: Breakdown::Model,
+    };
+    repo.set_reporting_budget(
+        &BudgetChange::new("2026-01", query.scope.clone(), Some("80")).unwrap(),
+    )
+    .await
+    .unwrap();
+    let report = daily_report(&query, repo.daily_insights(&query).await.unwrap());
+    assert_eq!(report.groups.len(), 1);
+    assert_eq!(report.budget.spent.unwrap().to_string(), "0.06000000");
+    assert_eq!(report.budget.limit.unwrap().to_string(), "80.00000000");
+    let day = &report.series.last().unwrap().totals;
+    assert_eq!(day.allocated, 0);
+    assert!(day.wallet_debit.is_none());
+    assert_eq!(day.cache_samples, 1);
+    assert_eq!(day.cache_read.unwrap().to_string(), "0.01000000");
+    assert_eq!(report.latency_p95_ms, Some(420.0));
+    query.scope = Scope::Installation;
+    query.group_by = Breakdown::Project;
+    let report = daily_report(&query, repo.daily_insights(&query).await.unwrap());
+    assert_eq!(report.budget.spent.unwrap().to_string(), "0.24000000");
+    assert!(report.budget.limit.is_none());
+    let channels = channel_report(
+        &query.calendar,
+        repo.channel_insights(&query.calendar).await.unwrap(),
+    );
+    let today = channels.series.last().unwrap();
+    assert_eq!(
+        (
+            today.first_attempts,
+            today.missing_trace,
+            today.final_success
+        ),
+        (0, 2, 2)
+    );
+    assert_eq!(today.upstream_cost.unwrap().to_string(), "0.36000000");
+}
+
 fn sample_usage(request_id: &str, created_at_unix_ms: i64) -> StoredRequestUsageAudit {
     StoredRequestUsageAudit::new(
         "usage-1".to_string(),

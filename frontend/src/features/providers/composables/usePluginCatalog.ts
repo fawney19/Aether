@@ -1,5 +1,5 @@
-import { ref, shallowRef } from 'vue'
-import { getPluginCatalog, type PluginCatalog } from '@/api/providerPlugins'
+import { computed, ref, shallowRef } from 'vue'
+import { getPluginCatalog, type CatalogRelease, type PluginCatalog } from '@/api/providerPlugins'
 import { useI18n } from '@/i18n'
 import { parseApiError } from '@/utils/errorParser'
 
@@ -18,6 +18,15 @@ function normalizeCatalog(catalog: PluginCatalog): PluginCatalog {
 export function usePluginCatalog() {
   const { t } = useI18n()
   const catalog = shallowRef<PluginCatalog>({ plugins: [] })
+  const releasesById = computed(() => {
+    const index = new Map<string, CatalogRelease[]>()
+    for (const release of catalog.value.plugins) {
+      const versions = index.get(release.id)
+      if (versions) versions.push(release)
+      else index.set(release.id, [release])
+    }
+    return index
+  })
   const catalogLoading = ref(false)
   const catalogError = ref('')
   let request = 0
@@ -39,5 +48,5 @@ export function usePluginCatalog() {
     }
   }
 
-  return { catalog, catalogLoading, catalogError, refreshCatalog }
+  return { catalog, releasesById, catalogLoading, catalogError, refreshCatalog }
 }

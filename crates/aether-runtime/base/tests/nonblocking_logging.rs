@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use aether_runtime::{
+use aether_runtime_base::{
     init_reloadable_service_tracing, init_service_runtime, FileLoggingConfig, LogDestination,
     LogFormat, LogRotation, LogShutdownGuard, ServiceRuntimeConfig,
 };

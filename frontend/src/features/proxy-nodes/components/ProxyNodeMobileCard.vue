@@ -150,7 +150,7 @@
 import { computed } from 'vue'
 import { Activity, ChevronDown, ChevronRight, Loader2, Settings, SquarePen, Trash2 } from 'lucide-vue-next'
 import { Badge, Button } from '@/components/ui'
-import type { ProxyNode } from '@/api/proxy-nodes'
+import type { ProxyNode } from '@/api/proxyNodes'
 import { useI18n } from '@/i18n'
 import HardwareTooltip from './HardwareTooltip.vue'
 import ProxyNodeDataPanel from './ProxyNodeDataPanel.vue'
@@ -166,8 +166,8 @@ import {
   proxyNodeStatusTitle,
   proxyNodeStatusVariant,
   proxyNodeVersion,
-} from './proxy-node-display'
-import type { ProxyNodeDetailState } from './proxy-node-types'
+} from '../utils/proxyNodeDisplay'
+import type { ProxyNodeDetailState } from '../types'
 
 const props = defineProps<{
   node: ProxyNode

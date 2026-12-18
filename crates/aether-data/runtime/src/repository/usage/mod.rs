@@ -37,10 +37,10 @@ pub(crate) use aether_data_contracts::repository::usage::{
 };
 #[cfg(feature = "postgres")]
 pub mod cleanup {
-    pub use aether_data_postgres::cleanup::*;
+    pub use aether_data_adapters_postgres::cleanup::*;
 }
 #[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxUsageReadRepository;
+pub use aether_data_adapters_postgres::SqlxUsageReadRepository;
 pub use memory::InMemoryUsageReadRepository;
 
 #[cfg(test)]

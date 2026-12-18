@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use aether_runtime::task::spawn_named;
-pub use aether_task_core::{RetryPolicy, TaskDefinition, TaskKind};
+use aether_runtime_base::task::spawn_named;
+pub use aether_task_contracts::{RetryPolicy, TaskDefinition, TaskKind};
 use tokio::task::{JoinHandle, JoinSet};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;

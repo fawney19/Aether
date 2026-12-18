@@ -1,5 +1,5 @@
-use crate::core::{current_unix_secs, OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::{current_unix_secs, OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use crate::provider::{
     ProviderOAuthAccount, ProviderOAuthAccountState, ProviderOAuthAdapter,
     ProviderOAuthCapabilities, ProviderOAuthImportInput, ProviderOAuthProbeResult,
@@ -932,7 +932,7 @@ mod tests {
         async fn execute(
             &self,
             request: OAuthHttpRequest,
-        ) -> Result<OAuthHttpResponse, crate::core::OAuthError> {
+        ) -> Result<OAuthHttpResponse, crate::protocol::OAuthError> {
             self.requests
                 .lock()
                 .expect("requests lock")

@@ -2,15 +2,15 @@ use std::sync::{Arc, Mutex};
 
 use aether_contracts::ExecutionPlan;
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::global_models::InMemoryGlobalModelReadRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::candidates::{
     RequestCandidateReadRepository, RequestCandidateStatus,
 };
 use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogReadRepository, StoredProviderCatalogEndpoint,
 };
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::global_models::InMemoryGlobalModelReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use axum::body::Body;
 use axum::routing::any;
 use axum::{extract::Request, Json, Router};
@@ -23,7 +23,7 @@ use super::super::{
     sample_admin_provider_model, sample_bound_auth_config, sample_bound_key, sample_endpoint,
     sample_provider, start_server, AppState,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -118,7 +118,7 @@ async fn assert_admin_provider_query_route(
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}{path}"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -225,7 +225,7 @@ async fn gateway_handles_admin_provider_query_models_fetches_upstream_for_select
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -375,7 +375,7 @@ async fn gateway_handles_admin_provider_query_models_fetches_windsurf_model_conf
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -496,7 +496,7 @@ async fn gateway_handles_admin_provider_query_models_with_openai_responses_endpo
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -631,7 +631,7 @@ async fn gateway_recovers_codex_slug_only_models_from_a_stale_legacy_cache_impl(
     ] {
         let response = reqwest::Client::new()
             .post(format!("{gateway_url}/api/admin/provider-query/models"))
-            .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+            .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
             .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
             .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
             .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -687,7 +687,7 @@ async fn gateway_recovers_codex_slug_only_models_from_a_stale_legacy_cache_impl(
             }
         );
         if request_index == 0 {
-            let context = crate::model_fetch::read_codex_management_catalog(
+            let context = crate::providers::model_fetch::read_codex_management_catalog(
                 &cache_state,
                 "provider-codex-dynamic",
                 "key-codex-dynamic",
@@ -708,7 +708,7 @@ async fn gateway_recovers_codex_slug_only_models_from_a_stale_legacy_cache_impl(
                 .await
                 .unwrap()
                 .unwrap();
-            crate::model_fetch::store_codex_management_catalog(
+            crate::providers::model_fetch::store_codex_management_catalog(
                 &cache_state,
                 &context,
                 &[transport],
@@ -716,7 +716,7 @@ async fn gateway_recovers_codex_slug_only_models_from_a_stale_legacy_cache_impl(
                 None,
             )
             .await;
-            <AppState as crate::model_fetch::ModelFetchRuntimeState>::write_upstream_models_cache(
+            <AppState as crate::providers::model_fetch::ModelFetchRuntimeState>::write_upstream_models_cache(
                 &cache_state,
                 "provider-codex-dynamic",
                 "key-codex-dynamic",
@@ -805,7 +805,7 @@ async fn gateway_handles_admin_provider_query_models_falls_back_to_codex_preset_
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -974,7 +974,7 @@ async fn gateway_handles_admin_provider_query_models_respecting_key_api_formats_
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1117,7 +1117,7 @@ async fn gateway_handles_admin_provider_query_models_aggregating_active_keys_imp
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1205,7 +1205,7 @@ async fn gateway_handles_admin_provider_query_models_for_fixed_provider_without_
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -7275,7 +7275,7 @@ async fn gateway_rejects_admin_provider_query_invalid_json_body_impl() {
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/provider-query/models"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

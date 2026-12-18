@@ -26,7 +26,7 @@ import { useI18n } from '@/i18n'
 import { reactive } from 'vue'
 
 import RoutingTraceViewer from './RoutingTraceViewer.vue'
-import type { RoutingDecisionTrace } from '../utils/routingTrace'
+import type { RoutingDecisionTrace } from '@/types/routing'
 
 const props = defineProps<{
   trace?: RoutingDecisionTrace | null

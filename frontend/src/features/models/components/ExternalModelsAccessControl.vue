@@ -67,7 +67,7 @@ import { Globe } from 'lucide-vue-next'
 import {
   getExternalModelsAccessConfig,
   updateExternalModelsAccessConfig,
-} from '@/api/models-dev'
+} from '@/api/modelsDev'
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui'
 import ProxyNodeSelect from '@/features/providers/components/ProxyNodeSelect.vue'
 import { useToast } from '@/composables/useToast'

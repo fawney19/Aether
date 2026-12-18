@@ -1,5 +1,5 @@
-use crate::core::{OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use crate::network::{OAuthHttpExecutor, OAuthNetworkContext};
+use crate::protocol::{OAuthAuthorizeResponse, OAuthError, OAuthTokenSet};
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::BTreeMap;

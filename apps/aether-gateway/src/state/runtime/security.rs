@@ -63,9 +63,9 @@ impl AppState {
             )
             .await?
             .unwrap_or_default();
-        Ok(rules
-            .iter()
-            .any(|rule| crate::handlers::shared::ip_rule_pattern_matches(rule.trim(), ip_address)))
+        Ok(rules.iter().any(|rule| {
+            crate::identity::ip_rules::ip_rule_pattern_matches(rule.trim(), ip_address)
+        }))
     }
 
     pub(crate) async fn add_admin_security_blacklist(

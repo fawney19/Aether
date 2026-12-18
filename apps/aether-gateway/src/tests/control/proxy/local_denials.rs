@@ -19,7 +19,7 @@ use super::super::{
     GatewayDataState, InMemoryAuthApiKeySnapshotRepository, InMemoryProviderCatalogReadRepository,
     InMemoryWalletRepository, StoredProviderCatalogProvider,
 };
-use crate::constants::{
+use crate::api::constants::{
     CONTROL_ROUTE_CLASS_HEADER, EXECUTION_PATH_HEADER, EXECUTION_PATH_LOCAL_AUTH_DENIED,
     FORWARDED_FOR_HEADER, GATEWAY_HEADER, TRACE_ID_HEADER, TRUSTED_AUTH_ACCESS_ALLOWED_HEADER,
     TRUSTED_AUTH_API_KEY_ID_HEADER, TRUSTED_AUTH_BALANCE_HEADER, TRUSTED_AUTH_USER_ID_HEADER,
@@ -87,8 +87,9 @@ fn signed_affinity_headers(
         );
     }
 
-    let metadata = crate::tunnel::build_tunnel_affinity_auth_metadata(method, uri, &headers)
-        .expect("affinity authentication metadata should build");
+    let metadata =
+        crate::infrastructure::tunnel::build_tunnel_affinity_auth_metadata(method, uri, &headers)
+            .expect("affinity authentication metadata should build");
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("system clock should be after epoch")

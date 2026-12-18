@@ -1,5 +1,5 @@
 import { translate } from '@/i18n'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import type { ApiFormatStatsItem, EnhancedModelStatsItem, ProviderStatsItem } from '../types'
 
 export interface UsageStatsExtraCell {

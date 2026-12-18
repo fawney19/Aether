@@ -1,18 +1,18 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use aether_data::repository::auth::{
+use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
+use aether_data_runtime::repository::auth::{
     AuthApiKeyExportSummary, AuthApiKeyLookupKey, AuthApiKeyReadRepository,
     InMemoryAuthApiKeySnapshotRepository, StandaloneApiKeyExportListQuery,
     StoredAuthApiKeyExportRecord, StoredAuthApiKeySnapshot,
 };
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
-use aether_data::repository::users::{
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::users::{
     InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserSummary, UpsertUserGroupRecord,
     UserReadRepository,
 };
-use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
 use async_trait::async_trait;
 use axum::body::Body;
 use axum::routing::{any, get};
@@ -25,12 +25,13 @@ use super::super::{
     build_router_with_state, sample_currently_usable_auth_snapshot, sample_provider, start_server,
     AppState,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
 use crate::data::GatewayDataState;
 
+mod daily;
 mod overview;
 
 const DAY_0_UNIX_SECS: i64 = 1_710_913_600;
@@ -39,7 +40,7 @@ const DAY_2_UNIX_SECS: i64 = 1_711_086_400;
 
 fn admin_request(builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     builder
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -177,7 +178,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn find_api_key_snapshot(
         &self,
         key: AuthApiKeyLookupKey<'_>,
-    ) -> Result<Option<StoredAuthApiKeySnapshot>, aether_data::DataLayerError> {
+    ) -> Result<Option<StoredAuthApiKeySnapshot>, aether_data_runtime::DataLayerError> {
         self.single_lookup_calls.fetch_add(1, Ordering::Relaxed);
         self.lookup.find_api_key_snapshot(key).await
     }
@@ -185,28 +186,28 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn list_api_key_snapshots_by_ids(
         &self,
         _api_key_ids: &[String],
-    ) -> Result<Vec<StoredAuthApiKeySnapshot>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeySnapshot>, aether_data_runtime::DataLayerError> {
         Ok(Vec::new())
     }
 
     async fn list_export_api_keys_by_user_ids(
         &self,
         user_ids: &[String],
-    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup.list_export_api_keys_by_user_ids(user_ids).await
     }
 
     async fn list_export_api_keys_by_ids(
         &self,
         api_key_ids: &[String],
-    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup.list_export_api_keys_by_ids(api_key_ids).await
     }
 
     async fn list_export_api_keys_by_name_search(
         &self,
         name_search: &str,
-    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup
             .list_export_api_keys_by_name_search(name_search)
             .await
@@ -215,7 +216,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn list_export_standalone_api_keys_page(
         &self,
         query: &StandaloneApiKeyExportListQuery,
-    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup
             .list_export_standalone_api_keys_page(query)
             .await
@@ -224,7 +225,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn count_export_standalone_api_keys(
         &self,
         is_active: Option<bool>,
-    ) -> Result<u64, aether_data::DataLayerError> {
+    ) -> Result<u64, aether_data_runtime::DataLayerError> {
         self.lookup
             .count_export_standalone_api_keys(is_active)
             .await
@@ -234,7 +235,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
         &self,
         user_ids: &[String],
         now_unix_secs: u64,
-    ) -> Result<AuthApiKeyExportSummary, aether_data::DataLayerError> {
+    ) -> Result<AuthApiKeyExportSummary, aether_data_runtime::DataLayerError> {
         self.lookup
             .summarize_export_api_keys_by_user_ids(user_ids, now_unix_secs)
             .await
@@ -243,7 +244,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn summarize_export_non_standalone_api_keys(
         &self,
         now_unix_secs: u64,
-    ) -> Result<AuthApiKeyExportSummary, aether_data::DataLayerError> {
+    ) -> Result<AuthApiKeyExportSummary, aether_data_runtime::DataLayerError> {
         self.lookup
             .summarize_export_non_standalone_api_keys(now_unix_secs)
             .await
@@ -252,7 +253,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn summarize_export_standalone_api_keys(
         &self,
         now_unix_secs: u64,
-    ) -> Result<AuthApiKeyExportSummary, aether_data::DataLayerError> {
+    ) -> Result<AuthApiKeyExportSummary, aether_data_runtime::DataLayerError> {
         self.lookup
             .summarize_export_standalone_api_keys(now_unix_secs)
             .await
@@ -261,7 +262,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
     async fn find_export_standalone_api_key_by_id(
         &self,
         api_key_id: &str,
-    ) -> Result<Option<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Option<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup
             .find_export_standalone_api_key_by_id(api_key_id)
             .await
@@ -269,7 +270,7 @@ impl AuthApiKeyReadRepository for BulkMissAuthApiKeyRepository {
 
     async fn list_export_standalone_api_keys(
         &self,
-    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data::DataLayerError> {
+    ) -> Result<Vec<StoredAuthApiKeyExportRecord>, aether_data_runtime::DataLayerError> {
         self.lookup.list_export_standalone_api_keys().await
     }
 }

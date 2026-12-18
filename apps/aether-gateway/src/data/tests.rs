@@ -2,18 +2,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
-use aether_data::repository::users::{
-    InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserPreferenceRecord,
-};
-use aether_data::repository::video_tasks::InMemoryVideoTaskRepository;
-use aether_data::{DataLayerError, DatabaseDriver, SqlDatabaseConfig, SqlPoolConfig};
 use aether_data_contracts::repository::candidate_selection::{
     StoredMinimalCandidateSelectionRow, StoredProviderModelMapping,
 };
@@ -27,7 +15,19 @@ use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
 use aether_data_contracts::repository::video_tasks::{
     UpsertVideoTask, VideoTaskLookupKey, VideoTaskStatus, VideoTaskWriteRepository,
 };
-use aether_scheduler_core::{
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::users::{
+    InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserPreferenceRecord,
+};
+use aether_data_runtime::repository::video_tasks::InMemoryVideoTaskRepository;
+use aether_data_runtime::{DataLayerError, DatabaseDriver, SqlDatabaseConfig, SqlPoolConfig};
+use aether_scheduling_selection::{
     enumerate_minimal_candidate_selection, EnumerateMinimalCandidateSelectionInput,
     SchedulerAuthConstraints,
 };
@@ -54,7 +54,7 @@ fn disabled_gateway_data_state_has_no_backends() {
 
 #[test]
 fn maintenance_pool_pressure_keeps_idle_reserve_for_foreground_work() {
-    let pool_can_still_grow = aether_data::DatabasePoolSummary {
+    let pool_can_still_grow = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 6,
         pool_size: 6,
@@ -66,7 +66,7 @@ fn maintenance_pool_pressure_keeps_idle_reserve_for_foreground_work() {
         !GatewayDataState::database_pool_summary_under_maintenance_pressure(&pool_can_still_grow)
     );
 
-    let reserve_idle_left = aether_data::DatabasePoolSummary {
+    let reserve_idle_left = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 18,
         pool_size: 20,
@@ -76,7 +76,7 @@ fn maintenance_pool_pressure_keeps_idle_reserve_for_foreground_work() {
     };
     assert!(GatewayDataState::database_pool_summary_under_maintenance_pressure(&reserve_idle_left));
 
-    let above_idle_reserve = aether_data::DatabasePoolSummary {
+    let above_idle_reserve = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 17,
         pool_size: 20,
@@ -88,7 +88,7 @@ fn maintenance_pool_pressure_keeps_idle_reserve_for_foreground_work() {
         !GatewayDataState::database_pool_summary_under_maintenance_pressure(&above_idle_reserve)
     );
 
-    let idle = aether_data::DatabasePoolSummary {
+    let idle = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 0,
         pool_size: 4,
@@ -101,7 +101,7 @@ fn maintenance_pool_pressure_keeps_idle_reserve_for_foreground_work() {
 
 #[test]
 fn usage_worker_pool_pressure_only_defers_near_pool_exhaustion() {
-    let comfortable = aether_data::DatabasePoolSummary {
+    let comfortable = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 56,
         pool_size: 64,
@@ -111,7 +111,7 @@ fn usage_worker_pool_pressure_only_defers_near_pool_exhaustion() {
     };
     assert!(!GatewayDataState::database_pool_summary_under_usage_worker_pressure(&comfortable));
 
-    let last_idle_left = aether_data::DatabasePoolSummary {
+    let last_idle_left = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 63,
         pool_size: 64,
@@ -121,7 +121,7 @@ fn usage_worker_pool_pressure_only_defers_near_pool_exhaustion() {
     };
     assert!(GatewayDataState::database_pool_summary_under_usage_worker_pressure(&last_idle_left));
 
-    let exhausted = aether_data::DatabasePoolSummary {
+    let exhausted = aether_data_runtime::DatabasePoolSummary {
         driver: DatabaseDriver::Postgres,
         checked_out: 64,
         pool_size: 64,

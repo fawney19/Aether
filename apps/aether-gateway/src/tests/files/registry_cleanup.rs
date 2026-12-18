@@ -1,5 +1,5 @@
 use super::{AppState, Arc, InMemoryRequestCandidateRepository};
-use aether_data::repository::gemini_file_mappings::{
+use aether_data_runtime::repository::gemini_file_mappings::{
     GeminiFileMappingReadRepository, InMemoryGeminiFileMappingRepository, StoredGeminiFileMapping,
 };
 

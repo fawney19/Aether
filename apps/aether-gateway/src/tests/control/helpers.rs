@@ -223,12 +223,12 @@ pub(in crate::tests) async fn issue_test_admin_access_token(
     let now = chrono::Utc::now();
     let session_id = "session-admin-token".to_string();
     let refresh_token = "refresh-session-admin-token".to_string();
-    let session = crate::data::state::StoredUserSessionRecord::new(
+    let session = crate::data::repositories::StoredUserSessionRecord::new(
         session_id.clone(),
         user.id.clone(),
         client_device_id.to_string(),
         None,
-        crate::data::state::StoredUserSessionRecord::hash_refresh_token(&refresh_token),
+        crate::data::repositories::StoredUserSessionRecord::hash_refresh_token(&refresh_token),
         None,
         None,
         Some(now),
@@ -631,7 +631,7 @@ pub(super) fn sample_bound_provider_proxy(provider_id: &str, host: &str, passwor
         provider_id.len(),
     );
     let sealed =
-        crate::handlers::shared::seal_runtime_secret_payload(&bootstrap, &purpose, password)
+        crate::api::handlers::shared::seal_runtime_secret_payload(&bootstrap, &purpose, password)
             .expect("provider proxy password should seal");
     json!({
         "host": host,

@@ -1,12 +1,12 @@
 use super::super::adapter::{find_string, form_headers, mapped_bool, mapped_string};
-use crate::core::{
-    redacted_oauth_error_body_excerpt, OAuthAuthorizeResponse, OAuthError, OAuthTokenSet,
-};
 use crate::identity::{
     ExternalIdentity, IdentityClaims, IdentityOAuthExchangeContext, IdentityOAuthProvider,
     IdentityOAuthProviderConfig, IdentityOAuthStartContext,
 };
 use crate::network::{OAuthHttpExecutor, OAuthHttpRequest, OAuthNetworkContext};
+use crate::protocol::{
+    redacted_oauth_error_body_excerpt, OAuthAuthorizeResponse, OAuthError, OAuthTokenSet,
+};
 use async_trait::async_trait;
 use url::form_urlencoded;
 

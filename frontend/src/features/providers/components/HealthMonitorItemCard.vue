@@ -83,7 +83,7 @@ import Badge from '@/components/ui/badge.vue'
 import Button from '@/components/ui/button.vue'
 import HealthMetricGrid from './HealthMetricGrid.vue'
 import HealthStatusTimeline from './HealthStatusTimeline.vue'
-import { getHealthBadgeVariant, getHealthLabel, type HealthMonitorItemMetrics } from './health-monitor-utils'
+import { getHealthBadgeVariant, getHealthLabel, type HealthMonitorItemMetrics } from '../utils/healthMonitorUtils'
 
 /**
  * 单个健康监控对象的卡片：标题、健康徽章、指标网格、历史时间线与详情按钮。

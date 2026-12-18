@@ -623,7 +623,7 @@ fn prune_closed_stream_senders(streams: &mut HashMap<u32, StreamDispatchTarget>)
 mod tests {
     use super::*;
     use aether_contracts::tunnel::{compress_payload, flags};
-    use aether_runtime::bounded_queue;
+    use aether_runtime_base::bounded_queue;
 
     #[tokio::test]
     async fn dispatch_stream_frame_times_out_when_handler_stops_draining() {

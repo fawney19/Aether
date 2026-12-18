@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use aether_loadtools::{init_load_runtime_for, ManagedRedisServer};
 use aether_runtime_state::{
     RedisClientConfig, RedisConsumerGroup, RedisConsumerName, RedisStreamName,
     RedisStreamReclaimConfig, RedisStreamRunner, RedisStreamRunnerConfig,
 };
+use aether_testing_loadtools::{init_load_runtime_for, ManagedRedisServer};
 use serde::Serialize;
 
 #[derive(Debug, Clone)]
@@ -53,7 +53,7 @@ struct RedisWorkerBaselineReport {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -435,6 +435,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-loadtools --bin redis_worker_baseline -- [--append-total 1000] [--append-concurrency 20] [--reclaim-total 128] [--reclaim-min-idle-ms 100] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/redis_worker_baseline.json]"
+        "usage: cargo run -p aether-testing-loadtools --bin redis_worker_baseline -- [--append-total 1000] [--append-concurrency 20] [--reclaim-total 128] [--reclaim-min-idle-ms 100] [--redis-url redis://127.0.0.1:6379/0] [--output /tmp/redis_worker_baseline.json]"
     );
 }

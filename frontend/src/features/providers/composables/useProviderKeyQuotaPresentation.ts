@@ -18,7 +18,7 @@ import { getGeminiCliAccountCreditsText } from '@/features/providers/utils/provi
 import {
   getCodexResetCreditAvailableCount as getCodexResetCreditAvailableCountFromSnapshot,
   getVisibleCodexResetCreditItems as getVisibleCodexResetCreditItemsFromSnapshot,
-} from '@/features/providers/components/codex-reset-credit-display'
+} from '@/features/providers/utils/codexResetCreditDisplay'
 
 // Codex 剩余额度样式（基于已用百分比计算剩余）
 export function getQuotaRemainingClass(usedPercent: number): string {

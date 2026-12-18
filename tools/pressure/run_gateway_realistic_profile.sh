@@ -15,11 +15,11 @@ set -euo pipefail
 # optional multi-tenant fan-out extension, not the standard TPS baseline.
 #
 # Suggested mock upstream for realistic-stream:
-#   cargo run --release -p aether-integration-tests --bin mock_openai_upstream -- \
+#   cargo run --release -p aether-testing-integration --bin mock_openai_upstream -- \
 #     --bind 127.0.0.1:18181 --chunks 80 --first-byte-delay-ms 150 --chunk-delay-ms 50 --payload-bytes 128
 #
 # Suggested mock upstream for tps:
-#   cargo run --release -p aether-integration-tests --bin mock_openai_upstream -- \
+#   cargo run --release -p aether-testing-integration --bin mock_openai_upstream -- \
 #     --bind 127.0.0.1:18181 --chunks 8 --first-byte-delay-ms 20 --chunk-delay-ms 5 --payload-bytes 64
 #
 # Required auth:
@@ -118,7 +118,7 @@ case "$PRESSURE_CARGO_PROFILE" in
 esac
 
 args+=(
-  -p aether-loadtools --bin gateway_pressure_probe --
+  -p aether-testing-loadtools --bin gateway_pressure_probe --
   --url "$TARGET_URL"
   --metrics-url "$METRICS_URL"
   --requests "$PRESSURE_REQUESTS"

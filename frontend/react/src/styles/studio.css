@@ -1,0 +1,148 @@
+html[data-console] .motion-demo {
+  container-type: inline-size;
+}
+html[data-console] .motion-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+}
+html[data-console] .motion-toolbar > .actions:first-child {
+  gap: 16px;
+}
+html[data-console] .motion-demo .react-card.flush > .block-header {
+  padding-block: 14px;
+}
+html[data-console] .motion-demo .trend {
+  padding-top: 14px;
+}
+html[data-console] .motion-demo .trend-plot {
+  height: clamp(146px, 14cqi, 190px);
+}
+html[data-console] .duration-list {
+  display: grid;
+  font-size: 13px;
+  border-block: 1px solid var(--line);
+  padding-block: 8px;
+  margin: 0;
+}
+html[data-console] .duration-list > div,
+html[data-console] .duration-list dd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+html[data-console] .duration-list > div {
+  min-height: 44px;
+}
+html[data-console] .duration-list dt {
+  width: 4em;
+  color: var(--quiet);
+}
+html[data-console] .duration-list dd {
+  flex: 1;
+  font: 12px var(--mono);
+  margin: 0;
+  justify-content: space-between;
+}
+html[data-console] .duration-track {
+  display: block;
+  width: calc(100% - 72px);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: clip;
+}
+html[data-console] .duration-track i {
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background-color: var(--ink);
+  transform-origin: left;
+  animation: duration-in var(--t-panel) var(--ease-out);
+  transition: width var(--t-select) var(--ease);
+}
+@keyframes duration-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+html[data-console] .demo-route {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: var(--pad);
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--soft) 60%, var(--surface));
+  border: 1px solid var(--line);
+}
+html[data-console] .demo-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+html[data-console] .demo-identity h3 {
+  margin-bottom: 3px;
+}
+html[data-console] .demo-route h3 {
+  font-size: 19px;
+  letter-spacing: -0.035em;
+  line-height: 1.35;
+  margin: 0;
+}
+html[data-console] .demo-route p {
+  color: var(--quiet);
+  font-size: 13px;
+}
+html[data-console] .demo-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--sub);
+  padding: 4px 7px 4px 12px;
+  min-height: 42px;
+  gap: 6px;
+  font: 12px/1.5 var(--mono);
+  margin-top: 12px;
+}
+html[data-console] .demo-code code {
+  white-space: normal;
+  min-width: 0;
+}
+html[data-console] .demo-code .tools-icon {
+  flex: none;
+}
+html[data-console] .demo-route + .panel-actions {
+  margin-top: var(--pad);
+}
+html[data-console] .controls-demo .switch .between {
+  width: 100%;
+}
+html[data-console] .panel-header h2 {
+  overflow-wrap: anywhere;
+}
+@container workspace (max-width:560px) {
+  html[data-console] .motion-toolbar > .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  html[data-console] .motion-toolbar > .actions:first-child {
+    gap: 10px;
+  }
+  html[data-console] .studio .page-title .segment {
+    padding-inline: 10px;
+  }
+  html[data-console] .studio .page-title .actions {
+    max-width: 100%;
+  }
+  html[data-console] .studio .page-title .segments {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}

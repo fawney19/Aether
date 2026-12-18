@@ -1,7 +1,7 @@
 import { translate } from '@/i18n'
 import { getI18nLocale } from '@/i18n'
 import type { CandidateProxy, CandidateRecord, ImageProgress } from '@/api/requestTrace'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { visibleFailureRecords } from '@/features/usage/utils/failureDiagnostic'
 
 export interface AttemptTimeRange {

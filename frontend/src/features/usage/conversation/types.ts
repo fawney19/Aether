@@ -188,6 +188,9 @@ export interface ApiFormatParser extends FormatDetector, RequestParser, Response
   /** 格式显示名称 */
   readonly displayName: string
 
+  /** 为这次渲染创建独立的解析器，其他请求继续使用原来的语言。 */
+  withImageLabel?(label: string): ApiFormatParser
+
   /**
    * 渲染请求体为渲染块
    * @param requestBody 请求体

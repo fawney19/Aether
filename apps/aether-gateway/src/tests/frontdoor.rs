@@ -2,20 +2,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::json;
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::announcements::{
-    InMemoryAnnouncementReadRepository, StoredAnnouncement,
-};
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::auth_modules::{
-    InMemoryAuthModuleReadRepository, StoredLdapModuleConfig, StoredOAuthProviderModuleConfig,
-};
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::global_models::InMemoryGlobalModelReadRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::video_tasks::InMemoryVideoTaskRepository;
 use aether_data_contracts::repository::candidate_selection::{
     StoredMinimalCandidateSelectionRow, StoredProviderModelMapping,
 };
@@ -32,6 +18,20 @@ use aether_data_contracts::repository::video_tasks::{
     UpsertVideoTask, VideoTaskLookupKey, VideoTaskReadRepository, VideoTaskStatus,
     VideoTaskWriteRepository,
 };
+use aether_data_runtime::repository::announcements::{
+    InMemoryAnnouncementReadRepository, StoredAnnouncement,
+};
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::auth_modules::{
+    InMemoryAuthModuleReadRepository, StoredLdapModuleConfig, StoredOAuthProviderModuleConfig,
+};
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::global_models::InMemoryGlobalModelReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::video_tasks::InMemoryVideoTaskRepository;
 use base64::Engine as _;
 use sha2::{Digest, Sha256};
 
@@ -356,8 +356,8 @@ fn sample_public_catalog_model(
 }
 
 mod ai;
-mod core;
 mod internal;
 mod oauth;
 mod ops;
 mod public_support;
+mod status;

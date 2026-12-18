@@ -9,9 +9,8 @@ description = "AI serving application contracts and ports for Aether"
 [dependencies]
 aether-ai-formats.workspace = true
 aether-contracts.workspace = true
-aether-data-contracts.workspace = true
-aether-pool-core.workspace = true
-aether-scheduler-core.workspace = true
+aether-scheduling-pool.workspace = true
+aether-scheduling-selection.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 http.workspace = true

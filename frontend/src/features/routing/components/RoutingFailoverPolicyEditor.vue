@@ -195,13 +195,11 @@ const { t } = useI18n()
 import { computed, reactive, ref, watch } from 'vue'
 import { AlignLeft, Code2, Plus, Trash2 } from 'lucide-vue-next'
 import { Button, Input, Textarea } from '@/components/ui'
+import type { RoutingFailoverPolicy, RoutingFailoverRule, RoutingFailoverRules } from '@/types/routing'
 import {
   MAX_ROUTING_FAILOVER_PATTERN_BYTES,
   MAX_ROUTING_FAILOVER_RULES,
   validateRoutingFailoverPolicy,
-  type RoutingFailoverPolicy,
-  type RoutingFailoverRule,
-  type RoutingFailoverRules,
 } from '../utils/routingFailover'
 
 type RuleSection = 'success_failover_patterns' | 'error_stop_patterns'

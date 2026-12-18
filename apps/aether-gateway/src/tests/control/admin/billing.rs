@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use aether_data::repository::users::InMemoryUserReadRepository;
+use aether_data_runtime::repository::users::InMemoryUserReadRepository;
 use axum::body::Body;
 use axum::routing::any;
 use axum::{extract::Request, Router};
@@ -8,7 +8,7 @@ use http::StatusCode;
 use serde_json::json;
 
 use super::super::{build_router_with_state, start_server, AppState};
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -36,7 +36,7 @@ async fn assert_admin_billing_get_returns_local(
 
     let response = reqwest::Client::new()
         .get(format!("{gateway_url}{path}"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -62,7 +62,7 @@ async fn send_admin_billing_request(
     let client = reqwest::Client::new();
     let mut request = client
         .request(method, format!("{gateway_url}{path}"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123");
@@ -74,7 +74,7 @@ async fn send_admin_billing_request(
 
 #[tokio::test]
 async fn user_account_history_http_filters_wallet_and_plan_history() {
-    use aether_data::repository::{
+    use aether_data_runtime::repository::{
         billing::{InMemoryBillingReadRepository, UserPlanEntitlementRecord},
         users::StoredUserAuthRecord,
         wallet::{InMemoryWalletRepository, StoredWalletSnapshot},
@@ -225,7 +225,7 @@ async fn gateway_handles_admin_billing_presets_locally_with_trusted_admin_princi
 
     let response = reqwest::Client::new()
         .get(format!("{gateway_url}/api/admin/billing/presets"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -440,7 +440,7 @@ async fn gateway_handles_admin_billing_rule_routes_locally_with_trusted_admin_pr
         .get(format!(
             "{gateway_url}/api/admin/billing/rules?task_type=chat&is_enabled=true&page=1&page_size=1"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -462,7 +462,7 @@ async fn gateway_handles_admin_billing_rule_routes_locally_with_trusted_admin_pr
 
     let detail_response = reqwest::Client::new()
         .get(format!("{gateway_url}/api/admin/billing/rules/rule-1"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -673,7 +673,7 @@ async fn gateway_handles_admin_billing_collector_routes_locally_with_trusted_adm
         .get(format!(
             "{gateway_url}/api/admin/billing/collectors?api_format=OPENAI&task_type=chat&is_enabled=true&page=1&page_size=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -695,7 +695,7 @@ async fn gateway_handles_admin_billing_collector_routes_locally_with_trusted_adm
         .get(format!(
             "{gateway_url}/api/admin/billing/collectors/collector-1"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -792,11 +792,11 @@ async fn gateway_handles_admin_billing_collector_routes_locally_with_trusted_adm
 
 #[tokio::test]
 async fn provider_expense_http_contract_requires_admin_and_records_retries_only_once() {
-    use aether_data::repository::{
+    use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
+    use aether_data_runtime::repository::{
         billing::InMemoryBillingReadRepository,
         provider_catalog::InMemoryProviderCatalogReadRepository,
     };
-    use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
     let provider = StoredProviderCatalogProvider::new(
         "provider-1".into(),
         "=Supplier".into(),

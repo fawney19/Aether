@@ -7,7 +7,7 @@ use axum::{extract::Request, Router};
 use http::header::{HeaderName, HeaderValue};
 use http::StatusCode;
 
-use crate::constants::{
+use crate::api::constants::{
     CONTROL_EXECUTED_HEADER, CONTROL_EXECUTE_FALLBACK_HEADER, EXECUTION_PATH_HEADER,
 };
 
@@ -67,7 +67,7 @@ async fn gateway_hides_video_task_from_unauthenticated_caller_with_opt_in_header
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let payload: serde_json::Value = response.json().await.expect("body should parse");
-    assert_eq!(payload, crate::video_tasks::not_found_body());
+    assert_eq!(payload, crate::background::video_tasks::not_found_body());
     assert_eq!(*execute_hits.lock().expect("mutex should lock"), 0);
     assert_eq!(*public_hits.lock().expect("mutex should lock"), 0);
 
@@ -138,7 +138,7 @@ async fn gateway_hides_video_task_without_calling_public_or_control_upstream() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let payload: serde_json::Value = response.json().await.expect("body should parse");
-    assert_eq!(payload, crate::video_tasks::not_found_body());
+    assert_eq!(payload, crate::background::video_tasks::not_found_body());
     assert_eq!(*execute_hits.lock().expect("mutex should lock"), 0);
     assert_eq!(*public_hits.lock().expect("mutex should lock"), 0);
     assert_eq!(
@@ -203,7 +203,7 @@ async fn gateway_hides_video_task_from_unauthenticated_caller_without_opt_in_hea
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let payload: serde_json::Value = response.json().await.expect("body should parse");
-    assert_eq!(payload, crate::video_tasks::not_found_body());
+    assert_eq!(payload, crate::background::video_tasks::not_found_body());
     assert_eq!(*execute_hits.lock().expect("mutex should lock"), 0);
     assert_eq!(*public_hits.lock().expect("mutex should lock"), 0);
 

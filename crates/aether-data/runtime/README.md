@@ -1,6 +1,6 @@
-# aether-data
+# aether-data-runtime
 
-`aether-data` is the runtime data-access crate. It owns concrete SQL/database
+`aether-data-runtime` is the runtime data-access crate. It owns concrete SQL/database
 drivers, concrete repository implementations, migration/backfill/export
 workflows, and the composition layer that wires those pieces into the rest of
 the application.
@@ -16,7 +16,7 @@ task crates live in the sibling `../contracts` crate (`aether-data-contracts`).
 | `src/database.rs` | Logical SQL driver selection and shared pool configuration. |
 | `src/config.rs` | Data-layer config for SQL drivers and repository wiring. |
 | `src/maintenance.rs` | Maintenance DTOs and aggregation summaries used by backend dispatch and runtime maintenance entrypoints. |
-| `src/driver/postgres.rs` | Thin compatibility facades for the selected adapter crates. Low-level pools, transactions, and leases live in `aether-data-postgres`. |
+| `src/driver/postgres.rs` | Thin compatibility facades for the selected adapter crates. Low-level pools, transactions, and leases live in `aether-data-adapters-postgres`. |
 | `src/repository` | Compatibility modules that re-export contracts and selected SQL adapters, plus concrete in-memory implementations. Driver-specific request-path SQL lives in the adapter crates. |
 | `src/backend` | Composition root. Builds concrete driver backends and exposes app-facing read/write/worker/lock/lease handles. |
 | `src/backend/{maintenance,stats,wallet,system}.rs` | Backend-owned maintenance, aggregation, wallet ledger, and system config workflows that are not normal request-path repositories. |
@@ -39,10 +39,10 @@ The crate is easiest to read as five layers:
 1. Contracts: DTOs, input structs, repository traits, and `DataLayerError`.
    Prefer `aether-data-contracts` for anything that another crate needs to
    compile against.
-2. Driver primitives: `aether-data-postgres` connect to infrastructure and expose pools, runners,
+2. Driver primitives: `aether-data-adapters-postgres` connect to infrastructure and expose pools, runners,
    and executable migrations;
    the matching `src/driver/*.rs` files only preserve the existing import paths.
-3. Repository implementations: `aether-data-postgres` translate
+3. Repository implementations: `aether-data-adapters-postgres` translate
    contract types to driver-specific SQL. `src/repository/<domain>` keeps the
    compatibility import path and owns the in-memory implementation where one
    exists.
@@ -56,7 +56,7 @@ The crate is easiest to read as five layers:
 
 Do not add domain queries to low-level pool modules. Do not add driver selection
 logic inside individual repository implementations. Keep cross-crate contracts
-out of `aether-data` unless they are implementation-only.
+out of `aether-data-runtime` unless they are implementation-only.
 
 ## Repository Layout
 
@@ -77,7 +77,7 @@ new generic `sql.rs` modules for driver-specific code.
 
 The repository/backend boundary supports PostgreSQL only. Repository contracts
 remain independent of SQLx, while physical SQL, pools, and migrations belong to
-`aether-data-postgres`.
+`aether-data-adapters-postgres`.
 
 | Logical type | PostgreSQL |
 |---|---|
@@ -88,14 +88,14 @@ remain independent of SQLx, while physical SQL, pools, and migrations belong to
 
 ### Feature Matrix
 
-`aether-data` enables PostgreSQL by default. The `all-drivers` feature selects
+`aether-data-runtime` enables PostgreSQL by default. The `all-drivers` feature selects
 the same PostgreSQL backend; a no-driver build remains available for pure
 in-memory repository tests.
 
 ```bash
-cargo check -p aether-data
-cargo check -p aether-data --no-default-features
-cargo check -p aether-data --no-default-features --features postgres
+cargo check -p aether-data-runtime
+cargo check -p aether-data-runtime --no-default-features
+cargo check -p aether-data-runtime --no-default-features --features postgres
 ```
 
 Database URLs must use `postgres:` or `postgresql:`. Unsupported drivers and
@@ -154,7 +154,7 @@ When adding a table:
 These are intentionally staged to keep the data-layer refactor reviewable:
 
 1. Retire the compatibility re-export paths once downstream crates use
-   `aether-data-contracts` for contracts and `aether-data` only as the runtime
+   `aether-data-contracts` for contracts and `aether-data-runtime` only as the runtime
    composition facade.
 2. Group repository domains once file-level names are stable. Likely groups:
    identity, auth config, provider catalog, runtime tasks, wallet/billing,

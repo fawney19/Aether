@@ -20,15 +20,15 @@ use crate::formats::openai::image::{
 use crate::formats::openai::responses::history::{
     record_converted_response_history, ResponseHistoryRecord,
 };
-use crate::formats::shared::sse::{encode_done_sse, encode_json_sse};
-use crate::formats::shared::stream_core::common::{
+use crate::formats::shared::canonical_stream::common::{
     build_openai_chat_chunk, build_openai_chat_finish_chunk,
     build_openai_chat_usage_chunk_with_cache,
 };
-use crate::formats::shared::stream_core::{
+use crate::formats::shared::canonical_stream::{
     CanonicalStreamEvent, CanonicalStreamFrame, StreamingStandardFormatMatrix,
     StreamingStandardTerminalObserver,
 };
+use crate::formats::shared::sse::{encode_done_sse, encode_json_sse};
 use crate::formats::shared::stream_rewrite::maybe_build_ai_surface_stream_rewriter;
 use crate::formats::shared::AiSurfaceFinalizeError;
 

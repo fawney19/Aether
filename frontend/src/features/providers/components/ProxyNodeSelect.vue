@@ -39,7 +39,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import { useI18n } from '@/i18n'
 import { formatRegion } from '@/utils/region'
 

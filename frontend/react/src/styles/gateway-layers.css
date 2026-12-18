@@ -1,0 +1,139 @@
+html[data-console] .gateway-layers {
+  --glass-high: color-mix(in srgb, var(--surface) 96%, white);
+  --glass-mid: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --glass-far: color-mix(in srgb, var(--active) 10%, var(--surface));
+  --glass-near: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  --glass-rim: color-mix(in srgb, var(--ink) 28%, var(--surface));
+  --metal-far: color-mix(in srgb, var(--ink) 71%, var(--active));
+  --metal-mid: color-mix(in srgb, var(--ink) 86%, var(--surface));
+  --metal-near: var(--ink);
+  --object-h: clamp(190px, 19cqi, 238px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: var(--object-h);
+  max-width: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-console] .layer-object {
+  width: auto;
+  height: 100%;
+  overflow: visible;
+  min-width: 0;
+  flex-shrink: 1;
+  position: relative;
+  color: var(--quiet);
+}
+html[data-console] .layer-object .layer-face {
+  color: var(--quiet);
+  transition: color var(--t-select);
+  cursor: pointer;
+}
+html[data-console] .layer-object .layer-face[data-current] {
+  color: var(--surface);
+}
+html[data-console] .layer-wire {
+  color: var(--stroke);
+  transition: color var(--t-panel);
+}
+html[data-console] .layer-wire[data-current] {
+  color: var(--active);
+}
+html[data-console] .layer-face .enamel {
+  opacity: 0;
+  transition: opacity var(--t-panel) var(--ease);
+}
+html[data-console] .layer-face[data-current] .enamel {
+  opacity: 1;
+}
+html[data-console] .layer-face:not([data-current]):hover .enamel {
+  opacity: 0.14;
+}
+html[data-console] .layer-packet {
+  stroke-dasharray: 0.11 1;
+  stroke-dashoffset: 0.12;
+  stroke-linecap: round;
+  animation: gateway-trace calc(var(--t-scene) * 5.2) ease-in-out infinite;
+}
+@keyframes gateway-trace {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.13;
+  }
+  25% {
+    opacity: 1;
+  }
+  57%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+html[data-console] .layer-actions {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  height: 63%;
+  align-items: center;
+  min-width: max-content;
+}
+html[data-console] .layer-actions .layer-label {
+  padding: 0 10px;
+  min-height: 32px;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  color: var(--quiet);
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 460;
+  white-space: nowrap;
+  border-radius: var(--r-control);
+  transition:
+    color var(--t-select),
+    background var(--t-select),
+    transform var(--t-select) var(--ease-out);
+}
+html[data-console] .layer-label[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+html[data-console] .layer-actions .layer-label:is(:hover, [data-focus-visible]) {
+  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+html[data-console] :is(.layer-checked, .layer-number) {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+}
+html[data-console] .layer-checked {
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+  color: var(--ok);
+  border-radius: 100%;
+}
+html[data-console] .layer-number {
+  font: 500 11px var(--mono);
+  letter-spacing: -0.03em;
+}
+html[data-console] .layer-label[aria-pressed='true'] .layer-number {
+  color: var(--active);
+}
+@container (max-width: 540px) {
+  html[data-console] .gateway-layers {
+    --object-h: 165px;
+  }
+  html[data-console] .layer-actions .layer-label {
+    font-size: 12px;
+    padding: 0 4px;
+    gap: 5px;
+  }
+  html[data-console] .layer-object {
+    margin-left: -10%;
+  }
+}

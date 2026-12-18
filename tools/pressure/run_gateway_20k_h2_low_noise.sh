@@ -16,7 +16,7 @@ set -euo pipefail
 #
 # Pair it with a deterministic two-minute mock stream; a short upstream stream
 # plus a client-only hold does not prove two-minute gateway concurrency:
-#   cargo run --release -p aether-integration-tests --bin mock_openai_upstream -- \
+#   cargo run --release -p aether-testing-integration --bin mock_openai_upstream -- \
 #     --bind 127.0.0.1:18181 --chunks 121 --first-byte-delay-ms 150 \
 #     --chunk-delay-ms 1000 --payload-bytes 32 --seed 20260721 --assume-stream
 

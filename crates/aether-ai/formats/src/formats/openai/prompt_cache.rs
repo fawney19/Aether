@@ -33,7 +33,7 @@ pub fn validate_openai_prompt_cache_request(
     )
 }
 
-pub use aether_api_metadata::resolve_openai_prompt_cache_ttl_minutes;
+pub use aether_ai_metadata::resolve_openai_prompt_cache_ttl_minutes;
 
 pub(crate) fn validate_openai_prompt_cache_request_with_source_model(
     source_api_format: &str,
@@ -80,7 +80,7 @@ pub(crate) fn validate_openai_prompt_cache_request_with_source_model(
     }
 }
 
-use aether_api_metadata::OpenAiPromptCacheApi;
+use aether_ai_metadata::OpenAiPromptCacheApi;
 
 fn normalize_provider_model(model: &str) -> &str {
     model.trim().rsplit('/').next().unwrap_or_default()

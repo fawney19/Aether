@@ -21,6 +21,35 @@ describe('provider plugin API', () => {
     })
   })
 
+  it('does not publish partial pages if the host stops or changes the total', async () => {
+    const page = { plugins: [{ id: 'a', version: '1', formats: [] }], total: 2 }
+    for (const next of [{ plugins: [], total: 2 }, { ...page, total: 3 }, { plugins: [] }]) {
+      client.get.mockResolvedValueOnce({ data: page }).mockResolvedValueOnce({ data: next })
+      await expect(getPluginCatalog()).rejects.toThrow()
+    }
+    expect(client.get).toHaveBeenCalledTimes(6)
+  })
+
+  it('rejects repeated versions and conflicting active versions across pages', async () => {
+    const plugin = { id: 'a', active_version: '1', versions: [{ version: '1', formats: [] }] }
+    for (const next of [plugin, { ...plugin, active_version: '2', versions: [{ version: '2', formats: [] }] }]) {
+      client.get.mockResolvedValueOnce({ data: { plugins: [plugin], total: 2 } })
+        .mockResolvedValueOnce({ data: { plugins: [next], total: 2 } })
+      await expect(listProviderPlugins()).rejects.toThrow()
+    }
+  })
+
+  it('rejects a repeated catalog page even when totals agree and keeps distinct sources', async () => {
+    const entry = { id: 'a', version: '1', formats: [] }
+    const official = { ...entry, source: 'official', repository: 'https://github.com/example/a' }
+    for (const release of [{ ...entry, source: 'registry' }, official]) {
+      client.get.mockResolvedValueOnce({ data: { plugins: [entry], total: 2 } })
+        .mockResolvedValueOnce({ data: { plugins: [release], total: 2 } })
+    }
+    await expect(getPluginCatalog()).rejects.toThrow()
+    await expect(getPluginCatalog()).resolves.toEqual({ plugins: [entry, official], total: 2 })
+  })
+
   it('uses the active capability endpoint without downloading the full plugin list', async () => {
     const active = { active_version: '1', formats: ['gemini:generate_content'] }
     client.get.mockResolvedValueOnce({ data: active })

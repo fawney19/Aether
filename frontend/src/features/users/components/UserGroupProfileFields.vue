@@ -30,7 +30,7 @@
 import { Input, Label } from '@/components/ui'
 import { MultiSelect } from '@/components/common'
 import { useI18n } from '@/i18n'
-import type { UserSelectOption } from './user-management-types'
+import type { UserSelectOption } from '../types'
 
 defineProps<{
   name: string

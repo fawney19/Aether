@@ -6,7 +6,7 @@
 import { AxiosHeaders, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import { isDemoMode, DEMO_ACCOUNTS } from '@/config/demo'
 import { log } from '@/utils/logger'
-import { handleReferralWalletLocationMock } from './referral-wallet-locations'
+import { handleReferralWalletLocationMock } from '@/mocks/referralWalletLocations'
 import type { ReferralRelationshipRecord, ReferralRewardDetail, ReferralRewardRecord } from '@/api/referrals'
 import {
   MOCK_ADMIN_USER,

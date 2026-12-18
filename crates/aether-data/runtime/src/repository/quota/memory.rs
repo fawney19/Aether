@@ -7,7 +7,6 @@ use super::{
     ProviderQuotaReadRepository, ProviderQuotaWriteRepository, StoredProviderQuotaSnapshot,
 };
 use crate::DataLayerError;
-use aether_wallet::{ProviderBillingType, ProviderQuotaSnapshot};
 
 #[derive(Debug, Default)]
 pub struct InMemoryProviderQuotaRepository {
@@ -61,17 +60,7 @@ impl ProviderQuotaWriteRepository for InMemoryProviderQuotaRepository {
         let mut count = 0usize;
         let mut quotas = self.by_provider_id.write().expect("quota repository lock");
         for quota in quotas.values_mut() {
-            let snapshot = ProviderQuotaSnapshot {
-                provider_id: quota.provider_id.clone(),
-                billing_type: ProviderBillingType::parse(&quota.billing_type),
-                monthly_quota_usd: quota.monthly_quota_usd,
-                monthly_used_usd: quota.monthly_used_usd,
-                quota_reset_day: quota.quota_reset_day,
-                quota_last_reset_at_unix_secs: quota.quota_last_reset_at_unix_secs,
-                quota_expires_at_unix_secs: quota.quota_expires_at_unix_secs,
-                is_active: quota.is_active,
-            };
-            if snapshot.should_reset(now_unix_secs) {
+            if quota.snapshot().should_reset(now_unix_secs) {
                 quota.monthly_used_usd = 0.0;
                 quota.quota_last_reset_at_unix_secs = Some(now_unix_secs);
                 count += 1;

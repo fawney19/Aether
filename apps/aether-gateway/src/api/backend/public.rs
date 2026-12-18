@@ -1,10 +1,9 @@
 use axum::routing::get;
 use axum::Router;
 
-use crate::{
-    handlers::{proxy::proxy_request, public::vscodex_ws_proxy},
-    state::AppState,
-};
+use crate::api::handlers::proxy::proxy_request;
+use crate::api::handlers::public::vscodex_ws_proxy;
+use crate::state::AppState;
 
 pub(crate) fn mount_public_support_routes(router: Router<AppState>) -> Router<AppState> {
     router

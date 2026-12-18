@@ -8,6 +8,7 @@ mod background_tasks;
 mod billing;
 mod candidate_selection;
 mod candidates;
+mod daily_quota;
 mod error;
 mod gemini_file_mappings;
 mod global_models;

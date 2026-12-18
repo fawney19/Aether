@@ -3,7 +3,7 @@
 This directory is the schema maintenance workspace. Executable migrations are
 owned by the Postgres adapter under `../../adapters/`.
 The Postgres bootstrap snapshot is compiled from the source fragments here
-during `aether-data` builds, so there is no checked-in bootstrap artifact.
+during `aether-data-runtime` builds, so there is no checked-in bootstrap artifact.
 
 The maintenance flow is:
 
@@ -31,7 +31,7 @@ The schema workspace has three normal source areas:
 |---|---|---|
 | `logical/*.toml` | Long-term logical table model shared by all SQL drivers. | Edit first for portable table-shape changes. |
 | `drivers/postgres/` | Current maintenance fragments for executable SQL. | Edit only for deployment compatibility, ordering, or generator gaps. |
-| `bootstrap/postgres/` | Source fragments for the Postgres empty-database bootstrap snapshot. | Edit here when the bootstrap snapshot changes, then rebuild `aether-data` so `build.rs` regenerates the embedded snapshot. |
+| `bootstrap/postgres/` | Source fragments for the Postgres empty-database bootstrap snapshot. | Edit here when the bootstrap snapshot changes, then rebuild `aether-data-runtime` so `build.rs` regenerates the embedded snapshot. |
 
 Generated schema and the composed baseline are outputs:
 
@@ -98,7 +98,7 @@ by logical schema or the normal driver fragments. Keep it small and explicit.
 | Target | Executable SQL | Source manifest |
 |---|---|---|
 | Postgres baseline | `../../adapters/postgres/migrations/20260403000000_baseline.sql` | `drivers/postgres/baseline/manifest.txt` |
-| Postgres empty-database snapshot | `aether-data` build output (`OUT_DIR/empty_database_snapshot.sql`) | `bootstrap/postgres/manifest.txt` |
+| Postgres empty-database snapshot | `aether-data-runtime` build output (`OUT_DIR/empty_database_snapshot.sql`) | `bootstrap/postgres/manifest.txt` |
 
 Driver baseline source manifests are kept as a small set of numbered SQL
 fragments. Postgres uses execution-phase fragments so the pg_dump ordering
@@ -113,7 +113,7 @@ remains byte-for-byte stable when composed:
 - `100_*` extension files for empty-database snapshot-only additions
 
 The Rust migration tests compose these manifests too, so fragment drift is
-caught during `cargo test -p aether-data split_baseline_sources_match_executable_migrations`.
+caught during `cargo test -p aether-data-runtime split_baseline_sources_match_executable_migrations`.
 
 ## Statistics Migrations
 

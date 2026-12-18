@@ -44,7 +44,7 @@
 
 前端相关测试 13 个文件、67 项通过；改动文件 ESLint、Vue 类型检查和 Vite 生产构建通过。
 
-执行 `cargo test -p aether-data -p aether-data-postgres -p aether-data-contracts --lib referral -- --test-threads=1`：数据运行层 22 项和共享契约 3 项通过，8 项需要 PostgreSQL 的回归测试已编译但保持忽略，未连接真实数据库。
+执行 `cargo test -p aether-data-runtime -p aether-data-adapters-postgres -p aether-data-contracts --lib referral -- --test-threads=1`：数据运行层 22 项和共享契约 3 项通过，8 项需要 PostgreSQL 的回归测试已编译但保持忽略，未连接真实数据库。
 
 最终网关 `cargo test -p aether-gateway --lib referral_ --offline -- --test-threads=1` 的 11 项回归通过。随后直接运行同一最新测试程序，支付回调 12 项、注册 8 项、模块 21 项、管理员权限 1 项及既有退款状态 4 项均通过；部分模块用例与邀请返利过滤器重叠，不能直接相加为独立用例数。设置 `REFERRAL_AVAILABLE=false` 后，用户模块状态的 2 项回归也通过。
 

@@ -20,16 +20,16 @@ fn is_vertex_transport_family(transport: &GatewayProviderTransportSnapshot) -> b
 pub fn local_vertex_api_key_gemini_transport_unsupported_reason_with_network(
     transport: &GatewayProviderTransportSnapshot,
 ) -> Option<&'static str> {
-    local_vertex_gemini_transport_unsupported_reason_with_network_impl(transport, true)
+    gemini_transport_rejection_reason(transport, true)
 }
 
 pub fn local_vertex_gemini_transport_unsupported_reason_with_network(
     transport: &GatewayProviderTransportSnapshot,
 ) -> Option<&'static str> {
-    local_vertex_gemini_transport_unsupported_reason_with_network_impl(transport, false)
+    gemini_transport_rejection_reason(transport, false)
 }
 
-fn local_vertex_gemini_transport_unsupported_reason_with_network_impl(
+fn gemini_transport_rejection_reason(
     transport: &GatewayProviderTransportSnapshot,
     require_api_key: bool,
 ) -> Option<&'static str> {

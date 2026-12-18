@@ -168,6 +168,25 @@ describe('useUsageData', () => {
     }))
   })
 
+  it.each(['success', 'failure'])('preserves a newer filtered personal page after a delayed stats %s', async outcome => {
+    const { loadStats, loadRecords, currentRecords, totalRecords } = useUsageData({ isAdminPage: ref(false) })
+    const firstPage = createDeferred<unknown>()
+    meGetUsageMock.mockReturnValueOnce(firstPage.promise).mockResolvedValueOnce({
+      records: [buildUsageRecord({ id: 'page-two' })], pagination: { total: 31 },
+    })
+    const range = { from: '2026-03-08T05:00:00Z', to: '2026-03-09T04:00:00Z', timezone: 'America/New_York' }
+    const filters = { api_key_id: 'key-1', model: 'gpt-5' }
+    const first = loadStats(range, { personalRecords: { ...filters, limit: 20, offset: 0 } })
+    await loadRecords({ page: 2, pageSize: 20 }, filters, range)
+    if (outcome === 'failure') firstPage.reject(new Error('stats failed'))
+    else firstPage.resolve({ records: [buildUsageRecord({ id: 'page-one' })], pagination: { total: 30 } })
+    expect(await first).toBe(outcome === 'failure')
+    expect(meGetUsageMock).toHaveBeenNthCalledWith(1, { ...filters, ...range, limit: 20, offset: 0 })
+    expect(meGetUsageMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ ...filters, ...range, limit: 20, offset: 20 }))
+    expect(currentRecords.value.map(row => row.id)).toEqual(['page-two'])
+    expect(totalRecords.value).toBe(31)
+  })
+
   it('keeps locally resolved failure fields when a stale active record refreshes', async () => {
     const isAdminPage = ref(true)
     const { loadRecords, currentRecords } = useUsageData({ isAdminPage })
@@ -564,6 +583,86 @@ describe('useUsageData', () => {
     expect(currentRecords.value[0].billing_cost).toBeNull()
   })
 
+  it('distinguishes failed and empty record searches, including the personal overview', async () => {
+    const admin = useUsageData({ isAdminPage: ref(true) })
+    const page = { page: 1, pageSize: 20 }
+    const filters = { status: 'failed', provider_id: 'test-a' }
+    getAllUsageRecordsMock.mockRejectedValueOnce(new Error('not reachable'))
+    await admin.loadRecords(page, filters)
+    expect(admin.recordsFailed.value).toBe(true)
+    getAllUsageRecordsMock.mockResolvedValueOnce({ records: [], total: 0 })
+    await admin.loadRecords(page, filters)
+    expect(admin.recordsFailed.value).toBe(false)
+    expect(admin.totalRecords.value).toBe(0)
+    expect(getAllUsageRecordsMock).toHaveBeenLastCalledWith(expect.objectContaining(filters))
+    const personal = useUsageData({ isAdminPage: ref(false) })
+    meGetUsageMock.mockRejectedValueOnce(new Error('not reachable'))
+    const pending = personal.loadStats()
+    expect(personal.isLoadingRecords.value).toBe(true)
+    await pending
+    expect(personal.recordsFailed.value).toBe(true)
+    expect(personal.isLoadingRecords.value).toBe(false)
+  })
+
+  it('keeps the service total for personal attempt, client and hidden-unknown filters', async () => {
+    const data = useUsageData({ isAdminPage: ref(false) })
+    const filters = { status: 'has_retry', client_family: 'codex', hideUnknownRecords: true }
+    meGetUsageMock.mockResolvedValueOnce({
+      records: [buildUsageRecord({ id: 'matched' })], pagination: { total: 21, filters_applied: true },
+    })
+    await data.loadRecords({ page: 2, pageSize: 20 }, filters)
+    expect(meGetUsageMock).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'has_retry', client_family: 'codex', hide_unknown: true, offset: 20, limit: 20,
+    }))
+    expect(data.totalRecords.value).toBe(21)
+    expect(data.personalFiltersApplied.value).toBe(true)
+
+    meGetUsageMock.mockResolvedValueOnce({ records: [], pagination: { total: 100 } })
+    await data.loadRecords({ page: 1, pageSize: 20 }, filters)
+    expect(data.personalFiltersApplied.value).toBe(false)
+  })
+
+  it('loads the seventh personal page on the server without losing model, key and date filters', async () => {
+    const data = useUsageData({ isAdminPage: ref(false) })
+    const filters = { model: 'sample-model', api_key_id: 'key-2', search: '  demo  ', status: 'failed' }
+    const dates = { start_date: '2026-12-01', end_date: '2026-12-17', timezone: 'Asia/Shanghai' }
+    meGetUsageMock.mockResolvedValueOnce({ records: [buildUsageRecord({ id: 'request-121' })], pagination: { total: 123 } })
+    await data.loadRecords({ page: 7, pageSize: 20 }, filters, dates)
+    expect(meGetUsageMock).toHaveBeenCalledWith({ ...dates, ...filters, search: 'demo', offset: 120, limit: 20 })
+    expect(data.totalRecords.value).toBe(123)
+    expect(data.currentRecords.value[0].id).toBe('request-121')
+  })
+
+  it.each([true, false])('protects personal pagination from an older summary (failure = %s)', async (failed) => {
+    const data = useUsageData({ isAdminPage: ref(false) })
+    const older = createDeferred<unknown>()
+    meGetUsageMock.mockReturnValueOnce(older.promise)
+    const first = data.loadStats()
+    meGetUsageMock.mockResolvedValueOnce({ records: [buildUsageRecord({ id: 'latest' })], pagination: { total: 123 } })
+    await data.loadRecords({ page: 2, pageSize: 20 })
+    if (failed) older.reject(new Error('offline'))
+    else older.resolve({ records: [buildUsageRecord({ id: 'old' })], pagination: { total: 200 } })
+    await first
+    expect(data.statsFailed.value).toBe(failed)
+    expect(data.recordsFailed.value).toBe(false)
+    expect(data.totalRecords.value).toBe(123)
+    expect(data.currentRecords.value[0].id).toBe('latest')
+  })
+
+  it('marks totals as estimates until the current filter has been counted', async () => {
+    const data = useUsageData({ isAdminPage: ref(true) })
+    const exact = createDeferred<number>()
+    getAllUsageRecordsMock.mockResolvedValueOnce({ records: [], total: 21, total_is_estimated: true })
+    getAllUsageRecordTotalMock.mockReturnValueOnce(exact.promise)
+    await data.loadRecords({ page: 1, pageSize: 20 })
+    expect(data.recordsTotalEstimated.value).toBe(true)
+    exact.resolve(45)
+    await exact.promise
+    await Promise.resolve()
+    expect(data.recordsTotalEstimated.value).toBe(false)
+    expect(data.totalRecords.value).toBe(45)
+  })
+
   it('refreshes exact admin record totals after an estimated first page', async () => {
     const isAdminPage = ref(true)
     const { loadRecords, totalRecords } = useUsageData({ isAdminPage })
@@ -571,7 +670,7 @@ describe('useUsageData', () => {
 
     getAllUsageRecordsMock.mockResolvedValueOnce({
       records: [buildUsageRecord()],
-      total: 21,
+      total: 21, // The API has not counted every page yet.
       total_is_estimated: true,
       limit: 20,
       offset: 0,
@@ -595,7 +694,7 @@ describe('useUsageData', () => {
 
   it('keeps the exact admin record total while a later page returns an estimate', async () => {
     const isAdminPage = ref(true)
-    const { loadRecords, totalRecords } = useUsageData({ isAdminPage })
+    const { loadRecords, totalRecords, recordsTotalEstimated } = useUsageData({ isAdminPage })
     const dateRange = { preset: 'last7days', tz_offset_minutes: 0 }
 
     getAllUsageRecordsMock.mockResolvedValueOnce({
@@ -626,10 +725,12 @@ describe('useUsageData', () => {
 
     expect(totalRecords.value).toBe(8650)
 
+    expect(recordsTotalEstimated.value).toBe(true)
     exactTotal.resolve(8651)
     await flushMicrotasks()
 
     expect(totalRecords.value).toBe(8651)
+    expect(recordsTotalEstimated.value).toBe(false)
   })
 
   it('continues loading admin breakdowns when the summary request fails', async () => {

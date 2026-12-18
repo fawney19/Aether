@@ -1,14 +1,12 @@
 use axum::routing::{any, get, post};
 use axum::Router;
 
-use crate::{
-    handlers::proxy::proxy_request,
-    state::AppState,
-    tunnel::{
-        proxy_tunnel, relay_request, PROXY_TUNNEL_PATH, TUNNEL_HEARTBEAT_PATH,
-        TUNNEL_NODE_STATUS_PATH, TUNNEL_RELAY_PATH_PATTERN,
-    },
+use crate::api::handlers::proxy::proxy_request;
+use crate::infrastructure::tunnel::{
+    proxy_tunnel, relay_request, PROXY_TUNNEL_PATH, TUNNEL_HEARTBEAT_PATH, TUNNEL_NODE_STATUS_PATH,
+    TUNNEL_RELAY_PATH_PATTERN,
 };
+use crate::state::AppState;
 
 pub(crate) fn mount_internal_routes(router: Router<AppState>) -> Router<AppState> {
     router

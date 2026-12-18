@@ -1,5 +1,4 @@
 use crate::observability::usage::admin_usage_total_tokens;
-use aether_data::repository::auth::StoredAuthApiKeySnapshot;
 use aether_data_contracts::repository::{
     provider_catalog::StoredProviderCatalogProvider,
     usage::{
@@ -8,6 +7,7 @@ use aether_data_contracts::repository::{
         StoredUsageProviderPerformance, StoredUsageTimeSeriesBucket,
     },
 };
+use aether_data_runtime::repository::auth::StoredAuthApiKeySnapshot;
 use axum::{
     body::Body,
     http,
@@ -2103,10 +2103,10 @@ mod tests {
         build_api_key_leaderboard_items, build_api_key_leaderboard_items_from_summaries,
         build_user_leaderboard_items, AdminStatsUserMetadata,
     };
-    use aether_data::repository::auth::StoredAuthApiKeySnapshot;
     use aether_data_contracts::repository::usage::{
         StoredRequestUsageAudit, StoredUsageLeaderboardSummary,
     };
+    use aether_data_runtime::repository::auth::StoredAuthApiKeySnapshot;
 
     fn sample_usage(api_key_name: Option<&str>) -> StoredRequestUsageAudit {
         StoredRequestUsageAudit::new(

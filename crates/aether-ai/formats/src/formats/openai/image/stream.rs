@@ -10,11 +10,11 @@ use crate::formats::openai::image::{
     normalize_openai_image_output_format,
 };
 use crate::formats::openai::responses::codex::CODEX_OPENAI_IMAGE_DEFAULT_OUTPUT_FORMAT;
-use crate::formats::shared::sse::{encode_done_sse, encode_json_sse};
-use crate::formats::shared::stream_core::common::{
+use crate::formats::shared::canonical_stream::common::{
     build_openai_chat_chunk, build_openai_chat_finish_chunk,
     build_openai_chat_usage_chunk_with_cache,
 };
+use crate::formats::shared::sse::{encode_done_sse, encode_json_sse};
 use crate::formats::shared::{decode_sync_report_body_base64, AiSurfaceFinalizeError};
 
 // Bound parser carry state while still allowing the largest supported image
@@ -654,7 +654,8 @@ impl OpenAiImageStreamTerminalState {
         let event = match serde_json::from_str::<Value>(&data) {
             Ok(event) => event,
             Err(err) => {
-                self.observation_error.get_or_insert_with(|| err.to_string());
+                self.observation_error
+                    .get_or_insert_with(|| err.to_string());
                 return Ok(());
             }
         };

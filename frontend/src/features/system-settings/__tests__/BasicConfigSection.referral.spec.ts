@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, type App } from 'vue'
 const mocks = vi.hoisted(() => ({ settings: vi.fn() }))
 vi.mock('@/api/auth', () => ({ authApi: { getRegistrationSettings: mocks.settings } }))
-import BasicConfigSection from '../BasicConfigSection.vue'
+import BasicConfigSection from '../components/BasicConfigSection.vue'
 const mounted: Array<{ app: App; root: HTMLElement }> = []
 const props = {
   defaultUserInitialGiftUsd: 0, rateLimitPerMinute: 60, enableRegistration: true, passwordPolicyLevel: 'weak',

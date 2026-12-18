@@ -1161,7 +1161,7 @@ pub async fn export_database_jsonl(
         }
         #[cfg(not(feature = "postgres"))]
         DatabaseDriver::Postgres => Err(DataLayerError::InvalidInput(
-            "PostgreSQL driver is not enabled for aether-data".to_string(),
+            "PostgreSQL driver is not enabled for aether-data-runtime".to_string(),
         )),
     }
 }
@@ -1188,7 +1188,7 @@ pub async fn import_database_jsonl_with_options(
         }
         #[cfg(not(feature = "postgres"))]
         DatabaseDriver::Postgres => Err(DataLayerError::InvalidInput(
-            "PostgreSQL driver is not enabled for aether-data".to_string(),
+            "PostgreSQL driver is not enabled for aether-data-runtime".to_string(),
         )),
     }
 }

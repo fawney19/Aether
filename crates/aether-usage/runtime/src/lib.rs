@@ -1,23 +1,21 @@
 mod body_capture;
 pub mod config;
 mod dead_letter_encoding;
-pub mod event;
-mod event_capture_budget;
 mod executor;
 mod keyed_lock;
 pub mod queue;
 mod queue_read_budget;
-pub mod record;
 pub mod report;
 pub mod report_context;
-mod request_metadata;
 pub mod runtime;
 pub mod settlement;
 mod shutdown;
-pub mod standardized_usage;
-pub mod usage_mapper;
 pub mod worker;
 pub mod write;
+
+pub use aether_usage_contracts::{event, record};
+use aether_usage_contracts::{event_capture_budget, request_metadata};
+pub use aether_usage_metering::{standardized_usage, usage_mapper};
 
 pub use body_capture::{
     apply_usage_body_capture_policy_to_event, apply_usage_body_capture_policy_to_record,

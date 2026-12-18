@@ -52,14 +52,14 @@ fn admin_system_build_version_contract_uses_explicit_local_build_arg() {
         );
     }
 
-    let core_api = read_workspace_file("apps/aether-gateway/src/api/core.rs");
+    let status_api = read_workspace_file("apps/aether-gateway/src/api/status.rs");
     for pattern in [
         "option_env!(\"AETHER_BUILD_VERSION\")",
         "\"version\": current_gateway_version()",
     ] {
         assert!(
-            core_api.contains(pattern),
-            "api/core.rs should expose build version pattern {pattern}"
+            status_api.contains(pattern),
+            "api/status.rs should expose build version pattern {pattern}"
         );
     }
 
@@ -78,7 +78,8 @@ fn admin_system_build_version_contract_uses_explicit_local_build_arg() {
 
 #[test]
 fn admin_system_and_endpoint_roots_stay_thin() {
-    let system_mod = read_workspace_file("apps/aether-gateway/src/handlers/admin/system/mod.rs");
+    let system_mod =
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/mod.rs");
     for pattern in [
         "pub(super) use super::auth::{",
         "pub(super) use super::model::{",
@@ -100,11 +101,11 @@ fn admin_system_and_endpoint_roots_stay_thin() {
     }
     for forbidden in [
         "pub(crate) use self::adaptive::maybe_build_local_admin_adaptive_response;",
-        "pub(crate) use self::core::maybe_build_local_admin_core_response;",
+        "pub(crate) use self::settings::maybe_build_local_admin_settings_response;",
         "pub(crate) use self::management_tokens::maybe_build_local_admin_management_tokens_response;",
         "pub(crate) use self::modules::maybe_build_local_admin_modules_response;",
         "pub(crate) use self::proxy_nodes::maybe_build_local_admin_proxy_nodes_response;",
-        "pub(crate) use crate::handlers::admin::provider::pool_admin::maybe_build_local_admin_pool_response;",
+        "pub(crate) use crate::api::handlers::admin::provider::pool_admin::maybe_build_local_admin_pool_response;",
     ] {
         assert!(
             !system_mod.contains(forbidden),
@@ -113,12 +114,12 @@ fn admin_system_and_endpoint_roots_stay_thin() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/system/pool/mod.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/system/pool/mod.rs"),
         "handlers/admin/system/pool/mod.rs should be deleted once system root delegates pool admin directly to provider::pool_admin"
     );
 
     let endpoint_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/endpoint/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/endpoint/mod.rs");
     for pattern in [
         "mod routes;",
         "pub(super) use self::routes::maybe_build_local_admin_endpoints_response;",
@@ -145,8 +146,8 @@ fn admin_system_and_endpoint_roots_stay_thin() {
         "handlers/admin/endpoint/mod.rs should keep only the crate-facing health status payload seam"
     );
 
-    let system_core_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/core/mod.rs");
+    let system_settings_mod =
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/settings/mod.rs");
     for pattern in [
         "super::management_tokens::maybe_build_local_admin_management_tokens_response",
         "maybe_build_local_admin_oauth_response",
@@ -154,15 +155,15 @@ fn admin_system_and_endpoint_roots_stay_thin() {
         "maybe_build_local_admin_model_catalog_response",
     ] {
         assert!(
-            system_core_mod.contains(pattern),
-            "handlers/admin/system/core/mod.rs should call the real owner {pattern}"
+            system_settings_mod.contains(pattern),
+            "handlers/admin/system/settings/mod.rs should call the real owner {pattern}"
         );
     }
 
     let system_routes =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/routes.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/routes.rs");
     for pattern in [
-        "core::maybe_build_local_admin_core_response(",
+        "settings::maybe_build_local_admin_settings_response(",
         "adaptive::maybe_build_local_admin_adaptive_response(",
         "pool_admin::maybe_build_local_admin_pool_response(",
         "proxy_nodes::maybe_build_local_admin_proxy_nodes_response(",
@@ -173,27 +174,28 @@ fn admin_system_and_endpoint_roots_stay_thin() {
         );
     }
     for path in [
-        "apps/aether-gateway/src/handlers/admin/system/core/management_tokens_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/system/core/model_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/system/core/modules_routes.rs",
-        "apps/aether-gateway/src/handlers/admin/system/core/oauth_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/management_tokens_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/model_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/modules_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/oauth_routes.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
-            "{path} should be deleted once system/core/mod.rs dispatches directly to real owners"
+            "{path} should be deleted once system/settings/mod.rs dispatches directly to real owners"
         );
     }
 
-    let system_routes =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/core/system_routes.rs");
-    assert!(
-        !system_routes.contains("use crate::handlers::public::{"),
-        "handlers/admin/system/core/system_routes.rs should not borrow system-owned route helpers from handlers/public"
+    let system_routes = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/system/settings/system_routes.rs",
     );
     assert!(
-        !system_routes.contains("crate::handlers::admin::auth::build_proxy_error_response")
-            && !system_routes.contains("use crate::handlers::admin::auth::build_proxy_error_response;"),
-        "handlers/admin/system/core/system_routes.rs should not borrow proxy error builder from auth"
+        !system_routes.contains("use crate::api::handlers::public::{"),
+        "handlers/admin/system/settings/system_routes.rs should not borrow system-owned route helpers from handlers/public"
+    );
+    assert!(
+        !system_routes.contains("crate::api::handlers::admin::auth::build_proxy_error_response")
+            && !system_routes.contains("use crate::api::handlers::admin::auth::build_proxy_error_response;"),
+        "handlers/admin/system/settings/system_routes.rs should not borrow proxy error builder from auth"
     );
     for pattern in [
         "build_admin_email_template_payload",
@@ -203,12 +205,12 @@ fn admin_system_and_endpoint_roots_stay_thin() {
     ] {
         assert!(
             system_routes.contains(pattern),
-            "handlers/admin/system/core/system_routes.rs should keep delegating through admin system shared helper {pattern}"
+            "handlers/admin/system/settings/system_routes.rs should keep delegating through admin system shared helper {pattern}"
         );
     }
 
     let endpoint_routes =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/endpoint/routes.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/endpoint/routes.rs");
     assert!(
         endpoint_routes.contains(
             "endpoint_keys::maybe_build_local_admin_endpoints_keys_response"
@@ -223,7 +225,7 @@ fn admin_system_and_endpoint_roots_stay_thin() {
         "handlers/admin/endpoint/routes.rs should dispatch provider endpoint CRUD directly to provider::endpoints_admin"
     );
     {
-        let path = "apps/aether-gateway/src/handlers/admin/endpoint/keys.rs";
+        let path = "apps/aether-gateway/src/api/handlers/admin/endpoint/keys.rs";
         assert!(
             !workspace_file_exists(path),
             "{path} should be deleted once endpoint root dispatches directly to provider-owned handlers"
@@ -233,7 +235,7 @@ fn admin_system_and_endpoint_roots_stay_thin() {
 
 #[test]
 fn admin_model_root_owns_model_catalog_routes() {
-    let model_mod = read_workspace_file("apps/aether-gateway/src/handlers/admin/model/mod.rs");
+    let model_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/admin/model/mod.rs");
     assert!(
         model_mod.contains("mod catalog_routes;"),
         "handlers/admin/model/mod.rs should register catalog_routes owner"
@@ -246,7 +248,7 @@ fn admin_model_root_owns_model_catalog_routes() {
     );
 
     let model_catalog_routes =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/model/catalog_routes.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/model/catalog_routes.rs");
     for pattern in [
         "build_admin_model_catalog_payload",
         "read_admin_external_models_cache",
@@ -262,8 +264,9 @@ fn admin_model_root_owns_model_catalog_routes() {
 
 #[test]
 fn admin_system_owns_admin_module_helpers() {
-    let public_modules_helpers =
-        read_workspace_file("apps/aether-gateway/src/handlers/public/system_modules_helpers.rs");
+    let public_modules_helpers = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/public/system_modules_helpers.rs",
+    );
     for pattern in [
         "admin_module_by_name",
         "admin_module_name_from_enabled_path",
@@ -281,7 +284,7 @@ fn admin_system_owns_admin_module_helpers() {
     }
 
     let public_modules = read_workspace_file(
-        "apps/aether-gateway/src/handlers/public/system_modules_helpers/modules.rs",
+        "apps/aether-gateway/src/api/handlers/public/system_modules_helpers/modules.rs",
     );
     for pattern in [
         "pub(crate) struct AdminModuleDefinition",
@@ -302,7 +305,7 @@ fn admin_system_owns_admin_module_helpers() {
     }
 
     let system_shared_modules =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/modules.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/modules.rs");
     for pattern in [
         "pub(crate) struct AdminModuleDefinition",
         "pub(crate) struct AdminSetModuleEnabledRequest",
@@ -324,8 +327,9 @@ fn admin_system_owns_admin_module_helpers() {
 
 #[test]
 fn admin_system_owns_system_route_helpers() {
-    let public_system_helpers =
-        read_workspace_file("apps/aether-gateway/src/handlers/public/system_modules_helpers.rs");
+    let public_system_helpers = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/public/system_modules_helpers.rs",
+    );
     for pattern in [
         "current_aether_version",
         "build_admin_system_check_update_payload",
@@ -354,7 +358,7 @@ fn admin_system_owns_system_route_helpers() {
         );
     }
 
-    let public_mod = read_workspace_file("apps/aether-gateway/src/handlers/public/mod.rs");
+    let public_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/public/mod.rs");
     for pattern in [
         "current_aether_version",
         "build_admin_system_check_update_payload",
@@ -384,7 +388,7 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     let public_system_file = read_workspace_file(
-        "apps/aether-gateway/src/handlers/public/system_modules_helpers/system.rs",
+        "apps/aether-gateway/src/api/handlers/public/system_modules_helpers/system.rs",
     );
     for pattern in [
         "pub(crate) fn current_aether_version",
@@ -412,7 +416,7 @@ fn admin_system_owns_system_route_helpers() {
         );
     }
 
-    let shared_mod = read_workspace_file("apps/aether-gateway/src/handlers/shared/mod.rs");
+    let shared_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/shared/mod.rs");
     for pattern in [
         "mod email_templates;",
         "mod system_config_values;",
@@ -426,7 +430,7 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     let shared_system_config_values =
-        read_workspace_file("apps/aether-gateway/src/handlers/shared/system_config_values.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/shared/system_config_values.rs");
     for pattern in [
         "pub(crate) fn module_available_from_env",
         "pub(crate) fn system_config_bool",
@@ -439,7 +443,7 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     let shared_email_templates =
-        read_workspace_file("apps/aether-gateway/src/handlers/shared/email_templates.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/shared/email_templates.rs");
     for pattern in [
         "pub(crate) fn admin_email_template_definition",
         "pub(crate) fn admin_email_template_subject_key",
@@ -455,7 +459,7 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     let system_shared_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/mod.rs");
     for pattern in [
         "pub(crate) mod configs;",
         "pub(crate) mod export;",
@@ -482,12 +486,14 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/system/shared/system.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/system/shared/system.rs"
+        ),
         "handlers/admin/system/shared/system.rs should be replaced by email_templates.rs"
     );
 
     let system_shared_settings =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/settings.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/settings.rs");
     for pattern in [
         "pub(crate) fn current_aether_version",
         "pub(crate) fn build_admin_system_check_update_payload",
@@ -503,7 +509,7 @@ fn admin_system_owns_system_route_helpers() {
     }
 
     let system_shared_configs =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/configs.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/configs.rs");
     for pattern in [
         "pub(crate) fn build_admin_system_configs_payload",
         "pub(crate) async fn build_admin_system_config_detail_payload",
@@ -516,8 +522,9 @@ fn admin_system_owns_system_route_helpers() {
         );
     }
 
-    let request_system =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/system/mod.rs");
+    let request_system = read_workspace_module_tree(
+        "apps/aether-gateway/src/api/handlers/admin/request/system/mod.rs",
+    );
     for pattern in [
         "pub(crate) async fn build_admin_email_templates_payload",
         "pub(crate) async fn build_admin_email_template_payload",
@@ -534,8 +541,8 @@ fn admin_system_owns_system_route_helpers() {
         );
     }
     for path in [
-        "apps/aether-gateway/src/handlers/admin/system/shared/email_templates.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/users_export.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/email_templates.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/users_export.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -547,7 +554,7 @@ fn admin_system_owns_system_route_helpers() {
 #[test]
 fn admin_system_shared_configs_split_export_owners() {
     let system_shared_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/mod.rs");
     for pattern in ["pub(crate) mod configs;", "pub(crate) mod export;"] {
         assert!(
             system_shared_mod.contains(pattern),
@@ -556,7 +563,7 @@ fn admin_system_shared_configs_split_export_owners() {
     }
 
     let system_shared_configs =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/configs.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/system/shared/configs.rs");
     for forbidden in [
         "build_admin_system_config_export_payload(",
         "build_admin_system_users_export_payload(",
@@ -569,12 +576,15 @@ fn admin_system_shared_configs_split_export_owners() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/system/shared/export.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/system/shared/export.rs"
+        ),
         "handlers/admin/system/shared/export.rs should be replaced by export/ directory owners"
     );
 
-    let system_shared_export =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/system/shared/export/mod.rs");
+    let system_shared_export = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/export/mod.rs",
+    );
     for pattern in [
         "pub(crate) use self::providers::build_admin_system_export_providers_payload;",
         "decrypt_admin_system_export_secret",
@@ -586,8 +596,9 @@ fn admin_system_shared_configs_split_export_owners() {
             "handlers/admin/system/shared/export/mod.rs should own {pattern}"
         );
     }
-    let request_system =
-        read_workspace_module_tree("apps/aether-gateway/src/handlers/admin/request/system/mod.rs");
+    let request_system = read_workspace_module_tree(
+        "apps/aether-gateway/src/api/handlers/admin/request/system/mod.rs",
+    );
     for pattern in [
         "pub(crate) async fn build_admin_system_config_export_payload(",
         "pub(crate) async fn build_admin_system_users_export_payload(",
@@ -599,8 +610,8 @@ fn admin_system_shared_configs_split_export_owners() {
         );
     }
     for path in [
-        "apps/aether-gateway/src/handlers/admin/system/shared/export/support.rs",
-        "apps/aether-gateway/src/handlers/admin/system/shared/export/providers.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/export/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/system/shared/export/providers.rs",
     ] {
         assert!(
             workspace_file_exists(path),
@@ -609,7 +620,7 @@ fn admin_system_shared_configs_split_export_owners() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/system/shared/users_export.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/system/shared/users_export.rs"),
         "handlers/admin/system/shared/users_export.rs should be deleted once request/system/mod.rs owns users export wrapper"
     );
 }

@@ -13,11 +13,11 @@ use super::{
     EXECUTION_PATH_LOCAL_EXECUTION_RUNTIME_MISS, EXECUTION_PATH_LOCAL_OVERLOADED,
 };
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::auth::InMemoryAuthApiKeySnapshotRepository;
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::repository::auth::InMemoryAuthApiKeySnapshotRepository;
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
 use aether_runtime_state::{
     MemoryRuntimeStateConfig, RuntimeSemaphore, RuntimeSemaphoreConfig, RuntimeState,
 };
@@ -100,10 +100,12 @@ async fn gateway_websocket_connections_use_independent_admission_impl() {
         .expect_err("second WebSocket connection should be rejected");
     assert!(matches!(
         websocket_error,
-        crate::router::RequestAdmissionError::Local(aether_runtime::ConcurrencyError::Saturated {
-            gate: "gateway_websocket_connections",
-            limit: 1,
-        })
+        crate::api::router::RequestAdmissionError::Local(
+            aether_runtime_base::ConcurrencyError::Saturated {
+                gate: "gateway_websocket_connections",
+                limit: 1,
+            }
+        )
     ));
 
     drop(request_permit);
@@ -131,8 +133,8 @@ async fn gateway_websocket_connections_use_independent_admission_impl() {
     drop(replacement_websocket_permit);
 }
 
-fn sample_decision() -> crate::control::GatewayControlDecision {
-    crate::control::GatewayControlDecision {
+fn sample_decision() -> crate::api::control::GatewayControlDecision {
+    crate::api::control::GatewayControlDecision {
         public_path: "/v1/chat/completions".to_string(),
         public_query_string: None,
         route_class: Some("ai_public".to_string()),

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn admin_billing_wallets_boundaries_are_split() {
     let wallets_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/wallets/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/billing/wallets/mod.rs");
     for pattern in ["mod mutations;", "mod reads;", "mod routes;", "mod shared;"] {
         assert!(
             wallets_mod.contains(pattern),
@@ -11,8 +11,9 @@ fn admin_billing_wallets_boundaries_are_split() {
         );
     }
 
-    let shared_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/wallets/shared/mod.rs");
+    let shared_mod = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/shared/mod.rs",
+    );
     for pattern in [
         "mod normalizers;",
         "mod payloads;",
@@ -27,7 +28,7 @@ fn admin_billing_wallets_boundaries_are_split() {
     }
 
     let mutations_mod = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/mod.rs",
     );
     for pattern in [
         "mod adjust;",
@@ -42,8 +43,9 @@ fn admin_billing_wallets_boundaries_are_split() {
         );
     }
 
-    let reads_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/wallets/reads/mod.rs");
+    let reads_mod = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads/mod.rs",
+    );
     for pattern in [
         "mod detail;",
         "mod ledger;",
@@ -59,9 +61,9 @@ fn admin_billing_wallets_boundaries_are_split() {
     }
 
     for path in [
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/shared/core.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/mutations/core.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/shared/core.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/mutations/core.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/reads.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -73,7 +75,7 @@ fn admin_billing_wallets_boundaries_are_split() {
 #[test]
 fn admin_billing_collectors_owner_is_split() {
     let collectors_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/collectors/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/billing/collectors/mod.rs");
     for pattern in ["mod reads;", "mod support;", "mod writes;"] {
         assert!(
             collectors_mod.contains(pattern),
@@ -82,9 +84,9 @@ fn admin_billing_collectors_owner_is_split() {
     }
 
     for path in [
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/support.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/collectors/writes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/writes.rs",
     ] {
         assert!(
             workspace_file_exists(path),
@@ -93,12 +95,13 @@ fn admin_billing_collectors_owner_is_split() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/billing/collectors.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/billing/collectors.rs"),
         "handlers/admin/billing/collectors.rs should be removed after collectors owner split"
     );
 
-    let collectors_support =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/collectors/support.rs");
+    let collectors_support = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/billing/collectors/support.rs",
+    );
     assert!(
         !collectors_support.contains("pub(super) use super::super::{"),
         "handlers/admin/billing/collectors/support.rs should not keep wildcard bridge re-export from billing root"
@@ -108,7 +111,7 @@ fn admin_billing_collectors_owner_is_split() {
 #[test]
 fn admin_billing_presets_owner_is_split() {
     let presets_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/billing/presets/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/billing/presets/mod.rs");
     for pattern in ["mod apply;", "mod support;"] {
         assert!(
             presets_mod.contains(pattern),
@@ -117,8 +120,8 @@ fn admin_billing_presets_owner_is_split() {
     }
 
     for path in [
-        "apps/aether-gateway/src/handlers/admin/billing/presets/support.rs",
-        "apps/aether-gateway/src/handlers/admin/billing/presets/apply.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/presets/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/presets/apply.rs",
     ] {
         assert!(
             workspace_file_exists(path),
@@ -127,7 +130,7 @@ fn admin_billing_presets_owner_is_split() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/billing/presets.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/api/handlers/admin/billing/presets.rs"),
         "handlers/admin/billing/presets.rs should be removed after presets owner split"
     );
 }
@@ -135,10 +138,10 @@ fn admin_billing_presets_owner_is_split() {
 #[test]
 fn admin_billing_wallets_support_uses_wrapped_request_context() {
     let wallets_support = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/billing/wallets/shared/support.rs",
+        "apps/aether-gateway/src/api/handlers/admin/billing/wallets/shared/support.rs",
     );
     assert!(
-        wallets_support.contains("use crate::handlers::admin::request::AdminRequestContext;"),
+        wallets_support.contains("use crate::api::handlers::admin::request::AdminRequestContext;"),
         "handlers/admin/billing/wallets/shared/support.rs should consume wrapped AdminRequestContext"
     );
     assert!(

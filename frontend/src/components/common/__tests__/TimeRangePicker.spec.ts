@@ -1,7 +1,7 @@
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TimeRangePicker from '../TimeRangePicker.vue'
-import type { DateRangeParams } from '@/features/usage/types'
+import type { DateRangeParams } from '@/types/dateRange'
 
 vi.mock('@/components/ui', async () => {
   const { defineComponent, h } = await import('vue')

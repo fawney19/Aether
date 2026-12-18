@@ -5,7 +5,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use aether_runtime::{
+use aether_runtime_base::{
     init_service_runtime, logging_metric_samples, FileLoggingConfig, LogDestination, LogFormat,
     LogRotation, LogShutdownGuard, ServiceRuntimeConfig,
 };

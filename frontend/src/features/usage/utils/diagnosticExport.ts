@@ -1,6 +1,6 @@
 import { dashboardApi, type RequestBodyField } from '@/api/dashboard'
 import type { CandidateRecord, RequestTrace } from '@/api/requestTrace'
-import { decodeBody } from './body-document-engine'
+import { decodeBody } from './bodyDocumentEngine'
 import { diagnosticObject } from './failureDiagnostic'
 
 const MAX_SOURCE_BYTES = 1024 * 1024

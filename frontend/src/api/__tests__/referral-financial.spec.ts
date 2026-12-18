@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }))
 vi.mock('@/api/client', () => ({ default: mocks }))
-import { adminWalletApi } from '@/api/admin-wallets'
+import { adminWalletApi } from '@/api/adminWallets'
 import { adminApi } from '@/api/admin'
 import { authApi } from '@/api/auth'
 beforeEach(() => { vi.resetAllMocks(); mocks.get.mockResolvedValue({ data: { valid: true } }); mocks.post.mockResolvedValue({ data: {} }); mocks.put.mockResolvedValue({ data: {} }) })

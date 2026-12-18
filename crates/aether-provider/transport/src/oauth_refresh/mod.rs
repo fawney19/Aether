@@ -3,10 +3,10 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aether_oauth::core::OAuthError;
 use aether_oauth::network::{
     OAuthHttpExecutor, OAuthHttpRequest, OAuthHttpResponse, OAuthNetworkContext,
 };
+use aether_oauth::protocol::OAuthError;
 use aether_oauth::provider::ProviderOAuthTransportContext;
 use aether_runtime_state::{RuntimeLockLease, RuntimeState};
 use async_trait::async_trait;

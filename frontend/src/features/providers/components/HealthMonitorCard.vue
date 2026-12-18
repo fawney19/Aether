@@ -27,16 +27,16 @@ import { useI18n } from '@/i18n'
 
 import { Activity } from 'lucide-vue-next'
 import HealthMonitorSection from './HealthMonitorSection.vue'
-import type { HealthMonitorSectionData } from './health-monitor-utils'
+import type { HealthMonitorSectionData } from '../utils/healthMonitorUtils'
 import EndpointHealthTimeline from './EndpointHealthTimeline.vue'
 import { getEndpointStatusMonitor, getPublicEndpointStatusMonitor } from '@/api/endpoints/health'
 import type { EndpointStatusMonitor, PublicEndpointStatusMonitor } from '@/api/endpoints/types'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import {
   formatCompactNumber,
   type HealthMonitorDetailTarget,
   type HealthMonitorSectionSummary,
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 type EndpointMonitor = EndpointStatusMonitor | PublicEndpointStatusMonitor
 

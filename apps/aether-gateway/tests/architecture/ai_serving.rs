@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn specialized_decisions_embed_provider_failover_policy_in_report_context() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/image/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/image/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/decision.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -131,7 +131,7 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     let gateway_candidate_loop =
-        read_workspace_file("apps/aether-gateway/src/executor/candidate_loop.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/executor/candidate_loop.rs");
     for pattern in [
         "run_ai_attempt_loop(&port",
         "impl<T> AiAttemptLoopPort<T> for SyncAttemptLoopPort",
@@ -160,7 +160,7 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     let gateway_sync_decision_path =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/decision/sync.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/decision/sync.rs");
     for pattern in [
         "run_ai_sync_decision_path(&port",
         "impl AiSyncDecisionPathPort for GatewaySyncDecisionPathPort",
@@ -172,7 +172,7 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     let gateway_stream_decision_path =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/decision/stream.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/decision/stream.rs");
     for pattern in [
         "run_ai_stream_decision_path(&port",
         "impl AiStreamDecisionPathPort for GatewayStreamDecisionPathPort",
@@ -196,8 +196,9 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
         );
     }
 
-    let gateway_control_plan =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/decision/control_plan.rs");
+    let gateway_control_plan = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/decision/control_plan.rs",
+    );
     for pattern in [
         "build_ai_sync_execution_plan_payload(plan_kind",
         "build_ai_stream_execution_plan_payload(plan_kind",
@@ -231,8 +232,8 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
         );
     }
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/decision/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/decision/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/decision/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/decision/stream.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -271,7 +272,7 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     let gateway_candidate_materialization = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/candidate_materialization.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_materialization.rs",
     );
     for pattern in [
         "run_ai_candidate_materialization(&port",
@@ -351,8 +352,9 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
         );
     }
 
-    let gateway_candidate_resolution =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_resolution.rs");
+    let gateway_candidate_resolution = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_resolution.rs",
+    );
     for pattern in [
         "run_ai_candidate_resolution(&port",
         "impl AiCandidateResolutionPort for GatewayLocalCandidateResolutionPort",
@@ -401,8 +403,9 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
         );
     }
 
-    let gateway_candidate_ranking =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_ranking.rs");
+    let gateway_candidate_ranking = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_ranking.rs",
+    );
     for pattern in [
         "run_ai_candidate_ranking(&port",
         "impl AiCandidateRankingPort for GatewayLocalCandidateRankingPort",
@@ -433,13 +436,13 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/image/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/image/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -477,7 +480,8 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
         );
     }
 
-    let gateway_sync_path = read_workspace_file("apps/aether-gateway/src/executor/sync_path.rs");
+    let gateway_sync_path =
+        read_workspace_file("apps/aether-gateway/src/execution/executor/sync_path.rs");
     for pattern in [
         "run_ai_sync_execution_path(&port",
         "impl AiSyncExecutionPathPort for GatewaySyncExecutionPathPort",
@@ -489,7 +493,7 @@ fn ai_serving_crate_owns_attempt_loop_without_gateway_runtime_deps() {
     }
 
     let gateway_stream_path =
-        read_workspace_file("apps/aether-gateway/src/executor/stream_path.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/executor/stream_path.rs");
     for pattern in [
         "run_ai_stream_execution_path(&port",
         "impl AiStreamExecutionPathPort for GatewayStreamExecutionPathPort",
@@ -516,7 +520,7 @@ fn ai_serving_internal_dtos_use_ai_execution_names() {
         );
     }
 
-    let gateway_root = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let gateway_root = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         gateway_root.contains("AiExecutionDecision")
             && gateway_root.contains("AiExecutionPlanPayload")
@@ -537,9 +541,9 @@ fn ai_serving_internal_dtos_use_ai_execution_names() {
     ];
     let mut violations = Vec::new();
     for root in [
-        "apps/aether-gateway/src/ai_serving",
-        "apps/aether-gateway/src/executor",
-        "apps/aether-gateway/src/execution_runtime",
+        "apps/aether-gateway/src/execution/serving",
+        "apps/aether-gateway/src/execution/executor",
+        "apps/aether-gateway/src/execution/runtime",
         "crates/aether-ai/serving/src",
         "crates/aether-ai/formats/src",
     ] {
@@ -632,7 +636,7 @@ fn aether_runtime_stays_free_of_ai_serving_policy() {
     ] {
         assert!(
             !runtime_manifest.contains(forbidden),
-            "aether-runtime should not depend on AI serving/pure/gateway crate {forbidden}"
+            "aether-runtime-base should not depend on AI serving/pure/gateway crate {forbidden}"
         );
     }
 
@@ -665,7 +669,7 @@ fn aether_runtime_stays_free_of_ai_serving_policy() {
 
     assert!(
         violations.is_empty(),
-        "aether-runtime should stay execution/runtime infrastructure only, without AI routing, candidate, provider, or finalize policy:\n{}",
+        "aether-runtime-base should stay execution/runtime infrastructure only, without AI routing, candidate, provider, or finalize policy:\n{}",
         violations.join("\n")
     );
 }
@@ -686,8 +690,8 @@ fn ai_serving_crate_api_is_confined_to_root_seams() {
             .expect("workspace file should be under workspace root")
             .to_string_lossy()
             .replace('\\', "/");
-        if relative == "apps/aether-gateway/src/ai_serving/pure/mod.rs"
-            || relative == "apps/aether-gateway/src/ai_serving/api.rs"
+        if relative == "apps/aether-gateway/src/execution/serving/pure/mod.rs"
+            || relative == "apps/aether-gateway/src/execution/serving/api.rs"
             || relative.starts_with("apps/aether-gateway/src/tests/")
         {
             continue;
@@ -714,12 +718,12 @@ fn ai_serving_crate_api_is_confined_to_root_seams() {
             .expect("workspace file should be under workspace root")
             .to_string_lossy()
             .replace('\\', "/");
-        if relative == "apps/aether-gateway/src/ai_serving/pure/mod.rs"
-            || relative == "apps/aether-gateway/src/ai_serving/transport.rs"
-            || relative == "apps/aether-gateway/src/ai_serving/api.rs"
+        if relative == "apps/aether-gateway/src/execution/serving/pure/mod.rs"
+            || relative == "apps/aether-gateway/src/execution/serving/transport.rs"
+            || relative == "apps/aether-gateway/src/execution/serving/api.rs"
             // This module is included by the finalize implementation solely as a
             // test fixture. Keep the architecture rule focused on production seams.
-            || relative == "apps/aether-gateway/src/ai_serving/finalize/tests_sync.rs"
+            || relative == "apps/aether-gateway/src/execution/serving/finalize/internal/sync/tests.rs"
             || relative.ends_with("/tests.rs")
             || relative.contains("/tests/")
             || relative.starts_with("apps/aether-gateway/src/tests/")
@@ -743,43 +747,46 @@ fn ai_serving_crate_api_is_confined_to_root_seams() {
 #[test]
 fn ai_serving_routes_control_and_execution_deps_through_facades() {
     let patterns = [
-        "use crate::control::",
-        "crate::control::",
-        "use crate::headers::",
-        "crate::headers::",
-        "use crate::execution_runtime::",
-        "crate::execution_runtime::",
+        "use crate::api::control::",
+        "crate::api::control::",
+        "use crate::api::headers::",
+        "crate::api::headers::",
+        "use crate::execution::runtime::",
+        "crate::execution::runtime::",
     ];
 
-    for root in ["src/ai_serving/planner", "src/ai_serving/finalize"] {
+    for root in [
+        "src/execution/serving/planner",
+        "src/execution/serving/finalize",
+    ] {
         assert_no_module_dependency_patterns(root, &patterns);
     }
     assert_no_module_dependency_patterns(
-        "src/ai_serving",
+        "src/execution/serving",
         &[
-            "crate::ai_serving::control_facade::",
-            "use crate::ai_serving::control_facade::",
-            "crate::ai_serving::execution_facade::",
-            "use crate::ai_serving::execution_facade::",
-            "crate::ai_serving::provider_transport_facade::",
-            "use crate::ai_serving::provider_transport_facade::",
-            "crate::ai_serving::planner::auth_snapshot_facade::",
-            "use crate::ai_serving::planner::auth_snapshot_facade::",
-            "crate::ai_serving::planner::scheduler_facade::",
-            "use crate::ai_serving::planner::scheduler_facade::",
-            "crate::ai_serving::planner::candidate_runtime_facade::",
-            "use crate::ai_serving::planner::candidate_runtime_facade::",
-            "crate::ai_serving::planner::transport_facade::",
-            "use crate::ai_serving::planner::transport_facade::",
+            "crate::execution::serving::control_facade::",
+            "use crate::execution::serving::control_facade::",
+            "crate::execution::serving::execution_facade::",
+            "use crate::execution::serving::execution_facade::",
+            "crate::execution::serving::provider_transport_facade::",
+            "use crate::execution::serving::provider_transport_facade::",
+            "crate::execution::serving::planner::auth_snapshot_facade::",
+            "use crate::execution::serving::planner::auth_snapshot_facade::",
+            "crate::execution::serving::planner::scheduler_facade::",
+            "use crate::execution::serving::planner::scheduler_facade::",
+            "crate::execution::serving::planner::candidate_runtime_facade::",
+            "use crate::execution::serving::planner::candidate_runtime_facade::",
+            "crate::execution::serving::planner::transport_facade::",
+            "use crate::execution::serving::planner::transport_facade::",
         ],
     );
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/contracts"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/contracts"),
         "gateway ai_serving should not keep a contracts directory; contracts belong to aether-ai-formats and serving DTOs belong to aether-ai-serving"
     );
 
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         !ai_serving_mod.contains("GatewayControlAuthContext {"),
         "ai_serving/mod.rs should not own GatewayControlAuthContext after execution auth DTO extraction"
@@ -814,7 +821,7 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
     );
 
     let gateway_plan_builders =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/plan_builders.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/plan_builders.rs");
     for pattern in ["struct AiSyncAttempt", "struct AiStreamAttempt"] {
         assert!(
             !gateway_plan_builders.contains(pattern),
@@ -822,12 +829,12 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
         );
     }
     assert!(
-        gateway_plan_builders.contains("crate::ai_serving::"),
+        gateway_plan_builders.contains("crate::execution::serving::"),
         "planner/plan_builders.rs should consume serving plan DTOs through the ai_serving root seam after extraction"
     );
     assert!(
         gateway_plan_builders.contains(
-            "use crate::ai_serving::augment_sync_report_context as augment_sync_report_context_impl;"
+            "use crate::execution::serving::augment_sync_report_context as augment_sync_report_context_impl;"
         ),
         "planner/plan_builders.rs should delegate report-context augmentation through the ai_serving root seam"
     );
@@ -856,7 +863,7 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
     }
 
     let gateway_passthrough_plan_builders = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/plan_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/passthrough_builders.rs",
     );
     for pattern in [
         "fn resolve_passthrough_sync_request_body(",
@@ -869,11 +876,11 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/plan_builders.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/plan_builders.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/gemini/plan_builders.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/passthrough_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/standard_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/gemini_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/stream.rs",
     ] {
         let contents = read_workspace_file(path);
         assert!(
@@ -887,7 +894,7 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
     }
 
     let gateway_finalize_common =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/finalize/common.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/common.rs");
     assert!(
         gateway_finalize_common.contains(
             "prepare_local_success_response_parts as prepare_local_success_response_parts_impl"
@@ -911,11 +918,11 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
         "finalize/common.rs should own usage-runtime DTO mapping around pure surface report parts"
     );
 
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     for pattern in [
-        "crate::control::resolve_execution_runtime_auth_context",
-        "crate::headers::collect_control_headers",
-        "crate::headers::is_json_request",
+        "crate::identity::resolve_execution_runtime_auth_context",
+        "crate::api::headers::collect_control_headers",
+        "crate::api::headers::is_json_request",
     ] {
         assert!(
             ai_serving_mod.contains(pattern),
@@ -929,15 +936,15 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
 
     assert!(
         ai_serving_mod
-            .contains("crate::execution_runtime::maybe_build_local_sync_finalize_response"),
+            .contains("crate::execution::runtime::maybe_build_local_sync_finalize_response"),
         "ai_serving/mod.rs should own local sync finalize response bridging"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/control.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/control.rs"),
         "ai_serving/control.rs should stay removed after root seam consolidation"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/execution.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/execution.rs"),
         "ai_serving/execution.rs should stay removed after root seam consolidation"
     );
 
@@ -958,19 +965,19 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
     }
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/pure.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/pure.rs"),
         "ai_serving/pure.rs should stay removed after pure seam directoryization"
     );
     assert!(
-        workspace_file_exists("apps/aether-gateway/src/ai_serving/pure/mod.rs"),
+        workspace_file_exists("apps/aether-gateway/src/execution/serving/pure/mod.rs"),
         "ai_serving/pure/mod.rs should exist after pure seam directoryization"
     );
     for path in [
-        "apps/aether-gateway/src/ai_serving/pure/adaptation.rs",
-        "apps/aether-gateway/src/ai_serving/pure/contracts.rs",
-        "apps/aether-gateway/src/ai_serving/pure/conversion.rs",
-        "apps/aether-gateway/src/ai_serving/pure/finalize.rs",
-        "apps/aether-gateway/src/ai_serving/pure/planner.rs",
+        "apps/aether-gateway/src/execution/serving/pure/adaptation.rs",
+        "apps/aether-gateway/src/execution/serving/pure/contracts.rs",
+        "apps/aether-gateway/src/execution/serving/pure/conversion.rs",
+        "apps/aether-gateway/src/execution/serving/pure/finalize.rs",
+        "apps/aether-gateway/src/execution/serving/pure/planner.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -978,7 +985,7 @@ fn ai_serving_routes_control_and_execution_deps_through_facades() {
         );
     }
 
-    let pure_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/pure/mod.rs");
+    let pure_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/pure/mod.rs");
     for pattern in [
         "pub(crate) use aether_ai_formats::api::{",
         "ExecutionRuntimeAuthContext",
@@ -1001,9 +1008,9 @@ fn ai_serving_routes_provider_transport_deps_through_facade() {
         "crate::provider_transport::",
     ];
 
-    assert_no_module_dependency_patterns("src/ai_serving/planner", &patterns);
+    assert_no_module_dependency_patterns("src/execution/serving/planner", &patterns);
     let mut direct_transport_violations = Vec::new();
-    for root in ["apps/aether-gateway/src/ai_serving/planner"] {
+    for root in ["apps/aether-gateway/src/execution/serving/planner"] {
         for file in collect_workspace_rust_files(root) {
             let path = file.to_string_lossy().replace('\\', "/");
             if path.ends_with("/tests.rs") || path.contains("/tests/") {
@@ -1025,7 +1032,7 @@ fn ai_serving_routes_provider_transport_deps_through_facade() {
         direct_transport_violations.join("\n")
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/runtime"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/runtime"),
         "ai_serving/runtime should stay removed after facade cleanup"
     );
     assert!(
@@ -1034,7 +1041,7 @@ fn ai_serving_routes_provider_transport_deps_through_facade() {
     );
 
     let provider_transport_facade =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/transport.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/transport.rs");
     for pattern in [
         "aether_provider_transport::auth",
         "aether_provider_transport::url",
@@ -1059,7 +1066,7 @@ fn ai_serving_routes_provider_transport_deps_through_facade() {
         );
     }
 
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         ai_serving_mod.contains("pub(crate) mod transport;"),
         "ai_serving/mod.rs should expose provider transport capabilities through the root seam module"
@@ -1077,16 +1084,18 @@ fn ai_serving_routes_provider_transport_deps_through_facade() {
 #[test]
 fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/planner/gateway_facade.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/execution/serving/planner/gateway_facade.rs"
+        ),
         "planner/gateway_facade.rs should be removed after seam split"
     );
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/auth_snapshot_facade.rs",
-        "apps/aether-gateway/src/ai_serving/planner/transport_facade.rs",
-        "apps/aether-gateway/src/ai_serving/planner/scheduler_facade.rs",
-        "apps/aether-gateway/src/ai_serving/planner/candidate_runtime_facade.rs",
-        "apps/aether-gateway/src/ai_serving/planner/executor_facade.rs",
+        "apps/aether-gateway/src/execution/serving/planner/auth_snapshot_facade.rs",
+        "apps/aether-gateway/src/execution/serving/planner/transport_facade.rs",
+        "apps/aether-gateway/src/execution/serving/planner/scheduler_facade.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_runtime_facade.rs",
+        "apps/aether-gateway/src/execution/serving/planner/executor_facade.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -1095,12 +1104,12 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/state/mod.rs",
-        "apps/aether-gateway/src/ai_serving/planner/state/auth.rs",
-        "apps/aether-gateway/src/ai_serving/planner/state/transport.rs",
-        "apps/aether-gateway/src/ai_serving/planner/state/scheduler.rs",
-        "apps/aether-gateway/src/ai_serving/planner/state/candidate_runtime.rs",
-        "apps/aether-gateway/src/ai_serving/planner/state/executor.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/auth.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/transport.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/scheduler.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/candidate_runtime.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/executor.rs",
     ] {
         assert!(
             workspace_file_exists(path),
@@ -1108,7 +1117,8 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
         );
     }
 
-    let state_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/state/mod.rs");
+    let state_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/state/mod.rs");
     for pattern in [
         "mod auth;",
         "mod transport;",
@@ -1124,14 +1134,14 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     }
 
     let state_auth =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/state/auth.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/state/auth.rs");
     assert!(
         state_auth.contains("read_auth_api_key_snapshot("),
         "planner/state/auth.rs should own auth snapshot reads"
     );
 
     let state_transport =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/state/transport.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/state/transport.rs");
     for pattern in [
         "read_provider_transport_snapshot(",
         "resolve_local_oauth_request_auth(",
@@ -1143,7 +1153,7 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     }
 
     let state_scheduler =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/state/scheduler.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/state/scheduler.rs");
     for pattern in [
         "list_selectable_candidates(",
         "list_selectable_candidates_for_required_capability_without_requested_model(",
@@ -1155,7 +1165,7 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     }
 
     let state_candidate_runtime = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/state/candidate_runtime.rs",
+        "apps/aether-gateway/src/execution/serving/planner/state/candidate_runtime.rs",
     );
     for pattern in [
         "persist_available_local_candidate(",
@@ -1168,7 +1178,7 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
     }
 
     let state_executor =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/state/executor.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/state/executor.rs");
     assert!(
         state_executor.contains("mark_unused_local_candidate_items("),
         "planner/state/executor.rs should own mark_unused_local_candidate_items"
@@ -1177,7 +1187,8 @@ fn ai_serving_planner_gateway_state_seam_is_split_by_role() {
 
 #[test]
 fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     for pattern in [
         "mod candidate_affinity_cache;",
         "mod candidate_ranking;",
@@ -1192,11 +1203,12 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         );
     }
 
-    let candidate_resolution =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_resolution.rs");
+    let candidate_resolution = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_resolution.rs",
+    );
     candidate_resolution
         .find("rank_eligible_local_execution_candidates(")
-        .expect("candidate_resolution.rs should call core-backed local candidate ranking");
+        .expect("candidate_resolution.rs should call shared local candidate ranking");
     assert!(
         !candidate_resolution.contains("apply_local_execution_pool_scheduler("),
         "candidate_resolution.rs should leave pool-internal key scheduling to dispatch cursors"
@@ -1217,14 +1229,18 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         "planner should not wire the removed candidate eligibility compatibility shim"
     );
 
-    let candidate_ranking =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_ranking.rs");
+    let candidate_ranking = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_ranking.rs",
+    );
     assert!(
-        candidate_ranking.contains("async fn rank_local_execution_candidates("),
+        read_workspace_file(
+            "apps/aether-gateway/src/execution/serving/planner/candidate_ranking/tests.rs"
+        )
+        .contains("async fn rank_local_execution_candidates("),
         "planner/candidate_ranking.rs should keep raw local ranking helper inside tests"
     );
     assert!(
-        !candidate_ranking.contains("#[cfg(test)]\nasync fn rank_local_execution_candidates("),
+        !candidate_ranking.contains("async fn rank_local_execution_candidates("),
         "planner/candidate_ranking.rs should not keep the test-only ranking helper at module root"
     );
     for forbidden in [
@@ -1240,7 +1256,7 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
     }
 
     let candidate_affinity_cache = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/candidate_affinity_cache.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_affinity_cache.rs",
     );
     for pattern in [
         "pub(crate) fn read_cached_scheduler_affinity_target(",
@@ -1263,7 +1279,7 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
     }
 
     let candidate_transport_ranking_facts = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/candidate_transport_ranking_facts.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_transport_ranking_facts.rs",
     );
     for pattern in [
         "pub(super) struct CandidateTransportRankingFacts {",
@@ -1288,7 +1304,7 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
     }
 
     let planner_pool_scheduler =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/pool_scheduler.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/pool_scheduler.rs");
     for pattern in [
         "pub(crate) use crate::dispatch::pool_scheduler::apply_local_execution_pool_scheduler;",
         "pub(crate) use crate::dispatch::pool_scheduler::PoolKeyCursor;",
@@ -1311,21 +1327,73 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         );
     }
 
-    let pool_scheduler = read_workspace_file("apps/aether-gateway/src/dispatch/pool_scheduler.rs");
+    let mut pool_scheduler =
+        read_workspace_file("apps/aether-gateway/src/dispatch/pool_scheduler.rs");
     for pattern in [
         "pub(crate) async fn apply_local_execution_pool_scheduler(",
         "pub(crate) struct PoolKeyCursor",
-        "run_pool_scheduler(",
+        "aether_scheduling_dispatch::PoolScanBudget",
+        "mod tests;",
+    ] {
+        assert!(
+            pool_scheduler.contains(pattern),
+            "pool dispatch cursor should retain {pattern}"
+        );
+    }
+    for (module, marker) in [
+        ("catalog", "fn read_pool_catalog_key_contexts_by_id("),
+        ("config", "fn effective_pool_config_for_group("),
+        ("diagnostics", "fn record_skipped_candidates("),
+        ("eligibility", "fn build_page_eligible_candidates("),
+        ("pages", "fn next_page_candidates("),
+        ("probes", "fn should_enforce_active_probe_sealed_pool("),
+        ("ranking", "run_pool_scheduler_with_runtime("),
+        ("scores", "fn next_score_candidates("),
+    ] {
+        let source = read_workspace_file(&format!(
+            "apps/aether-gateway/src/dispatch/pool_scheduler/{module}.rs"
+        ));
+        assert!(
+            source.contains(marker),
+            "pool_scheduler/{module}.rs should own {marker}"
+        );
+    }
+    for path in
+        workspace_files_with_extension("apps/aether-gateway/src/dispatch/pool_scheduler", "rs")
+    {
+        pool_scheduler.push_str(&std::fs::read_to_string(&path).expect("pool scheduler module"));
+    }
+    for pattern in [
         "fn pool_candidate_facts(",
-        "fn pool_scheduling_config(",
-        "fn pool_runtime_state(",
+        "config.scheduling_config(",
+        "&state.scheduling",
+        "read_candidate_transport_snapshot_arc(",
+    ] {
+        assert!(
+            pool_scheduler.contains(pattern),
+            "missing pool runtime adapter {pattern}"
+        );
+    }
+    let runtime_policy = read_workspace_file("crates/aether-scheduling/runtime/src/policy.rs");
+    for helper in [
+        "fn scheduling_config(",
+        "fn candidate_order(",
+        "fn apply_routing_policy(",
+    ] {
+        assert!(
+            runtime_policy.contains(helper),
+            "pool runtime should own {helper}"
+        );
+    }
+    let pool_window = read_workspace_file("crates/aether-scheduling/dispatch/src/pool.rs");
+    for constant in [
         "DEFAULT_POOL_WINDOW_SIZE",
         "DEFAULT_POOL_PAGE_SIZE",
         "DEFAULT_POOL_MAX_SCAN",
     ] {
         assert!(
-            pool_scheduler.contains(pattern),
-            "dispatch/pool_scheduler.rs should adapt gateway pool runtime data through serving pool scheduler helper {pattern}"
+            pool_window.contains(constant),
+            "dispatch library should own {constant}"
         );
     }
     for forbidden in [
@@ -1357,7 +1425,7 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         );
     }
 
-    let dispatch_core = read_workspace_file("crates/aether-dispatch-core/src/lib.rs");
+    let dispatch_library = read_workspace_file("crates/aether-scheduling/dispatch/src/lib.rs");
     for pattern in [
         "DispatchCandidateRef",
         "DispatchSequence",
@@ -1366,12 +1434,12 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         "DispatchEffect",
     ] {
         assert!(
-            dispatch_core.contains(pattern),
-            "aether-dispatch-core should export pure dispatch primitive {pattern}"
+            dispatch_library.contains(pattern),
+            "aether-scheduling-dispatch should export pure dispatch primitive {pattern}"
         );
     }
 
-    let pool_core_lib = read_workspace_file("crates/aether-pool-core/src/lib.rs");
+    let pool_window_lib = read_workspace_file("crates/aether-scheduling/pool/src/lib.rs");
     for pattern in [
         "run_pool_scheduler",
         "PoolCandidateInput",
@@ -1379,12 +1447,13 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         "PoolSchedulingConfig",
     ] {
         assert!(
-            pool_core_lib.contains(pattern),
-            "aether-pool-core lib.rs should expose pool scheduling primitive {pattern}"
+            pool_window_lib.contains(pattern),
+            "aether-scheduling-pool lib.rs should expose pool scheduling primitive {pattern}"
         );
     }
 
-    let pool_core_scheduler = read_workspace_file("crates/aether-pool-core/src/scheduler.rs");
+    let pool_window_scheduler =
+        read_workspace_file("crates/aether-scheduling/pool/src/scheduler.rs");
     for pattern in [
         "pub fn run_pool_scheduler",
         "fn schedule_pool_group",
@@ -1393,14 +1462,14 @@ fn ai_serving_planner_separates_local_candidate_resolution_from_ranking() {
         "fn stable_hash_score(",
     ] {
         assert!(
-            pool_core_scheduler.contains(pattern),
-            "aether-pool-core scheduler.rs should own pool scheduling use-case primitive {pattern}"
+            pool_window_scheduler.contains(pattern),
+            "aether-scheduling-pool scheduler.rs should own pool scheduling use-case primitive {pattern}"
         );
     }
     for forbidden in ["codex", "kiro", "chatgpt_web", "provider_type"] {
         assert!(
-            !pool_core_scheduler.contains(forbidden) && !pool_core_lib.contains(forbidden),
-            "aether-pool-core should stay provider-agnostic and not embed provider behavior {forbidden}"
+            !pool_window_scheduler.contains(forbidden) && !pool_window_lib.contains(forbidden),
+            "aether-scheduling-pool should stay provider-agnostic and not embed provider behavior {forbidden}"
         );
     }
 
@@ -1641,8 +1710,9 @@ fn ai_serving_candidate_preparation_owns_shared_auth_and_mapped_model_resolution
         );
     }
 
-    let candidate_preparation =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_preparation.rs");
+    let candidate_preparation = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_preparation.rs",
+    );
     for pattern in [
         "pub(crate) type PreparedHeaderAuthenticatedCandidate = AiPreparedHeaderAuthenticatedCandidate;",
         "pub(crate) async fn prepare_header_authenticated_candidate(",
@@ -1669,10 +1739,10 @@ fn ai_serving_candidate_preparation_owns_shared_auth_and_mapped_model_resolution
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/image/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/image/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/request.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -1690,8 +1760,8 @@ fn ai_serving_candidate_preparation_owns_shared_auth_and_mapped_model_resolution
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/prepare.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/prepare.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -1705,7 +1775,7 @@ fn ai_serving_candidate_preparation_owns_shared_auth_and_mapped_model_resolution
     }
 
     let same_format_provider_prepare = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/prepare.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/prepare.rs",
     );
     assert!(
         same_format_provider_prepare.contains("resolve_candidate_oauth_auth("),
@@ -1719,7 +1789,8 @@ fn ai_serving_candidate_preparation_owns_shared_auth_and_mapped_model_resolution
 
 #[test]
 fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_persistence() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod candidate_materialization;"),
         "planner/mod.rs should wire candidate_materialization helper module"
@@ -1748,7 +1819,7 @@ fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_pers
     }
 
     let candidate_materialization = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/candidate_materialization.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_materialization.rs",
     );
     for pattern in [
         "pub(crate) struct LocalExecutionCandidateAttempt {",
@@ -1787,12 +1858,12 @@ fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_pers
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -1815,12 +1886,12 @@ fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_pers
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -1831,27 +1902,27 @@ fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_pers
 
     for (path, pattern) in [
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/mod.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/mod.rs",
             "LocalExecutionCandidateAttempt as LocalStandardCandidateAttempt",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/mod.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/mod.rs",
             "LocalExecutionCandidateAttempt as LocalSameFormatProviderCandidateAttempt",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
             "LocalExecutionCandidateAttempt as LocalOpenAiChatCandidateAttempt",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
             "LocalExecutionCandidateAttempt as LocalOpenAiResponsesCandidateAttempt",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
             "LocalExecutionCandidateAttempt as LocalVideoCreateCandidateAttempt",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
             "LocalExecutionCandidateAttempt as LocalGeminiFilesCandidateAttempt",
         ),
     ] {
@@ -1865,7 +1936,8 @@ fn ai_serving_candidate_materialization_owns_affinity_and_candidate_runtime_pers
 
 #[test]
 fn ai_serving_materialization_policy_owns_local_candidate_persistence_modes() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod materialization_policy;"),
         "planner/mod.rs should wire materialization_policy helper module"
@@ -1890,8 +1962,9 @@ fn ai_serving_materialization_policy_owns_local_candidate_persistence_modes() {
         );
     }
 
-    let materialization_policy =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/materialization_policy.rs");
+    let materialization_policy = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/materialization_policy.rs",
+    );
     for pattern in [
         "AiCandidatePersistencePolicyKind as LocalCandidatePersistencePolicyKind",
         "pub(crate) struct LocalCandidatePersistencePolicy<'a> {",
@@ -1905,14 +1978,14 @@ fn ai_serving_materialization_policy_owns_local_candidate_persistence_modes() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -1939,14 +2012,16 @@ fn ai_serving_materialization_policy_owns_local_candidate_persistence_modes() {
 
 #[test]
 fn ai_serving_candidate_metadata_owns_local_execution_candidate_extra_data_shape() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod candidate_metadata;"),
         "planner/mod.rs should wire candidate_metadata helper module"
     );
 
-    let candidate_metadata =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_metadata.rs");
+    let candidate_metadata = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_metadata.rs",
+    );
     let serving_ranking_metadata =
         read_workspace_file("crates/aether-ai/serving/src/ranking_metadata.rs");
     let serving_candidate_metadata =
@@ -1996,9 +2071,9 @@ fn ai_serving_candidate_metadata_owns_local_execution_candidate_extra_data_shape
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2018,12 +2093,12 @@ fn ai_serving_candidate_metadata_owns_local_execution_candidate_extra_data_shape
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2044,7 +2119,8 @@ fn ai_serving_candidate_metadata_owns_local_execution_candidate_extra_data_shape
 
 #[test]
 fn ai_serving_runtime_miss_owns_local_execution_miss_state_machine() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod runtime_miss;"),
         "planner/mod.rs should wire runtime_miss helper module"
@@ -2074,7 +2150,7 @@ fn ai_serving_runtime_miss_owns_local_execution_miss_state_machine() {
     }
 
     let runtime_miss =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/runtime_miss.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/runtime_miss.rs");
     for pattern in [
         "impl AiRuntimeMissDiagnosticFields for LocalExecutionRuntimeMissDiagnostic",
         "impl AiRuntimeMissDiagnosticPort for GatewayRuntimeMissDiagnosticPort",
@@ -2102,14 +2178,14 @@ fn ai_serving_runtime_miss_owns_local_execution_miss_state_machine() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/candidate_materialization.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/mod.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/diagnostic.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_materialization.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/diagnostic.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/stream.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2121,14 +2197,14 @@ fn ai_serving_runtime_miss_owns_local_execution_miss_state_machine() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/candidate_materialization.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/mod.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/diagnostic.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/candidate_materialization.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/diagnostic.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/stream.rs",
     ] {
         let source = read_workspace_file(path);
         for forbidden in [
@@ -2145,15 +2221,16 @@ fn ai_serving_runtime_miss_owns_local_execution_miss_state_machine() {
 
 #[test]
 fn ai_serving_standard_family_routes_request_preparation_through_request_payload_seams() {
-    let standard_family_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/family/mod.rs");
+    let standard_family_mod = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/mod.rs",
+    );
     assert!(
         standard_family_mod.contains("mod request;"),
         "standard family mod.rs should wire request seam"
     );
 
     let standard_family_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/request.rs",
     );
     for pattern in [
         "pub(crate) struct LocalStandardCandidatePayloadParts {",
@@ -2187,7 +2264,7 @@ fn ai_serving_standard_family_routes_request_preparation_through_request_payload
     }
 
     let standard_family_payload = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
     );
     assert!(
         standard_family_payload.contains("resolve_local_standard_candidate_payload_parts("),
@@ -2198,7 +2275,7 @@ fn ai_serving_standard_family_routes_request_preparation_through_request_payload
 #[test]
 fn ai_serving_same_format_provider_routes_request_preparation_through_request_payload_seams() {
     let same_format_provider_mod = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/mod.rs",
     );
     assert!(
         same_format_provider_mod.contains("mod request;"),
@@ -2206,13 +2283,13 @@ fn ai_serving_same_format_provider_routes_request_preparation_through_request_pa
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload/prepare.rs"
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload/prepare.rs"
         ),
         "same-format provider payload/prepare.rs should stay removed after request seam extraction"
     );
 
     let same_format_provider_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request.rs",
     );
     assert!(
         same_format_provider_request.contains("mod prepare;"),
@@ -2233,7 +2310,7 @@ fn ai_serving_same_format_provider_routes_request_preparation_through_request_pa
     }
 
     let same_format_provider_request_prepare = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/prepare.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/prepare.rs",
     );
     for pattern in [
         "pub(super) struct PreparedSameFormatProviderCandidate {",
@@ -2246,7 +2323,7 @@ fn ai_serving_same_format_provider_routes_request_preparation_through_request_pa
     }
 
     let same_format_provider_payload = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
     );
     assert!(
         same_format_provider_payload
@@ -2261,15 +2338,16 @@ fn ai_serving_same_format_provider_routes_request_preparation_through_request_pa
 
 #[test]
 fn ai_serving_video_routes_request_preparation_through_request_payload_seams() {
-    let specialized_video_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/specialized/video.rs");
+    let specialized_video_mod = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video.rs",
+    );
     assert!(
         specialized_video_mod.contains("mod request;"),
         "specialized video mod.rs should wire request seam"
     );
 
     let specialized_video_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/request.rs",
     );
     for pattern in [
         "pub(super) struct LocalVideoCreateCandidatePayloadParts {",
@@ -2315,7 +2393,7 @@ fn ai_serving_video_routes_request_preparation_through_request_payload_seams() {
     }
 
     let specialized_video_decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/decision.rs",
     );
     assert!(
         specialized_video_decision.contains("resolve_local_video_create_candidate_payload_parts("),
@@ -2337,15 +2415,16 @@ fn ai_serving_video_routes_request_preparation_through_request_payload_seams() {
 
 #[test]
 fn ai_serving_files_routes_request_preparation_through_request_payload_seams() {
-    let specialized_files_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/specialized/files.rs");
+    let specialized_files_mod = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files.rs",
+    );
     assert!(
         specialized_files_mod.contains("mod request;"),
         "specialized files mod.rs should wire request seam"
     );
 
     let specialized_files_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/request.rs",
     );
     for pattern in [
         "pub(super) struct LocalGeminiFilesCandidatePayloadParts {",
@@ -2389,7 +2468,7 @@ fn ai_serving_files_routes_request_preparation_through_request_payload_seams() {
     }
 
     let specialized_files_decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
     );
     assert!(
         specialized_files_decision.contains("resolve_local_gemini_files_candidate_payload_parts("),
@@ -2412,7 +2491,7 @@ fn ai_serving_files_routes_request_preparation_through_request_payload_seams() {
 #[test]
 fn ai_serving_image_routes_split_surface_normalization_and_transport_policy() {
     let specialized_image_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/image/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/image/request.rs",
     );
     for pattern in [
         "pub(super) struct LocalOpenAiImageCandidatePayloadParts {",
@@ -2477,7 +2556,7 @@ fn ai_serving_image_routes_split_surface_normalization_and_transport_policy() {
 #[test]
 fn ai_serving_same_format_provider_root_request_separates_body_and_url_policy() {
     let provider_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/request.rs",
     );
     for pattern in [
         "mod body;",
@@ -2503,7 +2582,7 @@ fn ai_serving_same_format_provider_root_request_separates_body_and_url_policy() 
     }
 
     let provider_request_body = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/request/body.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/request/body.rs",
     );
     assert!(
         provider_request_body.contains("build_same_format_provider_request_body_impl("),
@@ -2521,14 +2600,14 @@ fn ai_serving_same_format_provider_root_request_separates_body_and_url_policy() 
     }
 
     let provider_request_url = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/request/url.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/request/url.rs",
     );
     assert!(
         provider_request_url.contains("build_same_format_provider_upstream_url_impl("),
         "passthrough/provider/request/url.rs should adapt upstream URL construction through provider-transport"
     );
     for forbidden in [
-        "crate::ai_serving::build_provider_transport_request_url(",
+        "crate::execution::serving::build_provider_transport_request_url(",
         "fn maybe_add_gemini_stream_alt_sse(",
     ] {
         assert!(
@@ -2538,7 +2617,7 @@ fn ai_serving_same_format_provider_root_request_separates_body_and_url_policy() 
     }
 
     let same_format_provider_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request.rs",
     );
     for pattern in [
         "super::super::request::build_same_format_provider_request_body_with_compatibility_report(",
@@ -2571,11 +2650,11 @@ fn ai_serving_same_format_provider_root_request_separates_body_and_url_policy() 
 #[test]
 fn ai_serving_openai_chat_routes_request_preparation_through_request_payload_seams() {
     let openai_chat_decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision.rs",
     );
     for pattern in [
-        "#[path = \"decision/payload.rs\"]",
-        "#[path = \"decision/request.rs\"]",
+        "mod payload;",
+        "mod request;",
         "pub(super) use self::payload::maybe_build_local_openai_chat_decision_payload_for_candidate;",
     ] {
         assert!(
@@ -2585,7 +2664,7 @@ fn ai_serving_openai_chat_routes_request_preparation_through_request_payload_sea
     }
 
     let openai_chat_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/request.rs",
     );
     for pattern in [
         "pub(crate) struct LocalOpenAiChatCandidatePayloadParts {",
@@ -2619,7 +2698,7 @@ fn ai_serving_openai_chat_routes_request_preparation_through_request_payload_sea
     }
 
     let openai_chat_payload = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/payload.rs",
     );
     assert!(
         openai_chat_payload.contains("resolve_local_openai_chat_candidate_payload_parts("),
@@ -2629,14 +2708,17 @@ fn ai_serving_openai_chat_routes_request_preparation_through_request_payload_sea
 
 #[test]
 fn ai_serving_payload_metadata_owns_local_execution_decision_response_shape() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         !planner_mod.contains("mod payload_metadata;"),
         "planner/mod.rs should not keep gateway-owned payload_metadata after serving extraction"
     );
 
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/planner/payload_metadata.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/execution/serving/planner/payload_metadata.rs"
+        ),
         "gateway payload_metadata.rs should be removed after serving extraction"
     );
 
@@ -2653,13 +2735,13 @@ fn ai_serving_payload_metadata_owns_local_execution_decision_response_shape() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/image/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/image/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2676,8 +2758,8 @@ fn ai_serving_payload_metadata_owns_local_execution_decision_response_shape() {
 #[test]
 fn ai_serving_owns_pure_planner_diagnostics_and_execution_labels() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/failure_diagnostic.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/request_body_diagnostics.rs",
+        "apps/aether-gateway/src/execution/serving/planner/failure_diagnostic.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/request_body_diagnostics.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -2714,12 +2796,12 @@ fn ai_serving_owns_pure_planner_diagnostics_and_execution_labels() {
         );
     }
     assert!(
-        !serving_request_body_diagnostics.contains("crate::ai_serving"),
+        !serving_request_body_diagnostics.contains("crate::execution::serving"),
         "serving request-body diagnostics should not depend on gateway ai_serving seams"
     );
 
     let standard_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/standard/mod.rs");
     assert!(
         standard_mod.contains("pub(crate) use aether_ai_serving::{")
             && standard_mod.contains("request_body_build_failure_extra_data")
@@ -2735,7 +2817,7 @@ fn ai_serving_owns_pure_planner_diagnostics_and_execution_labels() {
         );
     }
 
-    let execution_runtime = read_workspace_file("apps/aether-gateway/src/execution_runtime/mod.rs");
+    let execution_runtime = read_workspace_file("apps/aether-gateway/src/execution/runtime/mod.rs");
     assert!(
         execution_runtime
             .contains("pub(crate) use aether_ai_serving::{ConversionMode, ExecutionStrategy};"),
@@ -2754,7 +2836,8 @@ fn ai_serving_owns_pure_planner_diagnostics_and_execution_labels() {
 
 #[test]
 fn ai_serving_report_context_owns_local_execution_context_shape() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod report_context;"),
         "planner/mod.rs should wire report_context helper module"
@@ -2779,7 +2862,7 @@ fn ai_serving_report_context_owns_local_execution_context_shape() {
     }
 
     let report_context =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/report_context.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/report_context.rs");
     for pattern in [
         "pub(crate) struct LocalExecutionReportContextParts<'a> {",
         "pub(crate) fn build_local_execution_report_context(",
@@ -2804,12 +2887,12 @@ fn ai_serving_report_context_owns_local_execution_context_shape() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/payload.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/payload.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2827,7 +2910,7 @@ fn ai_serving_report_context_owns_local_execution_context_shape() {
         }
     }
 
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         ai_serving_mod.contains(
             "build_ai_report_context_original_request_echo as build_report_context_original_request_echo"
@@ -2843,7 +2926,7 @@ fn ai_serving_report_context_owns_local_execution_context_shape() {
 #[test]
 fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transport_rereads() {
     let openai_chat_support = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
     );
     assert!(
         openai_chat_support
@@ -2852,7 +2935,7 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
     );
 
     let openai_responses_support = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
     );
     assert!(
         openai_responses_support
@@ -2860,8 +2943,9 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
         "openai responses attempts should reuse shared LocalExecutionCandidateAttempt"
     );
 
-    let standard_family_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/family/mod.rs");
+    let standard_family_mod = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/mod.rs",
+    );
     assert!(
         standard_family_mod
             .contains("LocalExecutionCandidateAttempt as LocalStandardCandidateAttempt"),
@@ -2869,10 +2953,10 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
     );
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/request.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/request.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -2882,7 +2966,7 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
     }
 
     let openai_responses_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/request.rs",
     );
     for pattern in [
         "is_antigravity_provider_transport(",
@@ -2913,7 +2997,7 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
     }
 
     let standard_family_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/request.rs",
     );
     for pattern in [
         "is_antigravity_provider_transport(",
@@ -2959,10 +3043,10 @@ fn ai_serving_standard_attempts_consume_eligible_local_candidates_without_transp
 #[test]
 fn ai_serving_standard_plan_builders_delegate_fallback_transport_policy() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/plan_builders.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/gemini/plan_builders.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/standard_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/gemini_builders.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/stream.rs",
     ] {
         let source = read_workspace_file(path);
         for pattern in [
@@ -2989,8 +3073,8 @@ fn ai_serving_standard_plan_builders_delegate_fallback_transport_policy() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/plan_builders/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/plan_builders/openai_builders/stream.rs",
     ] {
         let source = read_workspace_file(path);
         for pattern in [
@@ -3036,7 +3120,7 @@ fn ai_serving_standard_plan_builders_delegate_fallback_transport_policy() {
 fn ai_serving_specialized_files_attempts_consume_eligible_local_candidates_without_transport_rereads(
 ) {
     let specialized_files_support = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
     );
     assert!(
         specialized_files_support
@@ -3054,7 +3138,7 @@ fn ai_serving_specialized_files_attempts_consume_eligible_local_candidates_witho
     );
 
     let specialized_files_decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
     );
     assert!(
         !specialized_files_decision.contains("read_provider_transport_snapshot("),
@@ -3064,14 +3148,16 @@ fn ai_serving_specialized_files_attempts_consume_eligible_local_candidates_witho
 
 #[test]
 fn ai_serving_candidate_sources_share_cross_format_auth_filter_helper() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod candidate_source;"),
         "planner/mod.rs should wire candidate_source helper module"
     );
 
-    let candidate_source =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/candidate_source.rs");
+    let candidate_source = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/candidate_source.rs",
+    );
     assert!(
         candidate_source.contains("pub(crate) fn auth_snapshot_allows_cross_format_candidate("),
         "planner/candidate_source.rs should own shared cross-format auth filtering"
@@ -3088,9 +3174,9 @@ fn ai_serving_candidate_sources_share_cross_format_auth_filter_helper() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -3106,14 +3192,15 @@ fn ai_serving_candidate_sources_share_cross_format_auth_filter_helper() {
 
 #[test]
 fn ai_serving_spec_metadata_owns_family_requested_model_and_plan_builder_routing() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod spec_metadata;"),
         "planner/mod.rs should wire spec_metadata plan-routing adapter"
     );
 
     let spec_metadata =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/spec_metadata.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/spec_metadata.rs");
     let serving_surface_spec = read_workspace_file("crates/aether-ai/serving/src/surface_spec.rs");
     for pattern in [
         "pub enum AiRequestedModelFamily {",
@@ -3169,91 +3256,91 @@ fn ai_serving_spec_metadata_owns_family_requested_model_and_plan_builder_routing
 
     for (path, pattern) in [
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
             "local_standard_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
             "local_standard_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/request.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/request.rs",
             "local_standard_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/payload.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/payload.rs",
             "local_standard_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
             "local_same_format_provider_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
             "local_same_format_provider_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/build.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/build.rs",
             "local_same_format_provider_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/prepare.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/prepare.rs",
             "local_same_format_provider_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/payload.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/payload.rs",
             "local_same_format_provider_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
             "local_video_create_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video.rs",
             "local_video_create_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video/decision.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video/decision.rs",
             "local_video_create_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/files.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/files.rs",
             "local_gemini_files_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
             "local_gemini_files_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/plans.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/plans.rs",
             "local_openai_responses_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
             "local_openai_responses_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/request.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/request.rs",
             "local_openai_responses_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/payload.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/payload.rs",
             "local_openai_responses_spec_metadata(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
             "build_sync_plan_from_requested_model_family(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
             "build_stream_plan_from_requested_model_family(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
             "build_sync_plan_from_requested_model_family(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
             "build_stream_plan_from_requested_model_family(",
         ),
     ] {
@@ -3268,7 +3355,7 @@ fn ai_serving_spec_metadata_owns_family_requested_model_and_plan_builder_routing
 #[test]
 fn ai_serving_same_format_provider_request_policy_owns_provider_type_behavior() {
     let request_root = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request.rs",
     );
     assert!(
         request_root.contains("mod policy;"),
@@ -3276,7 +3363,7 @@ fn ai_serving_same_format_provider_request_policy_owns_provider_type_behavior() 
     );
 
     let request_policy = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/policy.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/policy.rs",
     );
     let provider_transport_policy =
         read_workspace_file("crates/aether-provider/transport/src/same_format_provider/mod.rs");
@@ -3327,7 +3414,7 @@ fn ai_serving_same_format_provider_request_policy_owns_provider_type_behavior() 
     }
 
     let request_prepare = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/request/prepare.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/request/prepare.rs",
     );
     for pattern in [
         "classify_same_format_provider_request_behavior(",
@@ -3358,7 +3445,8 @@ fn ai_serving_same_format_provider_request_policy_owns_provider_type_behavior() 
 
 #[test]
 fn ai_serving_decision_inputs_share_authenticated_input_helper() {
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     assert!(
         planner_mod.contains("mod decision_input;"),
         "planner/mod.rs should wire decision_input helper module"
@@ -3380,7 +3468,7 @@ fn ai_serving_decision_inputs_share_authenticated_input_helper() {
     }
 
     let decision_input =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/decision_input.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/decision_input.rs");
     for pattern in [
         "pub(crate) struct ResolvedLocalDecisionAuthInput {",
         "pub(crate) struct LocalRequestedModelDecisionInput {",
@@ -3398,12 +3486,12 @@ fn ai_serving_decision_inputs_share_authenticated_input_helper() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/resolve.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/resolve.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -3438,27 +3526,27 @@ fn ai_serving_decision_inputs_share_authenticated_input_helper() {
 
     for (path, pattern) in [
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/mod.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/mod.rs",
             "LocalRequestedModelDecisionInput as LocalStandardDecisionInput",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/mod.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/mod.rs",
             "LocalRequestedModelDecisionInput as LocalSameFormatProviderDecisionInput",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
             "LocalRequestedModelDecisionInput as LocalOpenAiChatDecisionInput",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
             "LocalRequestedModelDecisionInput as LocalOpenAiResponsesDecisionInput",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
             "LocalRequestedModelDecisionInput as LocalVideoCreateDecisionInput",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
             "LocalRequestedModelDecisionInput as LocalGeminiFilesDecisionInput",
         ),
     ] {
@@ -3471,27 +3559,27 @@ fn ai_serving_decision_inputs_share_authenticated_input_helper() {
 
     for (path, pattern) in [
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/candidates.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/candidates.rs",
             "build_local_requested_model_decision_input(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/candidates.rs",
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/candidates.rs",
             "build_local_requested_model_decision_input(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/resolve.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/resolve.rs",
             "build_local_requested_model_decision_input(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
             "build_local_requested_model_decision_input(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
             "build_local_requested_model_decision_input(",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
+            "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
             "build_local_requested_model_decision_input(",
         ),
     ] {
@@ -3506,10 +3594,10 @@ fn ai_serving_decision_inputs_share_authenticated_input_helper() {
 #[test]
 fn ai_serving_leaf_planner_owners_route_contract_specs_through_gateway_seams() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/decision/support.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/decision/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision/support.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -3523,7 +3611,7 @@ fn ai_serving_leaf_planner_owners_route_contract_specs_through_gateway_seams() {
     }
 
     let specialized_files_decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/files/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files/decision.rs",
     );
     assert!(
         !specialized_files_decision
@@ -3536,7 +3624,7 @@ fn ai_serving_leaf_planner_owners_route_contract_specs_through_gateway_seams() {
     );
 
     let specialized_video_support = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/specialized/video/support.rs",
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video/support.rs",
     );
     assert!(
         specialized_video_support
@@ -3560,10 +3648,10 @@ fn ai_serving_m5_moves_contracts_and_route_logic_into_format_crate() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/contracts",
-        "apps/aether-gateway/src/ai_serving/contracts/actions.rs",
-        "apps/aether-gateway/src/ai_serving/contracts/plan_kinds.rs",
-        "apps/aether-gateway/src/ai_serving/contracts/report_kinds.rs",
+        "apps/aether-gateway/src/execution/serving/contracts",
+        "apps/aether-gateway/src/execution/serving/contracts/actions.rs",
+        "apps/aether-gateway/src/execution/serving/contracts/plan_kinds.rs",
+        "apps/aether-gateway/src/execution/serving/contracts/report_kinds.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -3571,19 +3659,21 @@ fn ai_serving_m5_moves_contracts_and_route_logic_into_format_crate() {
         );
     }
 
-    let gateway_ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let gateway_ai_serving_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         !gateway_ai_serving_mod.contains("mod contracts;"),
         "gateway ai_serving/mod.rs should not register a contracts module"
     );
 
-    let gateway_route = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/route.rs");
+    let gateway_route =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/route.rs");
     let gateway_route_runtime = gateway_route
         .split("#[cfg(test)]")
         .next()
         .unwrap_or(gateway_route.as_str());
     assert!(
-        gateway_route_runtime.contains("crate::ai_serving::"),
+        gateway_route_runtime.contains("crate::execution::serving::"),
         "planner/route.rs should delegate route logic through the ai_serving root seam"
     );
     assert!(
@@ -3624,7 +3714,7 @@ fn ai_serving_m5_moves_contracts_and_route_logic_into_format_crate() {
         );
     }
 
-    let gateway_api = read_workspace_file("apps/aether-gateway/src/ai_serving/api.rs");
+    let gateway_api = read_workspace_file("apps/aether-gateway/src/execution/serving/api.rs");
     for pattern in [
         "pub(crate) fn parse_direct_request_body(",
         "pub(crate) fn resolve_execution_runtime_stream_plan_kind(",
@@ -3639,7 +3729,8 @@ fn ai_serving_m5_moves_contracts_and_route_logic_into_format_crate() {
         );
     }
 
-    let planner_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/mod.rs");
+    let planner_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/mod.rs");
     for pattern in [
         "pub(crate) use self::common::parse_direct_request_body;",
         "pub(crate) use self::route::{",
@@ -3650,7 +3741,8 @@ fn ai_serving_m5_moves_contracts_and_route_logic_into_format_crate() {
         );
     }
 
-    let finalize_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/finalize/mod.rs");
+    let finalize_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/mod.rs");
     for pattern in [
         "pub(crate) use crate::api::response::{build_client_response, build_client_response_from_parts};",
         "pub(crate) use common::build_local_success_outcome;",
@@ -3675,9 +3767,9 @@ fn ai_serving_m5_moves_kiro_stream_helpers_into_format_crate() {
     );
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/adaptation/kiro",
-        "apps/aether-gateway/src/ai_serving/adaptation/kiro/stream",
-        "apps/aether-gateway/src/ai_serving/adaptation/kiro/stream/util.rs",
+        "apps/aether-gateway/src/execution/serving/adaptation/kiro",
+        "apps/aether-gateway/src/execution/serving/adaptation/kiro/stream",
+        "apps/aether-gateway/src/execution/serving/adaptation/kiro/stream/util.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -3691,10 +3783,10 @@ fn ai_serving_m5_moves_kiro_stream_helpers_into_format_crate() {
         "aether-ai-formats api should export KiroToClaudeCliStreamState"
     );
 
-    for file in collect_workspace_rust_files("apps/aether-gateway/src/ai_serving") {
+    for file in collect_workspace_rust_files("apps/aether-gateway/src/execution/serving") {
         let source = std::fs::read_to_string(&file).expect("source file should be readable");
         assert!(
-            !source.contains("crate::ai_serving::adaptation::KiroToClaudeCliStreamState"),
+            !source.contains("crate::execution::serving::adaptation::KiroToClaudeCliStreamState"),
             "{} should import KiroToClaudeCliStreamState through the serving facade, not gateway adaptation",
             file.display()
         );
@@ -3706,13 +3798,13 @@ fn ai_serving_m5_moves_kiro_stream_helpers_into_format_crate() {
     }
 
     let gateway_adaptation_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/adaptation/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/adaptation/mod.rs");
     assert!(
         !gateway_adaptation_mod.contains("mod kiro;"),
         "gateway adaptation module should not declare a Kiro stream adaptation submodule"
     );
 
-    let gateway_pure = read_workspace_file("apps/aether-gateway/src/ai_serving/pure/mod.rs");
+    let gateway_pure = read_workspace_file("apps/aether-gateway/src/execution/serving/pure/mod.rs");
     assert!(
         gateway_pure.contains("KiroToClaudeCliStreamState"),
         "gateway pure facade should re-export KiroToClaudeCliStreamState from surfaces while call sites are migrated"
@@ -3727,13 +3819,13 @@ fn ai_serving_private_envelope_stream_normalizer_is_owned_by_format_crate() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/adaptation/private_envelope/stream.rs"
+            "apps/aether-gateway/src/execution/serving/adaptation/private_envelope/stream.rs"
         ),
         "gateway private_envelope/stream.rs should be removed after stream normalizer ownership moves to surfaces"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/adaptation/private_envelope/tests.rs"
+            "apps/aether-gateway/src/execution/serving/adaptation/private_envelope/tests.rs"
         ),
         "gateway private_envelope/tests.rs should be removed after pure normalizer tests move to surfaces"
     );
@@ -3753,8 +3845,9 @@ fn ai_serving_private_envelope_stream_normalizer_is_owned_by_format_crate() {
         );
     }
 
-    let gateway_private_envelope =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/adaptation/private_envelope.rs");
+    let gateway_private_envelope = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/adaptation/private_envelope.rs",
+    );
     assert!(
         gateway_private_envelope.contains("maybe_normalize_provider_private_sync_report_payload"),
         "gateway private_envelope.rs should keep the usage-report DTO adapter"
@@ -3779,7 +3872,7 @@ fn ai_serving_private_envelope_stream_normalizer_is_owned_by_format_crate() {
     }
 
     let gateway_sync = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/adaptation/private_envelope/sync.rs",
+        "apps/aether-gateway/src/execution/serving/adaptation/private_envelope/sync.rs",
     );
     assert!(
         gateway_sync.contains("GatewaySyncReportRequest"),
@@ -3794,29 +3887,29 @@ fn ai_serving_private_envelope_stream_normalizer_is_owned_by_format_crate() {
 #[test]
 fn ai_serving_runtime_adapter_dead_duplicates_are_removed() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/antigravity/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/antigravity/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/antigravity/request.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/antigravity/url.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/vertex/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/vertex/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/vertex/url.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude_code/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude_code/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude_code/request.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude_code/url.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/openai/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/openai/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/openai/request.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/openai/url.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/gemini/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/gemini/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/gemini/request.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/gemini/url.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude/auth.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude/policy.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude/request.rs",
-        "apps/aether-gateway/src/ai_serving/runtime/adapters/claude/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/antigravity/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/antigravity/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/antigravity/request.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/antigravity/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/vertex/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/vertex/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/vertex/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude_code/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude_code/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude_code/request.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude_code/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/openai/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/openai/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/openai/request.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/openai/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/gemini/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/gemini/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/gemini/request.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/gemini/url.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude/auth.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude/policy.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude/request.rs",
+        "apps/aether-gateway/src/execution/serving/runtime/adapters/claude/url.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -3827,17 +3920,18 @@ fn ai_serving_runtime_adapter_dead_duplicates_are_removed() {
 
 #[test]
 fn ai_serving_planner_route_remains_control_only() {
-    let gateway_route = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/route.rs");
+    let gateway_route =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/route.rs");
     let gateway_route_runtime = gateway_route
         .split("#[cfg(test)]")
         .next()
         .unwrap_or(gateway_route.as_str());
 
     for forbidden in [
-        "crate::scheduler::",
-        "crate::request_candidate_runtime::",
+        "crate::dispatch::scheduler::",
+        "crate::dispatch::candidates::runtime::",
         "crate::provider_transport::",
-        "crate::execution_runtime::",
+        "crate::execution::runtime::",
     ] {
         assert!(
             !gateway_route_runtime.contains(forbidden),
@@ -3854,11 +3948,11 @@ fn ai_serving_planner_route_remains_control_only() {
 #[test]
 fn ai_serving_error_body_is_owned_by_format_finalize_module() {
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/conversion"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/conversion"),
         "gateway ai_serving should not keep a conversion directory; format conversion belongs to aether-ai-formats and transport checks belong to provider transport"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/conversion/error.rs"),
+        !workspace_file_exists("apps/aether-gateway/src/execution/serving/conversion/error.rs"),
         "ai_serving/conversion/error.rs should stay removed"
     );
     assert!(
@@ -3870,7 +3964,8 @@ fn ai_serving_error_body_is_owned_by_format_finalize_module() {
         "aether-ai-formats should not keep error response-body helpers under conversion"
     );
 
-    let gateway_ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let gateway_ai_serving_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         !gateway_ai_serving_mod.contains("mod conversion;"),
         "gateway ai_serving/mod.rs should not register a conversion module"
@@ -3896,21 +3991,24 @@ fn ai_serving_conversion_request_is_owned_by_format_crate() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/conversion/request/from_openai_chat/claude.rs"
+            "apps/aether-gateway/src/execution/serving/conversion/request/from_openai_chat/claude.rs"
         ),
         "ai_serving/conversion/request/from_openai_chat should not remain in gateway"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/conversion/request/to_openai_chat/claude.rs"
+            "apps/aether-gateway/src/execution/serving/conversion/request/to_openai_chat/claude.rs"
         ),
         "ai_serving/conversion/request/to_openai_chat should not remain in gateway"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/conversion/request/mod.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/execution/serving/conversion/request/mod.rs"
+        ),
         "gateway conversion/request/mod.rs should be removed after root-seam consolidation"
     );
-    let gateway_ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let gateway_ai_serving_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         !gateway_ai_serving_mod.contains("pub(crate) mod request;"),
         "gateway ai_serving/mod.rs should not keep request re-export shell after root-seam consolidation"
@@ -3931,21 +4029,24 @@ fn ai_serving_conversion_response_is_owned_by_format_crate() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/conversion/response/from_openai_chat/claude_chat.rs"
+            "apps/aether-gateway/src/execution/serving/conversion/response/from_openai_chat/claude_chat.rs"
         ),
         "ai_serving/conversion/response/from_openai_chat should not remain in gateway"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/conversion/response/to_openai_chat/claude_chat.rs"
+            "apps/aether-gateway/src/execution/serving/conversion/response/to_openai_chat/claude_chat.rs"
         ),
         "ai_serving/conversion/response/to_openai_chat should not remain in gateway"
     );
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/conversion/response/mod.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/execution/serving/conversion/response/mod.rs"
+        ),
         "gateway conversion/response/mod.rs should be removed after root-seam consolidation"
     );
-    let gateway_ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let gateway_ai_serving_mod =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         !gateway_ai_serving_mod.contains("pub(crate) mod response;"),
         "gateway ai_serving/mod.rs should not keep response re-export shell after root-seam consolidation"
@@ -3988,12 +4089,12 @@ fn ai_format_crate_owns_conversion_and_surface_facade() {
 #[test]
 fn ai_serving_finalize_standard_sync_response_converters_are_owned_by_format_crate() {
     for path in [
-        "apps/aether-gateway/src/ai_serving/finalize/standard/openai/sync/chat.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/openai/sync/cli.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/claude/sync/chat.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/claude/sync/cli.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/gemini/sync/chat.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/gemini/sync/cli.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/openai/sync/chat.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/openai/sync/cli.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/claude/sync/chat.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/claude/sync/cli.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/gemini/sync/chat.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/gemini/sync/cli.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -4003,39 +4104,39 @@ fn ai_serving_finalize_standard_sync_response_converters_are_owned_by_format_cra
 
     for (candidate_paths, symbol) in [
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_openai_responses_response_to_openai_chat",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "build_openai_responses_response",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_openai_chat_response_to_openai_responses",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_claude_chat_response_to_openai_chat",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_openai_chat_response_to_claude_chat",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_claude_response_to_openai_responses",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_gemini_chat_response_to_openai_chat",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_openai_chat_response_to_gemini_chat",
         ),
         (
-            vec!["apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs"],
+            vec!["apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs"],
             "convert_gemini_response_to_openai_responses",
         ),
     ] {
@@ -4046,7 +4147,7 @@ fn ai_serving_finalize_standard_sync_response_converters_are_owned_by_format_cra
         assert!(
             sources
                 .iter()
-                .any(|source| source.contains("crate::ai_serving::{") && source.contains(symbol)),
+                .any(|source| source.contains("crate::execution::serving::{") && source.contains(symbol)),
             "{symbol} should stay exposed through the ai_serving root seam from finalize/standard/mod.rs"
         );
     }
@@ -4056,8 +4157,8 @@ fn ai_serving_finalize_standard_sync_response_converters_are_owned_by_format_cra
 fn ai_serving_finalize_stream_engine_is_owned_by_format_crate() {
     for path in [
         "crates/aether-ai/formats/src/formats/shared/sse.rs",
-        "crates/aether-ai/formats/src/formats/shared/stream_core/common.rs",
-        "crates/aether-ai/formats/src/formats/shared/stream_core/format_matrix.rs",
+        "crates/aether-ai/formats/src/formats/shared/canonical_stream/common.rs",
+        "crates/aether-ai/formats/src/formats/shared/canonical_stream/format_matrix.rs",
         "crates/aether-ai/formats/src/formats/openai/chat/stream.rs",
         "crates/aether-ai/formats/src/formats/claude/messages/stream.rs",
         "crates/aether-ai/formats/src/formats/gemini/generate_content/stream.rs",
@@ -4069,9 +4170,9 @@ fn ai_serving_finalize_stream_engine_is_owned_by_format_crate() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/finalize/standard/openai/stream.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/claude/stream.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/gemini/stream.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/openai/stream.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/claude/stream.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/gemini/stream.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -4081,13 +4182,13 @@ fn ai_serving_finalize_stream_engine_is_owned_by_format_crate() {
 
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/finalize/standard/stream_core/common.rs"
+            "apps/aether-gateway/src/execution/serving/finalize/standard/stream_core/common.rs"
         ),
         "stream_core/common.rs should be removed after canonical stream helper collapse"
     );
     for path in [
-        "apps/aether-gateway/src/ai_serving/finalize/standard/stream_core/mod.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/stream_core/orchestrator.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/stream_core/mod.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/stream_core/orchestrator.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -4096,7 +4197,7 @@ fn ai_serving_finalize_stream_engine_is_owned_by_format_crate() {
     }
 
     let surface_format_matrix = read_workspace_file(
-        "crates/aether-ai/formats/src/formats/shared/stream_core/format_matrix.rs",
+        "crates/aether-ai/formats/src/formats/shared/canonical_stream/format_matrix.rs",
     );
     for pattern in [
         "pub struct StreamingStandardFormatMatrix",
@@ -4105,12 +4206,12 @@ fn ai_serving_finalize_stream_engine_is_owned_by_format_crate() {
     ] {
         assert!(
             surface_format_matrix.contains(pattern),
-            "surface stream_core/format_matrix.rs should own {pattern}"
+            "surface canonical_stream/format_matrix.rs should own {pattern}"
         );
     }
 
     let gateway_standard_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs");
     assert!(
         !gateway_standard_mod.contains("stream_core"),
         "gateway standard finalize module should not retain a stream_core wrapper after stream rewrite collapse"
@@ -4157,9 +4258,9 @@ fn ai_serving_finalize_standard_sync_products_are_owned_by_format_crate() {
     }
 
     let gateway_standard =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs");
     assert!(
-        gateway_standard.contains("crate::ai_serving::"),
+        gateway_standard.contains("crate::execution::serving::"),
         "gateway finalize/standard/mod.rs should thinly re-export sync_products through the gateway ai_serving root seam"
     );
     for forbidden in [
@@ -4175,16 +4276,16 @@ fn ai_serving_finalize_standard_sync_products_are_owned_by_format_crate() {
     }
 
     let gateway_finalize_common =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/finalize/common.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/common.rs");
     assert!(
         !gateway_finalize_common.contains("pub(crate) fn parse_stream_json_events("),
         "gateway finalize/common.rs should not keep parse_stream_json_events after sync_products takeover"
     );
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/finalize/standard/openai/sync/mod.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/claude/sync/mod.rs",
-        "apps/aether-gateway/src/ai_serving/finalize/standard/gemini/sync/mod.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/openai/sync/mod.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/claude/sync/mod.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/standard/gemini/sync/mod.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -4194,15 +4295,15 @@ fn ai_serving_finalize_standard_sync_products_are_owned_by_format_crate() {
 
     for (path, forbidden) in [
         (
-            "apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs",
+            "apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs",
             "pub(crate) use openai::*;",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs",
+            "apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs",
             "pub(crate) use claude::*;",
         ),
         (
-            "apps/aether-gateway/src/ai_serving/finalize/standard/mod.rs",
+            "apps/aether-gateway/src/execution/serving/finalize/standard/mod.rs",
             "pub(crate) use gemini::*;",
         ),
     ] {
@@ -4215,9 +4316,8 @@ fn ai_serving_finalize_standard_sync_products_are_owned_by_format_crate() {
         }
     }
 
-    let gateway_internal_sync = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/finalize/internal/sync_finalize.rs",
-    );
+    let gateway_internal_sync =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/finalize/internal/sync.rs");
     assert!(
         gateway_internal_sync
             .contains("maybe_build_standard_sync_finalize_product_from_normalized_payload"),
@@ -4284,11 +4384,11 @@ fn ai_serving_finalize_standard_sync_products_are_owned_by_format_crate() {
     }
 
     let gateway_sync_to_stream = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/finalize/internal/sync_to_stream.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/internal/sync_to_stream.rs",
     );
     assert!(
         gateway_sync_to_stream
-            .contains("crate::ai_serving::pure::maybe_bridge_standard_sync_json_to_stream"),
+            .contains("crate::execution::serving::pure::maybe_bridge_standard_sync_json_to_stream"),
         "gateway sync_to_stream.rs should delegate bridge logic through the ai_serving pure seam"
     );
     for forbidden in [
@@ -4316,7 +4416,7 @@ fn ai_serving_finalize_stream_rewrite_matrix_is_owned_by_format_crate() {
     );
 
     let gateway_stream_rewrite = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/finalize/internal/stream_rewrite.rs",
+        "apps/aether-gateway/src/execution/serving/finalize/internal/stream.rs",
     );
     assert!(
         gateway_stream_rewrite.contains("maybe_build_ai_surface_stream_rewriter"),
@@ -4365,14 +4465,14 @@ fn ai_serving_planner_common_parser_is_owned_by_format_crate() {
     );
 
     let gateway_common =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/common.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/common.rs");
     let gateway_common_runtime = gateway_common
         .split("#[cfg(test)]")
         .next()
         .unwrap_or(gateway_common.as_str());
 
     assert!(
-        gateway_common_runtime.contains("crate::ai_serving::"),
+        gateway_common_runtime.contains("crate::execution::serving::"),
         "gateway planner/common.rs should delegate body parsing through the ai_serving root seam"
     );
     assert!(
@@ -4425,11 +4525,11 @@ fn ai_serving_planner_common_parser_is_owned_by_format_crate() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/build.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/sync.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/stream.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/build.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/sync.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/stream.rs",
     ] {
         let source = read_workspace_file(path);
         if !path.contains("openai/chat/plans/") {
@@ -4452,7 +4552,7 @@ fn ai_serving_planner_common_parser_is_owned_by_format_crate() {
     }
 
     let openai_chat_diagnostic = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/plans/diagnostic.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/plans/diagnostic.rs",
     );
     assert!(
         openai_chat_diagnostic.contains("set_local_runtime_miss_diagnostic_reason(")
@@ -4474,7 +4574,7 @@ fn ai_serving_root_owns_shared_gemini_request_path_parser() {
         "aether-ai-serving should own shared gemini request-path parsing"
     );
 
-    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/ai_serving/mod.rs");
+    let ai_serving_mod = read_workspace_file("apps/aether-gateway/src/execution/serving/mod.rs");
     assert!(
         ai_serving_mod
             .contains("extract_ai_gemini_model_from_path as extract_gemini_model_from_path"),
@@ -4482,22 +4582,21 @@ fn ai_serving_root_owns_shared_gemini_request_path_parser() {
     );
 
     let passthrough_provider_request = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/request.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/request.rs",
     );
     assert!(
         !passthrough_provider_request.contains("fn extract_gemini_model_from_path("),
         "passthrough/provider/request.rs should not locally own gemini request-path parsing"
     );
 
-    let auth_credentials =
-        read_workspace_file("apps/aether-gateway/src/control/auth/credentials.rs");
+    let auth_credentials = read_workspace_file("apps/aether-gateway/src/identity/credentials.rs");
     assert!(
-        auth_credentials.contains("ai_serving::extract_gemini_model_from_path"),
-        "control/auth/credentials.rs should use ai_serving root seam for gemini request-path parsing"
+        auth_credentials.contains("execution::serving::extract_gemini_model_from_path"),
+        "identity/credentials.rs should use ai_serving root seam for gemini request-path parsing"
     );
     assert!(
         !auth_credentials.contains("fn extract_gemini_model_from_path("),
-        "control/auth/credentials.rs should not inline gemini request-path parsing"
+        "identity/credentials.rs should not inline gemini request-path parsing"
     );
 }
 
@@ -4508,17 +4607,18 @@ fn ai_serving_planner_standard_normalize_is_owned_by_format_crate() {
         "planner/standard/normalize should live in aether-ai-formats"
     );
 
-    let gateway_normalize =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/normalize.rs");
+    let gateway_normalize = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/standard/normalize.rs",
+    );
     let gateway_normalize_chat = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/normalize/chat.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/normalize/chat.rs",
     );
     let gateway_normalize_cli = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/normalize/responses.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/normalize/responses.rs",
     );
     assert!(
-        gateway_normalize_chat.contains("crate::ai_serving::")
-            && gateway_normalize_cli.contains("crate::ai_serving::"),
+        gateway_normalize_chat.contains("crate::execution::serving::")
+            && gateway_normalize_cli.contains("crate::execution::serving::"),
         "gateway normalize chat/cli owners should delegate to format standard normalize helpers through the ai_serving root seam"
     );
 
@@ -4571,15 +4671,16 @@ fn ai_serving_openai_helpers_are_owned_by_format_crate() {
         "planner/openai helper owner should exist in aether-ai-formats"
     );
 
-    let gateway_openai_mod =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/openai/mod.rs");
+    let gateway_openai_mod = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/mod.rs",
+    );
     assert!(
-        gateway_openai_mod.contains("pub(crate) use crate::ai_serving::{"),
+        gateway_openai_mod.contains("pub(crate) use crate::execution::serving::{"),
         "gateway planner/standard/openai/mod.rs should thinly re-export surface openai helpers through the ai_serving root seam"
     );
 
     let gateway_openai_chat = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/chat/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/chat/mod.rs",
     );
     for forbidden in [
         "pub(crate) fn parse_openai_stop_sequences(",
@@ -4637,13 +4738,16 @@ fn ai_serving_standard_matrix_delegates_format_conversion_to_format_crate() {
         );
     }
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/ai_serving/planner/standard/matrix.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/execution/serving/planner/standard/matrix.rs"
+        ),
         "planner/standard/matrix.rs should stay removed after wrapper cleanup"
     );
 
-    let matrix = read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/mod.rs");
+    let matrix =
+        read_workspace_file("apps/aether-gateway/src/execution/serving/planner/standard/mod.rs");
     assert!(
-        matrix.contains("crate::ai_serving::"),
+        matrix.contains("crate::execution::serving::"),
         "planner/standard/mod.rs should delegate canonical conversion through the ai_serving root seam after matrix wrapper cleanup"
     );
     assert!(
@@ -4696,15 +4800,16 @@ fn ai_serving_standard_family_specs_are_owned_by_format_crate() {
 
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/planner/standard/family/types.rs"
+            "apps/aether-gateway/src/execution/serving/planner/standard/family/types.rs"
         ),
         "planner/standard/family/types.rs should stay removed after wrapper cleanup"
     );
 
-    let family_types =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/standard/family/mod.rs");
+    let family_types = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/standard/family/mod.rs",
+    );
     assert!(
-        family_types.contains("pub(crate) use crate::ai_serving::{"),
+        family_types.contains("pub(crate) use crate::execution::serving::{"),
         "gateway planner/standard/family/mod.rs should re-export pure family spec types through the ai_serving root seam"
     );
     for forbidden in [
@@ -4719,10 +4824,10 @@ fn ai_serving_standard_family_specs_are_owned_by_format_crate() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/claude/chat.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/claude/cli.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/gemini/chat.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/gemini/cli.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/claude/chat.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/claude/cli.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/gemini/chat.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/gemini/cli.rs",
     ] {
         assert!(
             !workspace_file_exists(path),
@@ -4731,12 +4836,12 @@ fn ai_serving_standard_family_specs_are_owned_by_format_crate() {
     }
 
     for path in [
-        "apps/aether-gateway/src/ai_serving/planner/standard/claude/mod.rs",
-        "apps/aether-gateway/src/ai_serving/planner/standard/gemini/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/claude/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/gemini/mod.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
-            source.contains("crate::ai_serving::"),
+            source.contains("crate::execution::serving::"),
             "{path} should delegate pure standard-family spec resolution through the ai_serving root seam"
         );
         for forbidden in [
@@ -4763,16 +4868,16 @@ fn ai_serving_same_format_provider_specs_are_owned_by_format_crate() {
 
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/types.rs"
+            "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/types.rs"
         ),
         "planner/passthrough/provider/family/types.rs should stay removed after wrapper cleanup"
     );
 
     let family_types = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/mod.rs",
     );
     assert!(
-        family_types.contains("pub(crate) use crate::ai_serving::"),
+        family_types.contains("pub(crate) use crate::execution::serving::"),
         "gateway passthrough/provider/family/mod.rs should re-export pure same-format provider spec types through the ai_serving root seam"
     );
     for forbidden in [
@@ -4786,10 +4891,10 @@ fn ai_serving_same_format_provider_specs_are_owned_by_format_crate() {
     }
 
     let plans = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
     );
     assert!(
-        plans.contains("crate::ai_serving::"),
+        plans.contains("crate::execution::serving::"),
         "gateway passthrough/provider/plans.rs should delegate same-format spec resolution through the ai_serving root seam"
     );
     for forbidden in [
@@ -4813,10 +4918,10 @@ fn ai_serving_passthrough_provider_specs_are_owned_by_format_crate() {
     );
 
     let family_types = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/family/mod.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/family/mod.rs",
     );
     assert!(
-        family_types.contains("pub(crate) use crate::ai_serving::"),
+        family_types.contains("pub(crate) use crate::execution::serving::"),
         "gateway passthrough/provider/family/mod.rs should re-export pure spec types through the ai_serving root seam"
     );
     for forbidden in [
@@ -4830,10 +4935,10 @@ fn ai_serving_passthrough_provider_specs_are_owned_by_format_crate() {
     }
 
     let plans = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/passthrough/provider/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/passthrough/provider/plans.rs",
     );
     assert!(
-        plans.contains("crate::ai_serving::"),
+        plans.contains("crate::execution::serving::"),
         "gateway passthrough/provider/plans.rs should delegate same-format spec resolution through the ai_serving root seam"
     );
     for forbidden in [
@@ -4857,10 +4962,11 @@ fn ai_serving_specialized_files_specs_are_owned_by_format_crate() {
         "planner/specialized/files pure spec owner should live in aether-ai-formats"
     );
 
-    let files =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/specialized/files.rs");
+    let files = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/specialized/files.rs",
+    );
     assert!(
-        files.contains("crate::ai_serving::"),
+        files.contains("crate::execution::serving::"),
         "gateway planner/specialized/files.rs should delegate pure specialized-files spec resolution through the ai_serving root seam"
     );
     for forbidden in [
@@ -4896,10 +5002,11 @@ fn ai_serving_specialized_video_specs_are_owned_by_format_crate() {
         );
     }
 
-    let video =
-        read_workspace_file("apps/aether-gateway/src/ai_serving/planner/specialized/video.rs");
+    let video = read_workspace_file(
+        "apps/aether-gateway/src/execution/serving/planner/specialized/video.rs",
+    );
     assert!(
-        video.contains("crate::ai_serving::"),
+        video.contains("crate::execution::serving::"),
         "gateway planner/specialized/video.rs should delegate pure specialized-video spec resolution through the ai_serving root seam"
     );
     for forbidden in [
@@ -4925,10 +5032,10 @@ fn ai_serving_openai_responses_specs_are_owned_by_format_crate() {
     );
 
     let decision = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/decision.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/decision.rs",
     );
     assert!(
-        decision.contains("pub(super) use crate::ai_serving::LocalOpenAiResponsesSpec;"),
+        decision.contains("pub(super) use crate::execution::serving::LocalOpenAiResponsesSpec;"),
         "gateway planner/standard/openai/responses/decision.rs should re-export pure openai-responses spec type through the ai_serving root seam"
     );
     assert!(
@@ -4937,10 +5044,10 @@ fn ai_serving_openai_responses_specs_are_owned_by_format_crate() {
     );
 
     let plans = read_workspace_file(
-        "apps/aether-gateway/src/ai_serving/planner/standard/openai/responses/plans.rs",
+        "apps/aether-gateway/src/execution/serving/planner/standard/openai/responses/plans.rs",
     );
     assert!(
-        plans.contains("crate::ai_serving::"),
+        plans.contains("crate::execution::serving::"),
         "gateway planner/standard/openai/responses/plans.rs should delegate openai-responses spec resolution through the ai_serving root seam"
     );
     for forbidden in [
@@ -4963,8 +5070,8 @@ fn ai_serving_legacy_api_format_names_stay_out_of_primary_paths() {
         "crates/aether-ai/formats/src/contracts/plan_kinds.rs",
         "crates/aether-ai/formats/src/formats/shared/routing.rs",
         "crates/aether-ai/formats/src/formats/openai/responses/spec.rs",
-        "apps/aether-gateway/src/ai_serving/planner/decision/control_plan.rs",
-        "apps/aether-gateway/src/execution_runtime/fallback.rs",
+        "apps/aether-gateway/src/execution/serving/planner/decision/control_plan.rs",
+        "apps/aether-gateway/src/execution/runtime/fallback.rs",
     ] {
         let source = read_workspace_file(path);
         for forbidden in [
@@ -5018,8 +5125,9 @@ fn retired_api_format_occurrences_are_whitelisted() {
     }
 
     let allowed_paths = [
-        "apps/aether-gateway/src/handlers/admin/provider/write/normalize.rs",
-        "apps/aether-gateway/src/handlers/admin/request/system/import.rs",
+        "apps/aether-gateway/src/api/handlers/admin/provider/write/normalize.rs",
+        "apps/aether-gateway/src/api/handlers/admin/request/system/import/provider_config.rs",
+        "apps/aether-gateway/src/api/handlers/admin/request/system/import/tests.rs",
         "apps/aether-gateway/src/tests/control/admin/system_import.rs",
         "crates/aether-ai/metadata/src/id.rs",
         "crates/aether-ai/formats/src/formats/matrix.rs",
@@ -5027,10 +5135,10 @@ fn retired_api_format_occurrences_are_whitelisted() {
         "crates/aether-data/runtime/src/migrate.rs",
         "crates/aether-data/runtime/src/lifecycle/migrate/tests.rs",
         "crates/aether-data/runtime/src/lifecycle/migrate/tests/policy_nulls.rs",
-        "crates/aether-usage/runtime/src/report.rs",
+        "crates/aether-usage/runtime/src/report/tests.rs",
         "frontend/src/api/endpoints/types/__tests__/api-format.spec.ts",
-        "frontend/src/features/model-directives/modelDirectivesConfig.ts",
-        "frontend/src/features/model-directives/__tests__/modelDirectivesConfig.spec.ts",
+        "frontend/src/features/model-directives/utils/modelDirectivesConfig.ts",
+        "frontend/src/features/model-directives/utils/__tests__/modelDirectivesConfig.spec.ts",
     ];
     let allowed = allowed_paths
         .into_iter()

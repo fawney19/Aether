@@ -1,9 +1,7 @@
 import type { ProviderSummaryQuery } from '@/api/endpoints/providers'
 
-import {
-  DEFAULT_ROUTING_POLICY_MODEL,
-  type RoutingPriorityMode,
-} from './routingPolicy'
+import type { RoutingPriorityMode } from '@/types/routing'
+import { DEFAULT_ROUTING_POLICY_MODEL } from './routingPolicy'
 
 const PROVIDER_SUMMARY_PAGE_SIZE = 9999
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { AxiosError } from 'axios'
 import type { RequestBodyField, RequestDetail } from '@/api/dashboard'
-import { BodyDocumentError } from '../../utils/body-document-protocol'
+import { BodyDocumentError } from '../../utils/bodyDocumentProtocol'
 import RequestDetailDrawer from '../RequestDetailDrawer.vue'
 
 const mocks = vi.hoisted(() => ({ getRequestDetail: vi.fn(), getRequestBody: vi.fn(), load: vi.fn(), copyToClipboard: vi.fn() }))
@@ -11,9 +11,9 @@ vi.mock('@/api/dashboard', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/dashboard')>()
   return { ...actual, dashboardApi: { ...actual.dashboardApi, getRequestDetail: mocks.getRequestDetail, getRequestBody: mocks.getRequestBody } }
 })
-vi.mock('../../utils/body-document', () => ({ BodyDocument: { load: mocks.load } }))
+vi.mock('../../utils/bodyDocument', () => ({ BodyDocument: { load: mocks.load } }))
 vi.mock('../HorizontalRequestTimeline.vue', () => ({ default: { render: () => null } }))
-vi.mock('../RequestDetailDrawer/JsonContent.vue', async () => {
+vi.mock('../request-detail-drawer/JsonContent.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return { default: defineComponent({
     props: { data: { type: null, default: null }, bodyDocument: { type: Object, default: null } },

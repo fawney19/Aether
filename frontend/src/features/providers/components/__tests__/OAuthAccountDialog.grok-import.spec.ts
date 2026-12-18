@@ -23,8 +23,8 @@ const toastMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/endpoints', async () => {
-  const actual = await vi.importActual<typeof import('@/api/endpoints/provider_oauth')>(
-    '@/api/endpoints/provider_oauth',
+  const actual = await vi.importActual<typeof import('@/api/endpoints/providerOauth')>(
+    '@/api/endpoints/providerOauth',
   )
 
   return {
@@ -224,7 +224,7 @@ vi.mock('../ProxyNodeSelect.vue', async () => {
   }
 })
 
-vi.mock('@/stores/proxy-nodes', () => ({
+vi.mock('@/stores/proxyNodes', () => ({
   useProxyNodesStore: () => ({
     nodes: [],
     onlineNodes: [],

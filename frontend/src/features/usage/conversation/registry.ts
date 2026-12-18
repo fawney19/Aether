@@ -194,13 +194,20 @@ export function detectApiFormat(
   return parserRegistry.detectFormat(requestBody, normalizeResponseBody(responseBody), hint)
 }
 
+// Workers receive display text without loading the application translation catalog.
+function parserForRender(parser: ApiFormatParser, imageLabel?: string) {
+  if (imageLabel === undefined || !parser.withImageLabel) return parser
+  return parser.withImageLabel(imageLabel)
+}
+
 /**
  * 渲染请求体
  */
 export function renderRequest(
   requestBody: unknown,
   responseBody?: unknown,
-  formatHint?: string
+  formatHint?: string,
+  imageLabel?: string
 ): RenderResult {
   if (!requestBody) {
     return createEmptyRenderResult('无请求体')
@@ -215,7 +222,7 @@ export function renderRequest(
     return createEmptyRenderResult('无法识别的 API 格式')
   }
 
-  return parser.renderRequest(requestBody)
+  return parserForRender(parser, imageLabel).renderRequest(requestBody)
 }
 
 /**
@@ -224,7 +231,8 @@ export function renderRequest(
 export function renderResponse(
   responseBody: unknown,
   requestBody?: unknown,
-  formatHint?: string
+  formatHint?: string,
+  imageLabel?: string
 ): RenderResult {
   if (!responseBody) {
     return createEmptyRenderResult('无响应体')
@@ -236,5 +244,5 @@ export function renderResponse(
     return createEmptyRenderResult('无法识别的 API 格式')
   }
 
-  return parser.renderResponse(normalizedResponseBody)
+  return parserForRender(parser, imageLabel).renderResponse(normalizedResponseBody)
 }

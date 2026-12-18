@@ -1,21 +1,33 @@
 import type { FilterStatusValue, UsageRecord } from '../types'
 
 export function isUserLocalOnlyRecordStatus(status: FilterStatusValue): boolean {
-  // 这三个标记都由后端在列表响应里直接给出，但用户侧接口不支持作为服务端筛选条件，
-  // 因此统一走前端本地过滤。
+  // Legacy gateways only return one unfiltered page for these conditions.
   return status === 'has_retry'
     || status === 'has_fallback'
     || status === 'has_skipped_candidate'
 }
 
+/** The console requests attempt filters up front and checks pagination.filters_applied. */
+export function recordStatusFilter(status: FilterStatusValue, supportsAttemptFilters: boolean) {
+  const selected = status === '__all__' ? undefined : status
+  return {
+    query: selected,
+    request: !supportsAttemptFilters && isUserLocalOnlyRecordStatus(status) ? undefined : selected,
+  }
+}
+
 export function shouldUseServerUserRecordFilters(input: {
   search: string
+  model?: string
+  apiKeyId?: string
   apiFormat: string
   status: FilterStatusValue
 }): boolean {
   if (isUserLocalOnlyRecordStatus(input.status)) return false
 
   return input.search.trim().length > 0
+    || (!!input.model && input.model !== '__all__')
+    || !!input.apiKeyId
     || input.apiFormat !== '__all__'
     || input.status !== '__all__'
 }

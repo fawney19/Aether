@@ -3,10 +3,10 @@ pub(crate) mod candidate_selection;
 pub(crate) mod candidates;
 mod config;
 pub(crate) mod decision_trace;
-pub(crate) mod state;
+pub(crate) mod repositories;
 
 #[cfg(test)]
 mod tests;
 
 pub use config::GatewayDataConfig;
-pub(crate) use state::GatewayDataState;
+pub(crate) use repositories::GatewayDataState;

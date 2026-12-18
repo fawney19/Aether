@@ -1,5 +1,5 @@
 pub(crate) fn normalized_signature(api_format: &str) -> Option<&'static str> {
-    match crate::ai_serving::normalize_api_format_alias(api_format).as_str() {
+    match crate::execution::serving::normalize_api_format_alias(api_format).as_str() {
         "gemini:generate_content" => Some("gemini:generate_content"),
         "gemini:interactions" => Some("gemini:interactions"),
         "gemini:embedding" => Some("gemini:embedding"),
@@ -10,7 +10,7 @@ pub(crate) fn normalized_signature(api_format: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn local_path(api_format: &str) -> Option<&'static str> {
-    match crate::ai_serving::normalize_api_format_alias(api_format).as_str() {
+    match crate::execution::serving::normalize_api_format_alias(api_format).as_str() {
         "gemini" | "gemini:generate_content" => Some("/v1beta/models/{model}:{action}"),
         "gemini:interactions" => Some("/v1/interactions"),
         "gemini:embedding" => Some("/v1beta/models/{model}:{action}"),

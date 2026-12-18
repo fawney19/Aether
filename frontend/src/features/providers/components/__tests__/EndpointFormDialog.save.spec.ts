@@ -14,7 +14,7 @@ vi.mock('@/api/providerPlugins', () => ({ getActivePluginCapabilities: capabilit
 vi.mock('@/api/endpoints', () => api)
 vi.mock('@/api/admin', () => ({ adminApi: { getApiFormats: vi.fn().mockResolvedValue({ formats: [] }) } }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }) }))
-vi.mock('@/stores/proxy-nodes', () => ({ useProxyNodesStore: () => ({ nodes: [], ensureLoaded: vi.fn() }) }))
+vi.mock('@/stores/proxyNodes', () => ({ useProxyNodesStore: () => ({ nodes: [], ensureLoaded: vi.fn() }) }))
 vi.mock('../ProxyNodeSelect.vue', () => ({ default: { render: () => null } }))
 vi.mock('../EndpointConditionEditor.vue', () => ({ default: { render: () => null } }))
 vi.mock('../EndpointRulesRevealDialog.vue', () => ({ default: { render: () => null } }))

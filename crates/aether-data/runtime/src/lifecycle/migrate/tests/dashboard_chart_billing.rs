@@ -12,7 +12,7 @@ async fn dashboard_charts_match_summary_customer_charges_and_request_scope() {
     };
     let pool = PgPool::connect(server.database_url()).await.unwrap();
     prepare_and_apply_clean_postgres_database(&pool).await;
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     let summary_query = UsageDashboardAnalyticsQuery {
         timezone: "Asia/Shanghai".into(),
     };

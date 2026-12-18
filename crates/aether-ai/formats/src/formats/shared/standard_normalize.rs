@@ -4,6 +4,7 @@ use aether_ai_formats::convert_request;
 use aether_ai_formats::{request_conversion_kind, FormatContext, RequestConversionKind};
 use serde_json::{json, Value};
 
+use super::standard_matrix::build_standard_request_body_with_model_directives_and_request_headers_and_reasoning_replay_policy as convert_standard_request;
 use crate::formats::shared::model_directives::apply_model_directive_overrides_from_request;
 
 fn is_responses_shaped_body_on_chat_endpoint(body_json: &Value) -> bool {
@@ -167,8 +168,89 @@ pub fn build_cross_format_openai_chat_request_body(
     )
 }
 
-/// Provider-aware entry point for gateway Chat planners. Keep private schema
-/// conversion policy in the format crate while retaining legacy behavior elsewhere.
+/// Provider-specific decisions shared by the Chat and Responses planners.
+/// The request and model remain borrowed, so conversion never clones a
+/// request or history identifier merely to pass options to the format layer.
+#[derive(Clone, Copy)]
+pub struct OpenAiProviderConversion<'a> {
+    pub mapped_model: &'a str,
+    pub provider_type: &'a str,
+    pub provider_api_format: &'a str,
+    pub upstream_is_stream: bool,
+    pub enable_model_directives: bool,
+    pub history_scope: Option<&'a str>,
+    pub strict_format_conversion: bool,
+}
+
+impl OpenAiProviderConversion<'_> {
+    pub fn chat(self, body_json: &Value) -> Option<Value> {
+        self.convert(body_json, None)
+    }
+
+    pub fn responses(self, body_json: &Value, client_api_format: &str) -> Option<Value> {
+        self.convert(body_json, Some(client_api_format))
+    }
+
+    fn convert(self, body_json: &Value, responses_format: Option<&str>) -> Option<Value> {
+        let Self {
+            mapped_model,
+            provider_type,
+            provider_api_format,
+            upstream_is_stream,
+            enable_model_directives,
+            history_scope,
+            strict_format_conversion,
+        } = self;
+        if super::standard_matrix::preserves_gemini_tool_schemas(provider_type, provider_api_format)
+        {
+            return convert_standard_request(
+                body_json,
+                responses_format.unwrap_or("openai:chat"),
+                mapped_model,
+                provider_type,
+                provider_api_format,
+                "",
+                upstream_is_stream,
+                None,
+                history_scope,
+                None,
+                enable_model_directives,
+                crate::OpenAiResponsesReasoningReplayPolicy::OpenAiItemIds,
+                strict_format_conversion,
+            );
+        }
+
+        // Chat accepts an alternate input shape without replaying Responses history.
+        if let Some(client_api_format) = responses_format {
+            build_responses_cross_format_body(
+                body_json,
+                mapped_model,
+                client_api_format,
+                provider_api_format,
+                upstream_is_stream,
+                enable_model_directives,
+                history_scope,
+                strict_format_conversion,
+            )
+        } else {
+            build_chat_cross_format_body(
+                body_json,
+                mapped_model,
+                provider_api_format,
+                upstream_is_stream,
+                enable_model_directives,
+                strict_format_conversion,
+            )
+        }
+    }
+}
+
+/// Compatibility entry point for callers using positional arguments.
+/// New planners should construct [`OpenAiProviderConversion`] directly.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "keep the existing public Rust signature"
+)]
 pub fn build_cross_format_openai_chat_request_body_with_provider_context(
     body_json: &Value,
     mapped_model: &str,
@@ -179,31 +261,16 @@ pub fn build_cross_format_openai_chat_request_body_with_provider_context(
     history_scope: Option<&str>,
     strict_format_conversion: bool,
 ) -> Option<Value> {
-    if super::standard_matrix::preserves_gemini_tool_schemas(provider_type, provider_api_format) {
-        return super::standard_matrix::build_standard_request_body_with_model_directives_and_request_headers_and_reasoning_replay_policy(
-            body_json,
-            "openai:chat",
-            mapped_model,
-            provider_type,
-            provider_api_format,
-            "",
-            upstream_is_stream,
-            None,
-            history_scope,
-            None,
-            enable_model_directives,
-            crate::OpenAiResponsesReasoningReplayPolicy::OpenAiItemIds,
-            strict_format_conversion,
-        );
-    }
-    build_chat_cross_format_body(
-        body_json,
+    OpenAiProviderConversion {
         mapped_model,
+        provider_type,
         provider_api_format,
         upstream_is_stream,
         enable_model_directives,
+        history_scope,
         strict_format_conversion,
-    )
+    }
+    .chat(body_json)
 }
 
 pub fn build_cross_format_openai_chat_request_body_with_model_directives(
@@ -369,9 +436,12 @@ pub fn build_cross_format_openai_responses_request_body_with_model_directives(
     )
 }
 
-/// Provider-aware Responses entry point; preserve history scoping and defer
-/// private tool schema lowering without exposing provider policy to the gateway.
-#[allow(clippy::too_many_arguments)]
+/// Compatibility entry point for callers using positional arguments.
+/// New planners should construct [`OpenAiProviderConversion`] directly.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "keep the existing public Rust signature"
+)]
 pub fn build_cross_format_openai_responses_request_body_with_provider_context(
     body_json: &Value,
     mapped_model: &str,
@@ -383,33 +453,16 @@ pub fn build_cross_format_openai_responses_request_body_with_provider_context(
     history_scope: Option<&str>,
     strict_format_conversion: bool,
 ) -> Option<Value> {
-    if super::standard_matrix::preserves_gemini_tool_schemas(provider_type, provider_api_format) {
-        return super::standard_matrix::build_standard_request_body_with_model_directives_and_request_headers_and_reasoning_replay_policy(
-            body_json,
-            client_api_format,
-            mapped_model,
-            provider_type,
-            provider_api_format,
-            "",
-            upstream_is_stream,
-            None,
-            history_scope,
-            None,
-            enable_model_directives,
-            crate::OpenAiResponsesReasoningReplayPolicy::OpenAiItemIds,
-            strict_format_conversion,
-        );
-    }
-    build_responses_cross_format_body(
-        body_json,
+    OpenAiProviderConversion {
         mapped_model,
-        client_api_format,
+        provider_type,
         provider_api_format,
         upstream_is_stream,
         enable_model_directives,
         history_scope,
         strict_format_conversion,
-    )
+    }
+    .responses(body_json, client_api_format)
 }
 
 pub fn build_cross_format_openai_responses_request_body_with_model_directives_and_history_scope(

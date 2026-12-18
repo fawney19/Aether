@@ -1251,7 +1251,7 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin mock_openai_upstream -- [--bind 127.0.0.1:18181]... [--chunks 8] [--first-byte-delay-ms 0] [--first-byte-jitter-ms 0] [--chunk-delay-ms 20] [--chunk-delay-jitter-ms 0] [--payload-bytes 32] [--payload-bytes-jitter 0] [--seed 0] [--fault-429-bps 0] [--fault-500-bps 0] [--fault-timeout-bps 0] [--timeout-hold-ms 60000] [--fault-truncate-stream-bps 0] [--status 200] [--assume-stream]"
+        "usage: cargo run -p aether-testing-integration --bin mock_openai_upstream -- [--bind 127.0.0.1:18181]... [--chunks 8] [--first-byte-delay-ms 0] [--first-byte-jitter-ms 0] [--chunk-delay-ms 20] [--chunk-delay-jitter-ms 0] [--payload-bytes 32] [--payload-bytes-jitter 0] [--seed 0] [--fault-429-bps 0] [--fault-500-bps 0] [--fault-timeout-bps 0] [--timeout-hold-ms 60000] [--fault-truncate-stream-bps 0] [--status 200] [--assume-stream]"
     );
 }
 

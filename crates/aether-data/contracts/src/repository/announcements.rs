@@ -99,6 +99,9 @@ pub struct StoredAnnouncementPage {
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UserAnnouncementListQuery {
+    /// Admin listing only. Does not change the recipient's unread count.
+    #[serde(default)]
+    pub include_unpublished: bool,
     pub unread_only: bool,
     pub offset: usize,
     pub limit: usize,

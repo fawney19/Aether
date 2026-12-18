@@ -226,17 +226,15 @@ import {
   getProvidersSummary,
   type ProviderWithEndpointsSummary,
 } from '@/api/endpoints'
-import { formatApiFormat, formatApiFormatShort } from '@/api/endpoints/types/api-format'
+import { formatApiFormat, formatApiFormatShort } from '@/api/endpoints/types/apiFormat'
 import { parseApiError } from '@/utils/errorParser'
+import type { RoutingDefaultPolicy, RoutingGroupConfig, RoutingSchedulingMode } from '@/types/routing'
 import {
   DEFAULT_ROUTING_POLICY_MODEL,
   getDefaultModelPolicy,
   getModelPolicy,
   isRoutingProviderEnabled,
   setModelProviderPriorityOverrides,
-  type RoutingDefaultPolicy,
-  type RoutingGroupConfig,
-  type RoutingSchedulingMode,
 } from '../utils/routingPolicy'
 import { buildRoutingProviderSummaryQuery } from '../utils/providerQuery'
 import { normalizeProviderSchedulingConfig } from '../utils/schedulingPolicies'

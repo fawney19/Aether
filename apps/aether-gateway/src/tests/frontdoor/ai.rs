@@ -6,7 +6,7 @@ use super::{
     VideoTaskReadRepository, VideoTaskStatus, VideoTaskWriteRepository, DEVELOPMENT_ENCRYPTION_KEY,
 };
 use crate::data::GatewayDataState;
-use crate::image_capabilities::openai_image_gateway_max_generation_count;
+use crate::providers::image_capabilities::openai_image_gateway_max_generation_count;
 use crate::tests::{
     any, build_router_with_state, build_state_with_execution_runtime_override, json, start_server,
     to_bytes, wait_until, AppState, Arc, Body, Json, Mutex, Request, Router, StatusCode,
@@ -15,10 +15,6 @@ use crate::tests::{
 };
 use aether_contracts::{ExecutionResult, ExecutionTelemetry, ResponseBody};
 use aether_crypto::encrypt_python_fernet_plaintext;
-use aether_data::repository::global_models::InMemoryGlobalModelReadRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::usage::InMemoryUsageReadRepository;
-use aether_data::DataLayerError;
 use aether_data_contracts::repository::auth::AuthApiKeyWriteRepository;
 use aether_data_contracts::repository::candidate_selection::{
     MinimalCandidateSelectionReadRepository, StoredMinimalCandidateSelectionRow,
@@ -33,6 +29,10 @@ use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogProvider,
 };
 use aether_data_contracts::repository::usage::{UsageAuditListQuery, UsageReadRepository};
+use aether_data_runtime::repository::global_models::InMemoryGlobalModelReadRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::usage::InMemoryUsageReadRepository;
+use aether_data_runtime::DataLayerError;
 use async_trait::async_trait;
 use axum::extract::ws::{Message as AxumWsMessage, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
@@ -800,7 +800,7 @@ async fn run_static_codex_model_catalog_scenario() {
         FRONTEND_HTML
     );
     let expected: serde_json::Value = serde_json::from_str(include_str!(
-        "../../handlers/public/support/models/codex_models.json"
+        "../../api/handlers/public/support/models/codex_models.json"
     ))
     .expect("embedded official Codex catalog should parse");
     let expected_models = expected["models"]
@@ -1224,7 +1224,7 @@ async fn run_versioned_codex_model_cards_frontdoor_scenario() {
                 .unwrap_or_default()
                 .as_secs(),
         );
-    let eligible_rows = crate::handlers::public::filter_eligible_model_rows(
+    let eligible_rows = crate::api::handlers::public::filter_eligible_model_rows(
         configured_rows.clone(),
         Some(&resolved_auth),
         "openai:responses",
@@ -1251,7 +1251,7 @@ async fn run_versioned_codex_model_cards_frontdoor_scenario() {
         .expect("Codex auth snapshot read should succeed")
         .expect("Codex auth snapshot should exist");
     assert_eq!(
-        crate::handlers::public::filter_eligible_model_rows(
+        crate::api::handlers::public::filter_eligible_model_rows(
             configured_rows.clone(),
             Some(&actual_auth),
             "openai:responses",
@@ -1263,7 +1263,7 @@ async fn run_versioned_codex_model_cards_frontdoor_scenario() {
         "stored Codex auth snapshot must preserve every authorized manual mapping"
     );
     assert!(
-        <AppState as crate::model_fetch::CodexCatalogRuntime>::read_codex_catalog_transport_snapshot(
+        <AppState as crate::providers::model_fetch::CodexCatalogRuntime>::read_codex_catalog_transport_snapshot(
             &state,
             PROVIDER_ID,
             CATALOG_ENDPOINT_ID,

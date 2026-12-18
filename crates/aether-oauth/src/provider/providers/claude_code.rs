@@ -1,8 +1,8 @@
 use super::generic::{template_for_provider_type, GenericProviderOAuthAdapter};
-use crate::core::{
+use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
+use crate::protocol::{
     generate_oauth_nonce, generate_pkce_verifier, pkce_s256, OAuthAuthorizeResponse,
 };
-use crate::network::{OAuthHttpExecutor, OAuthHttpRequest};
 use crate::provider::{
     ProviderOAuthAccount, ProviderOAuthAdapter, ProviderOAuthCapabilities,
     ProviderOAuthCookieAuthorizationInput, ProviderOAuthImportInput, ProviderOAuthProbeResult,

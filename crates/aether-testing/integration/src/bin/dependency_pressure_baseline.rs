@@ -3,17 +3,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aether_data::driver::postgres::{
+use aether_data_runtime::driver::postgres::{
     DatabaseRecordId, PostgresLeaseClaimOptions, PostgresLeaseClaimSpec, PostgresLeaseRunnerConfig,
     PostgresPoolConfig,
 };
-use aether_data::PostgresBackend;
+use aether_data_runtime::PostgresBackend;
 use aether_runtime_state::{
     RedisClientConfig, RedisConsumerGroup, RedisConsumerName, RedisKeyspace, RedisLockLease,
     RedisLockRunner, RedisLockRunnerConfig, RedisStreamName, RedisStreamReclaimConfig,
     RedisStreamRunner, RedisStreamRunnerConfig,
 };
-use aether_testkit::{init_test_runtime_for, ManagedPostgresServer, ManagedRedisServer};
+use aether_testing_harness::{init_test_runtime_for, ManagedPostgresServer, ManagedRedisServer};
 use futures_util::stream::{self, StreamExt};
 use serde::Serialize;
 
@@ -142,7 +142,7 @@ impl SummaryCollector {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -546,7 +546,7 @@ async fn benchmark_redis_stream_ack_into(
 }
 
 async fn benchmark_postgres_lease(
-    runner: &aether_data::driver::postgres::PostgresLeaseRunner,
+    runner: &aether_data_runtime::driver::postgres::PostgresLeaseRunner,
     config: &DependencyPressureBaselineConfig,
 ) -> Result<PostgresLeasePressureReport, Box<dyn std::error::Error>> {
     let spec = PostgresLeaseClaimSpec {
@@ -622,7 +622,7 @@ async fn benchmark_postgres_lease(
 }
 
 async fn record_postgres_lease_follow_up(
-    runner: &aether_data::driver::postgres::PostgresLeaseRunner,
+    runner: &aether_data_runtime::driver::postgres::PostgresLeaseRunner,
     spec: &PostgresLeaseClaimSpec,
     owner: &str,
     ids: &[DatabaseRecordId],

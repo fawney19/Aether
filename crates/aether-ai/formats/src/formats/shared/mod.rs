@@ -6,6 +6,7 @@ use std::fmt;
 /// a base64 field cannot trigger an unchecked allocation before parsing.
 pub(crate) const MAX_SYNC_REPORT_BODY_BYTES: usize = 64 * 1024 * 1024;
 
+pub mod canonical_stream;
 pub mod citations;
 pub mod error_body;
 pub mod family;
@@ -19,7 +20,6 @@ pub mod routing;
 pub mod sse;
 pub mod standard_matrix;
 pub mod standard_normalize;
-pub mod stream_core;
 pub mod stream_rewrite;
 pub mod sync_products;
 pub mod sync_to_stream;
@@ -54,8 +54,8 @@ pub(crate) fn decode_sync_report_body_base64(
     Ok(bytes)
 }
 
+pub use self::canonical_stream::{CanonicalStreamEvent, CanonicalStreamFrame};
 pub use self::sse::{encode_done_sse, encode_json_sse, map_claude_stop_reason};
-pub use self::stream_core::{CanonicalStreamEvent, CanonicalStreamFrame};
 pub use self::stream_rewrite::{
     maybe_build_ai_surface_stream_rewriter, resolve_finalize_stream_rewrite_mode,
     AiSurfaceStreamRewriter, FinalizeStreamRewriteMode,

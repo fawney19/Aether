@@ -4,7 +4,7 @@ import { authApi, type User } from '@/api/auth'
 import apiClient from '@/api/client'
 import { log } from '@/utils/logger'
 import { parseApiError } from '@/utils/errorParser'
-import { getErrorStatus } from '@/types/api-error'
+import { getErrorStatus } from '@/types/apiError'
 
 export const useAuthStore = defineStore('auth', () => {
   const CURRENT_USER_FAILURE_BACKOFF_MS = 15_000

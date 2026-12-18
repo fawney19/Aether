@@ -553,12 +553,12 @@ import ProcessingTierPricingSummary from './ProcessingTierPricingSummary.vue'
 import { sortResolutionEntries } from '@/utils/form'
 import { parseApiError } from '@/utils/errorParser'
 import { formatCompactNumber, formatTokens, formatDateOnly } from '@/utils/format'
-import { getGlobalModelRoutingPreview } from '@/api/global-models'
+import { getGlobalModelRoutingPreview } from '@/api/globalModels'
 
 // 使用外部类型定义
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import type { ModelProviderReference, TieredPricingConfig, PricingTier, ModelRoutingPreviewResponse } from '@/api/endpoints/types'
-import type { RoutingProviderInfo } from '@/api/global-models'
+import type { RoutingProviderInfo } from '@/api/globalModels'
 
 const props = withDefaults(defineProps<Props>(), {
   hasBlockingDialogOpen: false,

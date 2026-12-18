@@ -18,14 +18,14 @@ import { useI18n } from '@/i18n'
 
 import { Bot } from 'lucide-vue-next'
 import HealthMonitorSection from './HealthMonitorSection.vue'
-import type { HealthMonitorSectionData } from './health-monitor-utils'
+import type { HealthMonitorSectionData } from '../utils/healthMonitorUtils'
 import { getModelStatusMonitor, getPublicModelStatusMonitor } from '@/api/endpoints/health'
 import type { ModelStatusMonitor } from '@/api/endpoints/types'
 import {
   formatCompactNumber,
   type HealthMonitorDetailTarget,
   type HealthMonitorSectionSummary,
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 const props = withDefaults(defineProps<{
   title?: string

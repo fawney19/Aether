@@ -3,7 +3,8 @@ import { createApp, h, nextTick, ref, type App } from 'vue'
 import client from '@/api/client'
 import { getProvidersSummary, type ProviderWithEndpointsSummary } from '@/api/endpoints'
 import RoutingPriorityPolicyEditor from '../components/RoutingPriorityPolicyEditor.vue'
-import { createEmptyRoutingGroupConfig, getDefaultModelPolicy, type RoutingGroupConfig } from '../utils/routingPolicy'
+import type { RoutingGroupConfig } from '@/types/routing'
+import { createEmptyRoutingGroupConfig, getDefaultModelPolicy } from '../utils/routingPolicy'
 
 vi.mock('@/api/endpoints', () => ({ getProvidersSummary: vi.fn() }))
 vi.mock('@/api/client', () => ({ default: { get: vi.fn() } }))

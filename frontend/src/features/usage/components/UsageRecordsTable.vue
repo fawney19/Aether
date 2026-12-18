@@ -1,14 +1,17 @@
 <template>
   <TableCard
     :title="t('nav.usageRecords')"
-    class="relative"
+    title-nowrap
+    class="relative usage-records"
   >
     <template #actions>
       <!-- 时间范围筛选 -->
       <TimeRangePicker
         v-model="timeRangeModel"
         :show-granularity="false"
-        class="hidden shrink-0 md:flex"
+        :emit-on-mount="false"
+        class="hidden min-w-0 md:flex"
+        preset-trigger-class="!w-28"
       />
 
       <!-- 分隔线 -->
@@ -16,7 +19,7 @@
 
       <!-- 通用搜索 -->
       <div class="order-1 flex w-full items-center gap-2 md:order-none md:w-auto">
-        <div class="relative min-w-0 flex-1 md:w-48 md:flex-none">
+        <div class="relative min-w-0 flex-1 md:w-40 md:flex-none">
           <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground z-10 pointer-events-none" />
           <Input
             id="usage-records-search"
@@ -54,12 +57,26 @@
         />
       </Button>
 
-      <div class="order-3 grid w-full grid-cols-2 gap-2 md:hidden">
+      <button
+        v-if="modern"
+        type="button"
+        :aria-expanded="showMobileFilters"
+        class="order-2 flex min-h-8 w-full min-w-0 items-center justify-between gap-2 text-xs md:hidden"
+        @click="showMobileFilters = !showMobileFilters"
+      >
+        <span class="min-w-0 break-words text-left text-muted-foreground tabular-nums">{{ mobilePeriod }}</span>
+        <span class="inline-flex shrink-0 items-center gap-1 font-medium">
+          {{ showMobileFilters ? text('收起筛选', 'Hide filters') : text('筛选', 'Filters') }}
+          <ChevronDown :class="['h-3.5 w-3.5', { 'rotate-180': showMobileFilters }]" aria-hidden="true" />
+        </span>
+      </button>
+      <div v-show="!modern || showMobileFilters" class="order-3 grid w-full grid-cols-2 items-start gap-2 md:hidden">
         <!-- 时间范围筛选 -->
         <TimeRangePicker
           v-model="timeRangeModel"
           :show-granularity="false"
-          class="min-w-0"
+          :emit-on-mount="false"
+          class="col-span-2 min-w-0"
           preset-trigger-class="!w-full"
         />
 
@@ -98,22 +115,19 @@
         <!-- 提供商筛选（仅管理员可见） -->
         <Select
           v-if="isAdmin"
-          :model-value="filterProvider"
-          @update:model-value="$emit('update:filterProvider', $event)"
+          :model-value="providerSelection"
+          @update:model-value="selectProvider"
         >
           <SelectTrigger class="h-8 w-full min-w-0 text-xs border-border/60">
             <SelectValue :placeholder="t('nav.providers')" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">
-              {{ t('ui.allProviders') }}
-            </SelectItem>
             <SelectItem
-              v-for="provider in availableProviders"
-              :key="provider"
-              :value="provider"
+              v-for="option in providerFilterOptions"
+              :key="option.value"
+              :value="option.value"
             >
-              {{ provider }}
+              {{ option.label }}
             </SelectItem>
           </SelectContent>
         </Select>
@@ -171,10 +185,12 @@
         class="hidden md:block"
         :options="columnSelectOptions"
         :placeholder="t('ui.visibleColumns')"
-        trigger-class="w-40 h-8 text-xs border-border/60"
+        trigger-class="w-28 h-8 text-xs border-border/60"
         dropdown-min-width="14rem"
         :searchable="false"
-      />
+      >
+        <template #selection="{ count }">{{ text('显示列', 'Columns') }} · {{ count }}</template>
+      </MultiSelect>
 
       <!-- 分隔线 -->
       <div class="hidden sm:block h-4 w-px bg-border" />
@@ -208,19 +224,58 @@
       </Button>
     </template>
 
+    <div
+      v-if="modern || (timeRange.timezone && (timeRange.from || timeRange.start_date))"
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground sm:px-6"
+    >
+      <span v-if="modern" role="status" class="tabular-nums">
+        <template v-if="loadFailed">{{ text('匹配数不可用', 'Count unavailable') }}</template>
+        <template v-else-if="loading">{{ text('正在查询…', 'Loading…') }}</template>
+        <template v-else>
+          {{ pageFiltered ? text('服务端匹配', 'Server matches') : text('当前匹配', 'Matching') }}
+          <strong class="font-medium text-foreground">
+            {{ totalEstimated ? text('约 ', 'About ') : '' }}{{ totalRecords.toLocaleString() }}
+          </strong>
+          <span v-if="pageFiltered"> · {{ text('本页显示', 'Visible on page') }} {{ records.length }}</span>
+        </template>
+      </span>
+      <span v-if="timeRange.timezone">
+        {{ text('时区', 'Time zone') }} · {{ timeRange.timezone }}
+        <template v-if="timeRange.from && timeRange.to"> · {{ text('不含结束时刻', 'End time excluded') }}</template>
+      </span>
+    </div>
+    <div
+      v-if="loadFailed"
+      role="alert"
+      class="flex flex-wrap items-center justify-center gap-3 px-4 py-10 text-sm"
+    >
+      <span>{{ text('请求记录加载失败，已保留当前筛选条件。', 'Could not load requests. Your filters are unchanged.') }}</span>
+      <Button variant="outline" size="sm" @click="emit('refresh')">{{ text('重试', 'Retry') }}</Button>
+    </div>
+    <div v-else-if="loading && !records.length" role="status" class="py-12 text-center text-sm text-muted-foreground">
+      {{ text('正在加载请求记录…', 'Loading requests…') }}
+    </div>
+    <template v-else>
+    <div v-if="pageFiltered" class="border-b px-4 py-2 text-xs text-muted-foreground" role="status">
+      {{ text('部分条件仅筛选当前页。翻页仍按服务端返回的记录总数计算。', 'Some filters apply to this page only. The pager counts all matching server records.') }}
+    </div>
+    <div v-if="totalEstimated && !modern" role="status" class="px-4 pb-2 text-xs text-muted-foreground">
+      {{ text('分页中的记录总数为估算值。', 'The total in the pager is an estimate.') }}
+    </div>
     <!-- 移动端卡片视图 -->
     <div class="md:hidden">
       <div
         v-if="records.length === 0"
         class="text-center py-12 text-muted-foreground"
       >
-        {{ t('ui.noRequestRecords') }}
+        {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
       </div>
       <UsageRecordMobileCard
         v-for="record in records"
         v-else
         :key="record.id"
         :record="record"
+        :timezone="timeRange.timezone"
         :is-admin="isAdmin"
         :show-actual-cost="showActualCost"
         @show-detail="emit('showDetail', $event)"
@@ -384,15 +439,15 @@
             class="h-12 font-semibold w-[16%]"
             column-key="provider"
             :sortable="false"
-            :filter-active="filterProvider !== '__all__'"
+            :filter-active="providerSelection !== '__all__'"
             :filter-title="t('ui.filterProvider')"
             filter-content-class="w-48 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
           >
             {{ t('nav.providers') }} <template #filter="{ close }">
               <TableFilterMenu
-                :model-value="filterProvider"
+                :model-value="providerSelection"
                 :options="providerFilterOptions"
-                @update:model-value="$emit('update:filterProvider', $event)"
+                @update:model-value="selectProvider"
                 @select="close"
               />
             </template>
@@ -423,10 +478,10 @@
             :sortable="false"
             align="center"
             :filter-active="filterStatus !== '__all__'"
-            :filter-title="t('ui.filterType')"
+            :filter-title="t('ui.typeStatus')"
             filter-content-class="w-44 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
           >
-            {{ t('ui.typeba40014') }} <template #filter="{ close }">
+            {{ t('ui.typeStatus') }} <template #filter="{ close }">
               <TableFilterMenu
                 :model-value="filterStatus"
                 :options="statusFilterOptions"
@@ -451,7 +506,12 @@
             v-if="isColumnVisible('performance')"
             class="h-12 font-semibold w-[9%] text-right"
           >
-            <div class="flex flex-col items-end text-[11px] leading-3">
+            <span
+              v-if="modern"
+              class="text-xs leading-4"
+              :title="[t('ui.endToEnd'), t('ui.firstTokenTotalTime'), t('ui.outputSpeed')].join(' · ')"
+            >{{ t('ui.durationSpeedf3ebf76') }}</span>
+            <div v-else class="flex flex-col items-end text-[11px] leading-3">
               <span class="whitespace-nowrap">{{ t('ui.endToEnd') }}</span>
               <span class="whitespace-nowrap">{{ t('ui.firstTokenTotalTime') }}</span>
               <span class="text-muted-foreground font-normal">{{ t('ui.outputSpeed') }}</span>
@@ -495,7 +555,7 @@
             :colspan="visibleColumnCount"
             class="text-center py-12 text-muted-foreground"
           >
-            {{ t('ui.noRequestRecords') }}
+            {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
           </TableCell>
         </TableRow>
         <TableRow
@@ -503,6 +563,8 @@
           v-else
           :key="record.id"
           :class="isAdmin ? 'cursor-pointer border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]' : 'border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]'"
+          :tabindex="isAdmin ? 0 : undefined"
+          @keydown.enter.self="isAdmin && emit('showDetail', record.id)"
           @mousedown="handleRowMouseDown($event, record.id)"
           @click="handleRowClick($event, record.id)"
         >
@@ -512,10 +574,10 @@
           >
             <div class="flex flex-col gap-0.5 leading-tight">
               <span class="text-xs text-foreground tabular-nums whitespace-nowrap">
-                {{ formatRecordTime(record.created_at) }}
+                {{ formatRecordTime(record.created_at, timeRange.timezone) }}
               </span>
               <span class="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
-                {{ formatRecordDate(record.created_at) }}
+                {{ formatRecordDate(record.created_at, timeRange.timezone) }}
               </span>
             </div>
           </TableCell>
@@ -658,7 +720,7 @@
               variant="destructive"
               class="whitespace-nowrap"
             >
-              {{ t('ui.failed28384d7') }}
+              {{ t('ui.failed28384d7') }} {{ recordFailureCode(record) }}
             </Badge>
             <Badge
               v-else-if="getDisplayStatus(record) === 'pending'"
@@ -839,11 +901,12 @@
         </TableRow>
       </TableBody>
     </Table>
+    </template>
 
     <!-- 分页控件 -->
     <template #pagination>
       <Pagination
-        v-if="totalRecords > 0"
+        v-if="totalRecords > 0 && !loadFailed"
         :current="currentPage"
         :total="totalRecords"
         :page-size="pageSize"
@@ -858,6 +921,8 @@
 
 <script setup lang="ts">
 import { useI18n } from '@/i18n'
+import { useRecordStatusOptions } from '../composables/useRecordStatusOptions'
+import { useOverviewI18n } from '@/composables/reporting/useOverviewI18n'
 
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
@@ -881,18 +946,20 @@ import {
   SortableTableHead,
   TableFilterMenu,
 } from '@/components/ui'
-import { Ban, EyeOff, RefreshCcw, Search, ShieldCheck, Shuffle } from 'lucide-vue-next'
+import { zonedInput } from '@/utils/dateRange'
+import { Ban, ChevronDown, EyeOff, RefreshCcw, Search, ShieldCheck, Shuffle } from 'lucide-vue-next'
 import { formatTokens } from '@/utils/format'
 import {
   formatOutputRate,
-} from '../performance'
+} from '../utils/performance'
 import {
   isUsageRecordFailed,
   isUsageWebSocket,
 } from '../utils/status'
+import { useConsolePage } from '@/composables/useConsolePage'
 import { useRowClick } from '@/composables/useRowClick'
 import { useDarkMode } from '@/composables/useDarkMode'
-import { API_FORMAT_ORDER, formatApiFormat } from '@/api/endpoints/types/api-format'
+import { API_FORMAT_ORDER, formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { formatClientFamily } from '@/features/usage/utils/clientFamily'
 import { formatUsageWebSocketTransportTitle as getWebSocketTransportTitle } from '../utils/websocketTransport'
 import {
@@ -902,6 +969,7 @@ import {
   getUpstreamStream,
   formatRecordDate,
   formatRecordTime,
+  recordFailureCode,
   getRecordEffectiveInputTokens,
   getRecordCacheReadTokens,
   getRecordCacheCreationTokens,
@@ -919,7 +987,8 @@ import {
   getApiFormatTooltip,
   getModelTooltip,
 } from '../utils/usageRecordDisplay'
-import type { DateRangeParams, UsageRecord } from '../types'
+import type { DateRangeParams } from '@/types/dateRange'
+import type { UsageRecord } from '../types'
 import { MultiSelect, TimeRangePicker } from '@/components/common'
 import type { MultiSelectOption } from '@/components/common/MultiSelect.vue'
 import ElapsedTimeText from './ElapsedTimeText.vue'
@@ -968,6 +1037,9 @@ const props = defineProps<{
   isAdmin: boolean
   showActualCost: boolean
   loading: boolean
+  loadFailed?: boolean
+  totalEstimated?: boolean
+  pageFiltered?: boolean
   // 时间范围
   timeRange: DateRangeParams
   // 筛选
@@ -975,6 +1047,7 @@ const props = defineProps<{
   filterUser: string
   filterModel: string
   filterProvider: string
+  providerIdentity?: string
   filterApiFormat: string
   filterStatus: string
   filterClientFamily: string
@@ -1011,6 +1084,25 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { t: text } = useOverviewI18n()
+const { modern } = useConsolePage()
+const showMobileFilters = ref(false)
+const mobilePeriod = computed(() => {
+  const { from, to, start_date: start, end_date: end, timezone, preset } = props.timeRange
+  if (from && to && timezone) {
+    const label = (date: string) => zonedInput(date, timezone).replace('T', ' ')
+    return label(from) + ' – ' + label(to)
+  }
+  if (start && end) return start === end ? start : start + ' – ' + end
+  switch (preset) {
+    case 'today': return t('ui.today')
+    case 'yesterday': return t('ui.yesterday')
+    case 'last7days': return t('ui.last7Days')
+    case 'last30days': return t('ui.last30Days')
+    case 'last90days': return t('ui.last90Days')
+    default: return t('ui.timeRange')
+  }
+})
 
 const USAGE_RECORD_COLUMN_OPTIONS: UsageRecordColumnOption[] = [
   { id: 'time', get label() { return t('ui.time') } },
@@ -1136,8 +1228,14 @@ const modelFilterOptions = computed<FilterOption[]>(() => [
   })),
 ])
 
+const byId = '__by_provider_id__'
+const providerSelection = computed(() => props.providerIdentity ? byId : props.filterProvider)
+function selectProvider(value: string) {
+  if (value !== byId) emit('update:filterProvider', value)
+}
 const providerFilterOptions = computed<FilterOption[]>(() => [
   { value: '__all__', get label() { return t('ui.allProviders') } },
+  ...(props.providerIdentity ? [{ value: byId, label: props.providerIdentity }] : []),
   ...props.availableProviders.map((provider) => ({
     value: provider,
     label: provider,
@@ -1167,19 +1265,7 @@ const apiFormatFilterOptions = computed<FilterOption[]>(() => [
   })),
 ])
 
-const statusFilterOptions: FilterOption[] = [
-  { value: '__all__', get label() { return t('ui.allTypes') } },
-  { value: 'stream', get label() { return t('ui.httpStreaming') } },
-  { value: 'standard', get label() { return t('ui.httpStandard') } },
-  { value: 'websocket', label: 'WebSocket (WS)' },
-  { value: 'active', get label() { return t('ui.activee85e590') } },
-  { value: 'failed', get label() { return t('ui.failed28384d7') } },
-  { value: 'cancelled', get label() { return t('ui.canceled') } },
-  { value: 'has_retry', get label() { return t('ui.retried') } },
-  { value: 'has_fallback', get label() { return t('ui.failedOver') } },
-  // 与"发生转移"区分：候选在调度阶段就被排除，请求从未发出（无上游报错）
-  { value: 'has_skipped_candidate', label: '有候选被调度跳过' },
-]
+const statusFilterOptions: FilterOption[] = useRecordStatusOptions()
 
 const timeRangeModel = computed({
   get: () => props.timeRange,

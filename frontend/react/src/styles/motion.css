@@ -1,0 +1,287 @@
+/* Apply to the shell, portalled controls and the React islands in the legacy outlet. */
+@scope (html[data-console="react"], .react-view) to (#gateway-page, #gateway-tools) {
+  .reading {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+    overflow-wrap: anywhere;
+  }
+  .reading-value {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+    user-select: none;
+  }
+  .digit-window {
+    display: inline-block;
+    vertical-align: top;
+    overflow: clip;
+  }
+  .digit-window > span {
+    position: relative;
+    display: inline-block;
+  }
+  .digit-window > span[data-previous]::before {
+    content: attr(data-previous);
+    position: absolute;
+    inset-inline: 0;
+    top: calc(-100% * var(--from));
+  }
+  .action {
+    position: relative;
+    flex-shrink: 0;
+    isolation: isolate;
+    transition:
+      background-color var(--t-press) var(--ease),
+      color var(--t-press) ease,
+      transform var(--t-select) var(--ease-out),
+      border-color var(--t-press) ease,
+      box-shadow var(--t-select) var(--ease);
+  }
+  .action-content {
+    display: inline-flex;
+    gap: inherit;
+    min-width: 0;
+    justify-content: inherit;
+    align-items: center;
+    transition: opacity var(--t-press);
+  }
+  .action-busy {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+  .action-busy + .action-content {
+    opacity: 0;
+  }
+  .action.primary,
+  .action.secondary {
+    box-shadow:
+      inset 0 1px 0 #ffffff15,
+      0 1px 2px #0000000a;
+  }
+  .action.primary {
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--on-action) 5%, transparent),
+      transparent 85%
+    );
+    box-shadow: var(--action-shadow);
+  }
+  .action.primary:not(:disabled, [data-pending]):hover {
+    box-shadow:
+      inset 0 1px 0 #ffffff21,
+      0 2px 3px #0000000d,
+      0 4px 8px -4px #00000033;
+  }
+  .action:is(.primary, .secondary):is([data-pressed], :active):not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: inset 0 1px 2px #0001;
+    transition-duration: calc(var(--t-press) * 0.55);
+  }
+  .action-content > svg:last-child,
+  .minor-link > svg,
+  .tools-icon > svg {
+    transition: transform var(--t-panel) var(--ease-out);
+  }
+  .action:is([data-hovered], [data-focus-visible]) .lucide-arrow-right:last-child {
+    transform: translateX(3px);
+  }
+  .action:is([data-hovered], [data-focus-visible]) .lucide-arrow-up-right,
+  .minor-link:hover > svg {
+    transform: translate(2px, -2px);
+  }
+  .tools-icon:is([data-hovered], [data-focus-visible]) > .lucide-refresh-cw:not(.loader) {
+    transform: rotate(55deg);
+  }
+  .tools-icon:active > svg {
+    transform: scale(0.89);
+  }
+  .tools-icon.copy-value[data-done] {
+    color: var(--ok);
+    background: color-mix(in srgb, currentColor 9%, transparent);
+  }
+  .copy-value svg {
+    animation: mark-in var(--t-panel) var(--ease-out);
+  }
+  .copy-value[data-done] path,
+  .option[aria-selected='true'] > svg path {
+    stroke-dasharray: 24;
+    animation: tick-in var(--t-panel) var(--ease);
+  }
+  .switch[data-selected].reduce-motion-switch :is(.switch-thumb, .switch__control) {
+    transition: none;
+  }
+  .switch-thumb {
+    box-shadow:
+      0 1px 3px #0002,
+      0 0 0 0.5px #0001;
+    transition:
+      inset-inline-start var(--t-panel) var(--ease-out),
+      transform var(--t-press) var(--ease-out),
+      background-color var(--t-select);
+  }
+  .switch[data-pressed] .switch-thumb {
+    transform: scale(1.19, 0.94);
+  }
+  .segments {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+  .segment-indicator {
+    box-shadow:
+      0 1px 2px #00000012,
+      0 0 0 0.5px #00000008;
+  }
+  .segment:is([aria-pressed='true'], [data-selected]) {
+    color: var(--ink);
+  }
+  .segment-text {
+    transition: transform var(--t-select) var(--ease);
+  }
+  .segment:active .segment-text {
+    transform: scale(0.96);
+  }
+  .panel,
+  .tool-pop,
+  .popup {
+    box-shadow:
+      var(--shadow),
+      inset 0 1px 0 #ffffff09;
+  }
+  .overlay[data-entering] .panel > :is(.panel-note, .panel-actions) {
+    animation: content-in var(--t-panel) var(--ease-out) calc(var(--t-press) * 0.38) backwards;
+  }
+  .rail-nav a[aria-current] .nav-mark::before {
+    animation: vista-in calc(var(--t-scene) * 1.3) var(--ease-out) backwards;
+  }
+  .screen.stack > :is(.stat-strip, .react-card, .page-title, .usage-strip),
+  .page-title.illustrated > .page-heading,
+  .studio > .studio-grid {
+    animation: content-in var(--t-scene) var(--ease-out) backwards;
+  }
+  .screen.stack .stat-strip > div {
+    animation: content-in var(--t-scene) var(--ease-out) backwards;
+  }
+  .screen.stack .stat-strip > div:nth-child(2) {
+    animation-delay: calc(var(--t-select) * 0.18);
+  }
+  .screen.stack .stat-strip > div:nth-child(3) {
+    animation-delay: calc(var(--t-select) * 0.36);
+  }
+  .screen.stack .stat-strip > div:nth-child(4) {
+    animation-delay: calc(var(--t-select) * 0.54);
+  }
+  .screen.stack .stat-strip > div:nth-child(5) {
+    animation-delay: calc(var(--t-select) * 0.72);
+  }
+  .screen.stack .stat-strip > div:nth-child(6) {
+    animation-delay: calc(var(--t-select) * 0.9);
+  }
+  .empty-mark {
+    display: grid;
+    width: 100px;
+    height: 68px;
+    place-items: center;
+    color: var(--ink);
+    isolation: isolate;
+    margin-bottom: 5px;
+    animation: content-in var(--t-scene) var(--ease);
+  }
+  .empty-mark > span,
+  .empty-mark::before,
+  .empty-mark::after {
+    grid-area: 1/1;
+    border-radius: var(--r-panel);
+    width: 54px;
+    height: 56px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow:
+      0 1px 3px #00000007,
+      0 8px 18px -12px #0003;
+  }
+  .empty-mark::before,
+  .empty-mark::after {
+    content: '';
+    z-index: -1;
+    transform: translate(var(--side), 5px) rotate(var(--tilt));
+    background: repeating-linear-gradient(130deg, transparent 0 4px, var(--line) 4px 5px), var(--surface);
+    animation: fan-out var(--t-scene) var(--ease-out) calc(var(--t-press) * 0.7) backwards;
+    transition: transform var(--t-panel) var(--ease-out);
+  }
+  .empty-mark::before {
+    --side: -19px;
+    --tilt: -12deg;
+  }
+  .empty-mark::after {
+    --side: 19px;
+    --tilt: 12deg;
+  }
+  .empty-mark > span {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(155deg, var(--surface) 42%, var(--soft));
+  }
+  .empty-mark[data-error] {
+    color: var(--error);
+  }
+  .empty-mark[data-error]::before,
+  .empty-mark[data-error]::after {
+    display: none;
+  }
+  @keyframes fan-out {
+    from {
+      transform: translateY(2px);
+    }
+  }
+  @media (hover: hover) {
+    :is(.setup-prompt, .empty-providers):has(.actions:hover, button:hover) .empty-mark::before,
+    :is(.setup-prompt, .empty-providers):has(.actions:hover, button:hover) .empty-mark::after {
+      transform: translate(calc(var(--side) * 1.26), 4px) rotate(calc(var(--tilt) * 1.24));
+    }
+  }
+  @keyframes content-in {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes mark-in {
+    from {
+      opacity: 0;
+      transform: scale(0.82);
+    }
+  }
+  @keyframes tick-in {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes vista-in {
+    from {
+      transform: scale(1.14) translateX(3%);
+    }
+  }
+}
+
+/* A React portal may be a descendant of #gateway-page, outside the shell's @scope. */
+html[data-console][data-reduced='true'] :is(.react-view, .popup, .tool-pop, .overlay, .toast, .hint),
+html[data-console][data-reduced='true'] :is(.react-view, .popup, .tool-pop, .overlay, .toast, .hint) *,
+html[data-console][data-reduced='true']
+  :is(.react-view, .popup, .tool-pop, .overlay, .toast, .hint)
+  *::before,
+html[data-console][data-reduced='true']
+  :is(.react-view, .popup, .tool-pop, .overlay, .toast, .hint)
+  *::after {
+  animation-delay: 0s !important;
+  transition-delay: 0s !important;
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

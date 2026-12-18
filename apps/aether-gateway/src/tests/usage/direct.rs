@@ -897,7 +897,7 @@ fn provider_plugin_test_and_public_requests_use_same_target() {
         "provider_plugin_test_and_public_requests_use_same_target",
         32 * 1024 * 1024,
         || async {
-            use crate::constants::{
+            use crate::api::constants::{
                 GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
                 TRUSTED_ADMIN_USER_ROLE_HEADER,
             };
@@ -918,7 +918,7 @@ fn provider_plugin_test_and_public_requests_use_same_target() {
             };
             let (upstream_url, upstream_handle) = start_server(make_target("upstream")).await;
             let (plugin_url, plugin_handle) = start_server(make_target("plugin")).await;
-            let _host = crate::provider_plugin::test_host(
+            let _host = crate::providers::plugins::test_host(
                 &url::Url::parse(&plugin_url).unwrap(),
                 "test-plugin",
             )
@@ -947,7 +947,9 @@ fn provider_plugin_test_and_public_requests_use_same_target() {
                 Arc::new(InMemoryUsageReadRepository::default()),
                 DEVELOPMENT_ENCRYPTION_KEY,
             );
-            let gateway_state = crate::AppState::new().unwrap().with_data_state_for_tests(data);
+            let gateway_state = crate::AppState::new()
+                .unwrap()
+                .with_data_state_for_tests(data);
             let (gateway_url, gateway_handle) =
                 start_server(build_router_with_state(gateway_state)).await;
             let client = reqwest::Client::new();

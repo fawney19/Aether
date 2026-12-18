@@ -4,12 +4,7 @@ use crate::repository::billing::MAX_USAGE_POLICY_TOTAL_RULES;
 
 const MAX_USAGE_POLICY_LEDGER_ID_BYTES: usize = 128;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct UsagePolicyRequestWindow {
-    pub starts_at_unix_secs: u64,
-    pub ends_at_unix_secs: u64,
-    pub limit_requests: u64,
-}
+pub use aether_admission::plans::UsagePolicyRequestWindow;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReserveUsagePolicyRequestInput {
@@ -132,13 +127,7 @@ pub struct StoredUsagePolicyRequestAdmission {
     pub released_at_unix_secs: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct UsagePolicyCostWindow {
-    pub window_id: String,
-    pub starts_at_unix_secs: u64,
-    pub ends_at_unix_secs: u64,
-    pub limit_cost_units: u64,
-}
+pub use aether_admission::plans::UsagePolicyCostWindow;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ReserveUsagePolicyCostInput {
@@ -447,71 +436,45 @@ pub trait SettlementRepository: SettlementWriteRepository + Send + Sync {}
 
 impl<T> SettlementRepository for T where T: SettlementWriteRepository + Send + Sync {}
 
-pub const SETTLEMENT_EPSILON_USD: f64 = 0.000_000_01;
-
-#[derive(Debug, Clone, Copy)]
-pub struct WalletDebitPlan {
-    pub recharge_deduction: f64,
-    pub gift_deduction: f64,
-    pub recharge_overdraft: f64,
-}
-
-impl WalletDebitPlan {
-    pub fn after_balances(self, recharge_balance: f64, gift_balance: f64) -> (f64, f64) {
-        (
-            recharge_balance - self.recharge_deduction - self.recharge_overdraft,
-            gift_balance - self.gift_deduction,
-        )
+impl StoredUsageSettlement {
+    pub fn for_request(
+        request_id: String,
+        billing_status: String,
+        finalized_at_unix_secs: Option<u64>,
+    ) -> Self {
+        Self {
+            request_id,
+            billing_status,
+            finalized_at_unix_secs,
+            wallet_id: None,
+            wallet_balance_before: None,
+            wallet_balance_after: None,
+            wallet_recharge_balance_before: None,
+            wallet_recharge_balance_after: None,
+            wallet_gift_balance_before: None,
+            wallet_gift_balance_after: None,
+            provider_monthly_used_usd: None,
+        }
     }
-}
 
-pub fn finite_wallet_available_usd(recharge_balance: f64, gift_balance: f64) -> f64 {
-    recharge_balance.max(0.0) + gift_balance.max(0.0)
-}
-
-/// Reject corrupted or overflowing financial values before usage settlement mutates a wallet.
-/// Recharge balances may legitimately be negative after an admitted request settles, but gift
-/// balances and cumulative consumption may not be negative. Derived totals must remain finite so
-/// persisted `NaN`/infinity values cannot turn a finite wallet into an implicit unlimited wallet.
-pub fn validate_wallet_settlement_values(
-    recharge_balance: f64,
-    gift_balance: f64,
-    total_consumed: f64,
-    additional_consumed: f64,
-) -> Result<(), crate::DataLayerError> {
-    let balance_total = recharge_balance + gift_balance;
-    let consumed_after = total_consumed + additional_consumed;
-    if !recharge_balance.is_finite()
-        || !gift_balance.is_finite()
-        || gift_balance < 0.0
-        || !balance_total.is_finite()
-        || !total_consumed.is_finite()
-        || total_consumed < 0.0
-        || !additional_consumed.is_finite()
-        || additional_consumed < 0.0
-        || !consumed_after.is_finite()
-    {
-        return Err(crate::DataLayerError::UnexpectedValue(
-            "wallet financial state is invalid for usage settlement".to_string(),
-        ));
-    }
-    Ok(())
-}
-
-pub fn plan_finite_wallet_debit(
-    recharge_balance: f64,
-    gift_balance: f64,
-    requested_usd: f64,
-) -> WalletDebitPlan {
-    let requested_usd = requested_usd.max(0.0);
-    let recharge_deduction = recharge_balance.max(0.0).min(requested_usd);
-    let after_recharge_remaining = (requested_usd - recharge_deduction).max(0.0);
-    let gift_deduction = gift_balance.max(0.0).min(after_recharge_remaining);
-    let recharge_overdraft = (after_recharge_remaining - gift_deduction).max(0.0);
-    WalletDebitPlan {
-        recharge_deduction,
-        gift_deduction,
-        recharge_overdraft,
+    pub fn record_wallet(
+        &mut self,
+        id: String,
+        change: &aether_wallet::WalletChange,
+    ) -> Result<(), crate::DataLayerError> {
+        let total = |wallet: aether_wallet::WalletBalance| {
+            wallet
+                .total()
+                .map_err(|error| crate::DataLayerError::UnexpectedValue(error.to_string()))
+        };
+        self.wallet_balance_before = Some(total(change.before)?.as_f64());
+        self.wallet_balance_after = Some(total(change.after)?.as_f64());
+        self.wallet_recharge_balance_before = Some(change.before.recharge.as_f64());
+        self.wallet_recharge_balance_after = Some(change.after.recharge.as_f64());
+        self.wallet_gift_balance_before = Some(change.before.gift.as_f64());
+        self.wallet_gift_balance_after = Some(change.after.gift.as_f64());
+        self.wallet_id = Some(id);
+        Ok(())
     }
 }
 
@@ -531,11 +494,11 @@ pub fn settlement_billable_cost_usd(input: &UsageSettlementInput) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::super::validate_wallet_settlement_values;
     use super::{
-        settlement_billable_cost_usd, validate_wallet_settlement_values,
-        ReconcileUsagePolicyCostInput, ReserveUsagePolicyCostInput, ReserveUsagePolicyRequestInput,
-        UsagePolicyCostReservationState, UsagePolicyCostWindow, UsagePolicyRequestWindow,
-        UsageSettlementInput,
+        settlement_billable_cost_usd, ReconcileUsagePolicyCostInput, ReserveUsagePolicyCostInput,
+        ReserveUsagePolicyRequestInput, UsagePolicyCostReservationState, UsagePolicyCostWindow,
+        UsagePolicyRequestWindow, UsageSettlementInput,
     };
 
     #[test]

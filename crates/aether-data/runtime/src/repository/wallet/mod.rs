@@ -1,5 +1,7 @@
 mod memory;
 
+#[cfg(feature = "postgres")]
+pub use aether_data_adapters_postgres::SqlxWalletRepository;
 pub use aether_data_contracts::repository::wallet::{
     canonicalize_payment_method, canonicalize_wallet_refund_fields,
     payment_order_is_uncertain_wallet_checkout_placeholder,
@@ -45,6 +47,4 @@ pub use aether_data_contracts::repository::wallet::{
     WalletReadRepository, WalletReadSeed, WalletReadSnapshot, WalletRepository,
     WalletWriteRepository, WALLET_RECHARGE_CHECKOUT_CLAIM_LEASE_SECS,
 };
-#[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxWalletRepository;
 pub use memory::InMemoryWalletRepository;

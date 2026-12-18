@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use aether_gateway::build_router_with_state;
 use aether_gateway::testkit::{build_openai_chat_pressure_state, OpenAiChatPressureStateConfig};
-use aether_testkit::{
+use aether_testing_harness::{
     fetch_prometheus_samples, run_http_load_probe, run_multi_url_http_load_probe,
     HttpLoadProbeConfig, HttpLoadProbeResponseMode, HttpLoadProbeResult,
     MultiUrlHttpLoadProbeResult, PrometheusSample, SpawnedServer,

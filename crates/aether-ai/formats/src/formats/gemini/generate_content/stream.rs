@@ -5,9 +5,9 @@ use serde_json::{json, Map, Value};
 use crate::formats::gemini::generate_content::response::{
     gemini_candidate_grounding, gemini_grounding_citations,
 };
+use crate::formats::shared::canonical_stream::common::*;
 use crate::formats::shared::response::{build_generated_tool_call_id, canonicalize_tool_arguments};
 use crate::formats::shared::sse::encode_json_sse;
-use crate::formats::shared::stream_core::common::*;
 use crate::formats::shared::AiSurfaceFinalizeError;
 
 #[derive(Default)]

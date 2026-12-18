@@ -163,7 +163,7 @@ import { ref, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import { Badge, Button, Input, Label } from '@/components/ui'
 import Drawer from '@/components/ui/drawer/Drawer.vue'
-import type { AdminGlobalRefund } from '@/api/admin-wallets'
+import type { AdminGlobalRefund } from '@/api/adminWallets'
 import {
   formatWalletCurrency as formatCurrency,
   ownerDisplayName,

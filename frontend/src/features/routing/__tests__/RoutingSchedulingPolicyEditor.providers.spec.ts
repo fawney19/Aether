@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { getProvidersSummary, type ProviderWithEndpointsSummary } from '@/api/endpoints'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import RoutingSchedulingPolicyEditor from '../components/RoutingSchedulingPolicyEditor.vue'
+import type { RoutingGroupConfig } from '@/types/routing'
 import {
   createEmptyRoutingGroupConfig,
   getModelPolicy,
-  type RoutingGroupConfig,
 } from '../utils/routingPolicy'
 import { createSchedulingPolicy, writeSchedulingPolicies } from '../utils/schedulingPolicies'
 

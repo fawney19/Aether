@@ -41,14 +41,15 @@ fn auth_email_storage_key_digest_for_tests(domain: &str, parts: &[&str]) -> Stri
 impl AppState {
     pub(crate) fn with_internal_gateway_auth_secret_for_tests(mut self, secret: &str) -> Self {
         self.internal_gateway_auth = Arc::new(
-            crate::internal_gateway_auth::InternalGatewayAuthConfig::with_secret_for_tests(secret),
+            crate::identity::internal_gateway_auth::InternalGatewayAuthConfig::with_secret_for_tests(secret),
         );
         self
     }
 
     pub(crate) fn without_internal_gateway_for_tests(mut self) -> Self {
-        self.internal_gateway_auth =
-            Arc::new(crate::internal_gateway_auth::InternalGatewayAuthConfig::disabled_for_tests());
+        self.internal_gateway_auth = Arc::new(
+            crate::identity::internal_gateway_auth::InternalGatewayAuthConfig::disabled_for_tests(),
+        );
         self
     }
 
@@ -100,9 +101,13 @@ impl AppState {
         instance_id: &str,
         relay_base_url: Option<&str>,
     ) -> Self {
-        self.tunnel = crate::tunnel::EmbeddedTunnelState::with_data_and_directory(
+        self.tunnel = crate::infrastructure::tunnel::EmbeddedTunnelState::with_data_and_directory(
             Arc::clone(&self.data),
-            crate::tunnel::TunnelAttachmentDirectory::for_tests(instance_id, relay_base_url, 90),
+            crate::infrastructure::tunnel::TunnelAttachmentDirectory::for_tests(
+                instance_id,
+                relay_base_url,
+                90,
+            ),
         );
         self
     }
@@ -113,11 +118,16 @@ impl AppState {
         relay_base_url: Option<&str>,
         relay_auth_secret: &str,
     ) -> Self {
-        self.tunnel = crate::tunnel::EmbeddedTunnelState::with_data_and_directory_for_tests(
-            Arc::clone(&self.data),
-            crate::tunnel::TunnelAttachmentDirectory::for_tests(instance_id, relay_base_url, 90),
-            relay_auth_secret,
-        );
+        self.tunnel =
+            crate::infrastructure::tunnel::EmbeddedTunnelState::with_data_and_directory_for_tests(
+                Arc::clone(&self.data),
+                crate::infrastructure::tunnel::TunnelAttachmentDirectory::for_tests(
+                    instance_id,
+                    relay_base_url,
+                    90,
+                ),
+                relay_auth_secret,
+            );
         self
     }
 
@@ -129,7 +139,7 @@ impl AppState {
         relay_auth_secret: &str,
     ) -> Self {
         self.tunnel =
-            crate::tunnel::EmbeddedTunnelState::with_data_identity_runtime_state_and_relay_secret_for_tests(
+            crate::infrastructure::tunnel::EmbeddedTunnelState::with_data_identity_runtime_state_and_relay_secret_for_tests(
                 Arc::clone(&self.data),
                 instance_id,
                 relay_base_url,
@@ -204,7 +214,9 @@ impl AppState {
 
     pub(crate) fn with_request_audit_data_readers_for_tests(
         mut self,
-        auth_api_key_repository: Arc<dyn aether_data::repository::auth::AuthApiKeyReadRepository>,
+        auth_api_key_repository: Arc<
+            dyn aether_data_runtime::repository::auth::AuthApiKeyReadRepository,
+        >,
         request_candidate_repository: Arc<dyn RequestCandidateReadRepository>,
         provider_catalog_repository: Arc<dyn ProviderCatalogReadRepository>,
         usage_repository: Arc<dyn UsageReadRepository>,
@@ -222,7 +234,7 @@ impl AppState {
 
     pub(crate) fn with_auth_api_key_data_reader_for_tests(
         mut self,
-        repository: Arc<dyn aether_data::repository::auth::AuthApiKeyReadRepository>,
+        repository: Arc<dyn aether_data_runtime::repository::auth::AuthApiKeyReadRepository>,
     ) -> Self {
         self.replace_data_state(Arc::new(
             GatewayDataState::with_auth_api_key_reader_for_tests(repository),
@@ -251,7 +263,7 @@ impl AppState {
 
     pub(crate) fn with_user_data_reader_for_tests(
         mut self,
-        repository: Arc<dyn aether_data::repository::users::UserReadRepository>,
+        repository: Arc<dyn aether_data_runtime::repository::users::UserReadRepository>,
     ) -> Self {
         self.replace_data_state(Arc::new(GatewayDataState::with_user_reader_for_tests(
             repository,
@@ -307,11 +319,13 @@ impl AppState {
         nonce: &str,
         payload: serde_json::Value,
     ) -> Self {
-        let key = aether_data::repository::provider_oauth::provider_oauth_state_storage_key(nonce);
+        let key = aether_data_runtime::repository::provider_oauth::provider_oauth_state_storage_key(
+            nonce,
+        );
         let plaintext = payload.to_string();
         let purpose = format!("provider-oauth-state:{key}");
         let sealed =
-            crate::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
+            crate::api::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
                 .expect("test provider OAuth state should seal");
         let store = self
             .provider_oauth_state_store
@@ -324,7 +338,7 @@ impl AppState {
             &key,
             sealed,
             Some(Duration::from_secs(
-                aether_data::repository::provider_oauth::PROVIDER_OAUTH_STATE_TTL_SECS,
+                aether_data_runtime::repository::provider_oauth::PROVIDER_OAUTH_STATE_TTL_SECS,
             )),
         );
         self
@@ -350,16 +364,16 @@ impl AppState {
                 .or_insert_with(|| json!("management-token-123"));
         }
         let key =
-            aether_data::repository::provider_oauth::provider_oauth_device_session_storage_key(
+            aether_data_runtime::repository::provider_oauth::provider_oauth_device_session_storage_key(
                 session_id,
             );
         let plaintext = payload.to_string();
         let purpose =
-            aether_data::repository::provider_oauth::provider_oauth_device_session_secret_purpose(
+            aether_data_runtime::repository::provider_oauth::provider_oauth_device_session_secret_purpose(
                 session_id,
             );
         let sealed =
-            crate::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
+            crate::api::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
                 .expect("test provider OAuth device session should seal");
         let store = self
             .provider_oauth_device_session_store
@@ -379,14 +393,16 @@ impl AppState {
         payload: serde_json::Value,
     ) -> Self {
         let key =
-            aether_data::repository::provider_oauth::provider_oauth_batch_task_storage_key(task_id);
+            aether_data_runtime::repository::provider_oauth::provider_oauth_batch_task_storage_key(
+                task_id,
+            );
         let plaintext = payload.to_string();
         let purpose =
-            aether_data::repository::provider_oauth::provider_oauth_batch_task_secret_purpose(
+            aether_data_runtime::repository::provider_oauth::provider_oauth_batch_task_secret_purpose(
                 task_id,
             );
         let sealed =
-            crate::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
+            crate::api::handlers::shared::seal_runtime_secret_payload(&self, &purpose, &plaintext)
                 .expect("test provider OAuth batch task should seal");
         let store = self
             .provider_oauth_batch_task_store
@@ -399,7 +415,7 @@ impl AppState {
             &key,
             sealed,
             Some(Duration::from_secs(
-                aether_data::repository::provider_oauth::PROVIDER_OAUTH_BATCH_TASK_TTL_SECS,
+                aether_data_runtime::repository::provider_oauth::PROVIDER_OAUTH_BATCH_TASK_TTL_SECS,
             )),
         );
         self
@@ -407,14 +423,14 @@ impl AppState {
 
     pub(crate) fn with_auth_session_for_tests(
         self,
-        session: crate::data::state::StoredUserSessionRecord,
+        session: crate::data::repositories::StoredUserSessionRecord,
     ) -> Self {
         self.with_auth_sessions_for_tests([session])
     }
 
     pub(crate) fn with_auth_sessions_for_tests<I>(mut self, sessions: I) -> Self
     where
-        I: IntoIterator<Item = crate::data::state::StoredUserSessionRecord>,
+        I: IntoIterator<Item = crate::data::repositories::StoredUserSessionRecord>,
     {
         let store = self
             .auth_session_store
@@ -429,7 +445,7 @@ impl AppState {
 
     pub(crate) fn with_auth_users_for_tests<I>(mut self, users: I) -> Self
     where
-        I: IntoIterator<Item = aether_data::repository::users::StoredUserAuthRecord>,
+        I: IntoIterator<Item = aether_data_runtime::repository::users::StoredUserAuthRecord>,
     {
         let store = self
             .auth_user_store
@@ -459,7 +475,7 @@ impl AppState {
 
     pub(crate) fn with_auth_wallets_for_tests<I>(mut self, wallets: I) -> Self
     where
-        I: IntoIterator<Item = aether_data::repository::wallet::StoredWalletSnapshot>,
+        I: IntoIterator<Item = aether_data_runtime::repository::wallet::StoredWalletSnapshot>,
     {
         let store = self
             .auth_wallet_store

@@ -10,7 +10,9 @@ pub fn quantize_value(value: f64, precision: u32) -> f64 {
 }
 
 pub fn quantize_cost(value: f64) -> f64 {
-    quantize_value(value, BILLING_STORAGE_PRECISION)
+    crate::Usd::from_storage(value)
+        .map(crate::Usd::as_f64)
+        .unwrap_or(value)
 }
 
 pub fn quantize_display(value: f64) -> f64 {

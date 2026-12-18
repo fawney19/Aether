@@ -1185,80 +1185,19 @@ WHERE id = $1
         }
     }
 
+    fn daily_quota_includes_user_preferences(&self) -> bool {
+        true
+    }
+
     async fn find_user_daily_quota_availability(
         &self,
         user_id: &str,
     ) -> Result<Option<UserDailyQuotaAvailabilityRecord>, DataLayerError> {
-        let rows = sqlx::query(
-            r#"
-SELECT
-    user_plan_entitlements.id,
-    user_plan_entitlements.entitlements_snapshot
-FROM user_plan_entitlements
-WHERE user_plan_entitlements.user_id = $1
-    AND user_plan_entitlements.status = 'active'
-    AND user_plan_entitlements.starts_at <= NOW()
-    AND user_plan_entitlements.expires_at > NOW()
-ORDER BY user_plan_entitlements.expires_at ASC,
-                 user_plan_entitlements.created_at ASC,
-                 user_plan_entitlements.id ASC
-            "#,
-        )
-        .bind(user_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_postgres_err()?;
-        let now = chrono::Utc::now();
-        let mut grants = Vec::new();
-        for row in rows {
-            let entitlement_id: String = row.try_get("id").map_postgres_err()?;
-            let entitlements: serde_json::Value =
-                row.try_get("entitlements_snapshot").map_postgres_err()?;
-            grants.extend(daily_quota_grants_from_entitlement(
-                &entitlement_id,
-                &entitlements,
-                now,
-            )?);
-        }
-
-        let mut total_quota_usd = 0.0;
-        let mut used_usd = 0.0;
-        let mut remaining_usd = 0.0;
-        let allow_wallet_overage = sqlx::query_scalar::<_, bool>(
-            "SELECT allow_wallet_overage FROM user_preferences WHERE user_id = $1",
-        )
-        .bind(user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_postgres_err()?
-        .unwrap_or(false);
-        for grant in &grants {
-            let used = sqlx::query_scalar::<_, Option<f64>>(
-                r#"
-SELECT CAST(COALESCE(SUM(amount_usd), 0) AS DOUBLE PRECISION)
-FROM entitlement_usage_ledgers
-WHERE user_entitlement_id = $1
-  AND usage_date = $2
-                "#,
-            )
-            .bind(&grant.entitlement_id)
-            .bind(&grant.usage_date)
-            .fetch_one(&self.pool)
-            .await
-            .map_postgres_err()?
-            .unwrap_or(0.0);
-            total_quota_usd += grant.daily_quota_usd;
-            used_usd += used.min(grant.daily_quota_usd).max(0.0);
-            remaining_usd += (grant.daily_quota_usd - used).max(0.0);
-        }
-        let has_active_daily_quota = !grants.is_empty();
-        Ok(Some(UserDailyQuotaAvailabilityRecord {
-            has_active_daily_quota,
-            total_quota_usd,
-            used_usd,
-            remaining_usd,
-            allow_wallet_overage: has_active_daily_quota && allow_wallet_overage,
-        }))
+        let mut connection = self.pool.acquire().await.map_postgres_err()?;
+        crate::daily_quota::DailyQuota::read(&mut connection, user_id)
+            .await?
+            .availability()
+            .map(Some)
     }
 }
 
@@ -1330,59 +1269,6 @@ fn map_row(row: &sqlx::postgres::PgRow) -> Result<StoredBillingModelContext, Dat
 
 fn read_count(row: sqlx::postgres::PgRow) -> Result<u64, DataLayerError> {
     Ok(row.try_get::<i64, _>("total").map_postgres_err()?.max(0) as u64)
-}
-
-#[derive(Debug)]
-struct DailyQuotaGrant {
-    entitlement_id: String,
-    daily_quota_usd: f64,
-    usage_date: String,
-}
-
-fn daily_quota_usage_date(
-    reset_timezone: Option<&str>,
-    now: chrono::DateTime<chrono::Utc>,
-) -> Result<String, DataLayerError> {
-    let timezone = reset_timezone
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or("Asia/Shanghai")
-        .parse::<chrono_tz::Tz>()
-        .map_err(|err| DataLayerError::InvalidInput(format!("invalid reset_timezone: {err}")))?;
-    Ok(now.with_timezone(&timezone).date_naive().to_string())
-}
-
-fn daily_quota_grants_from_entitlement(
-    entitlement_id: &str,
-    entitlements: &serde_json::Value,
-    now: chrono::DateTime<chrono::Utc>,
-) -> Result<Vec<DailyQuotaGrant>, DataLayerError> {
-    let mut grants = Vec::new();
-    let Some(items) = entitlements.as_array() else {
-        return Ok(grants);
-    };
-    for item in items {
-        if item.get("type").and_then(serde_json::Value::as_str) != Some("daily_quota") {
-            continue;
-        }
-        let daily_quota_usd = item
-            .get("daily_quota_usd")
-            .and_then(serde_json::Value::as_f64)
-            .unwrap_or(0.0);
-        if !daily_quota_usd.is_finite() || daily_quota_usd <= 0.0 {
-            continue;
-        }
-        grants.push(DailyQuotaGrant {
-            entitlement_id: entitlement_id.to_string(),
-            daily_quota_usd,
-            usage_date: daily_quota_usage_date(
-                item.get("reset_timezone")
-                    .and_then(serde_json::Value::as_str),
-                now,
-            )?,
-        });
-    }
-    Ok(grants)
 }
 
 fn map_payment_gateway_config_row(

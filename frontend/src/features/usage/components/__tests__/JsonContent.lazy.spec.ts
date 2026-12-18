@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, shallowRef, type App } from 'vue'
-import JsonContent from '../RequestDetailDrawer/JsonContent.vue'
+import JsonContent from '../request-detail-drawer/JsonContent.vue'
 import JsonContentPanel from '../JsonContentPanel.vue'
-import { JSON_PAGE_SIZE, JSON_SCROLL_CHUNK_SIZE, JSON_TEXT_CHUNK_SIZE } from '../../utils/json-viewer'
+import { JSON_PAGE_SIZE, JSON_SCROLL_CHUNK_SIZE, JSON_TEXT_CHUNK_SIZE } from '../../utils/jsonViewer'
 
 const mountedApps: Array<{ app: App, root: HTMLElement }> = []
 afterEach(() => {

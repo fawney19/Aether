@@ -43,7 +43,7 @@ import {
   formatTimelineTooltip,
   getTimelineColor,
   type HealthTimelineTooltipMetrics
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 const props = withDefaults(defineProps<{
   timeline?: string[] | null

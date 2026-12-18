@@ -1,3 +1,6 @@
+mod execution_runtime_contract;
+pub(crate) mod support;
+
 pub(super) use std::convert::Infallible;
 pub(super) use std::sync::{Arc, Mutex};
 
@@ -21,16 +24,20 @@ mod proxy;
 mod usage;
 mod video;
 
-pub(super) use super::async_task::VideoTaskTruthSourceMode;
-pub(super) use super::constants::*;
-pub(super) use super::fallback_metrics::{GatewayFallbackMetricKind, GatewayFallbackReason};
-pub(super) use super::rate_limit::FrontdoorUserRpmConfig;
-pub(super) use super::router::{attach_static_frontend, build_router, build_router_with_state};
-pub(super) use super::state::{AppState, FrontdoorCorsConfig};
-pub(super) use super::usage::UsageRuntimeConfig;
+pub(super) use crate::admission::rate_limit::FrontdoorUserRpmConfig;
+pub(super) use crate::api::constants::*;
+pub(super) use crate::api::router::{
+    attach_static_frontend, build_router, build_router_with_state,
+};
+pub(super) use crate::background::async_task::VideoTaskTruthSourceMode;
+pub(super) use crate::observability::fallback_metrics::{
+    GatewayFallbackMetricKind, GatewayFallbackReason,
+};
+pub(super) use crate::state::{AppState, FrontdoorCorsConfig};
+pub(super) use crate::usage::UsageRuntimeConfig;
 
 pub(super) async fn start_server(app: Router) -> (String, tokio::task::JoinHandle<()>) {
-    let listener = crate::test_support::bind_loopback_listener()
+    let listener = crate::tests::support::bind_loopback_listener()
         .await
         .expect("listener should bind");
     let addr = listener.local_addr().expect("local addr should resolve");

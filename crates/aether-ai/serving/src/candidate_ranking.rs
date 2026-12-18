@@ -1,4 +1,4 @@
-use aether_scheduler_core::{
+use aether_scheduling_selection::{
     apply_scheduler_candidate_ranking, requested_capability_priority_for_candidate,
     SchedulerMinimalCandidateSelectionCandidate, SchedulerPriorityMode, SchedulerRankableCandidate,
     SchedulerRankingContext, SchedulerRankingMode, SchedulerRankingOutcome,
@@ -163,7 +163,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_scheduler_core::{SchedulerPriorityMode, SchedulerRankingMode};
+    use aether_scheduling_selection::{SchedulerPriorityMode, SchedulerRankingMode};
     use std::sync::Mutex;
 
     #[derive(Debug, Clone, PartialEq, Eq)]

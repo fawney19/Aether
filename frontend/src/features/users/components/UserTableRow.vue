@@ -73,7 +73,7 @@ import UserActionButtons from './UserActionButtons.vue'
 import UserIdentityCell from './UserIdentityCell.vue'
 import UserStatusBadges from './UserStatusBadges.vue'
 import UserWalletSummary from './UserWalletSummary.vue'
-import type { UserManagementRow } from './user-management-types'
+import type { UserManagementRow } from '../types'
 
 defineProps<{
   row: UserManagementRow

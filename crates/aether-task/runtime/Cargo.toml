@@ -7,8 +7,8 @@ repository.workspace = true
 description = "Shared async task runtime primitives for Aether services"
 
 [dependencies]
-aether-task-core.workspace = true
-aether-runtime.workspace = true
+aether-runtime-base.workspace = true
+aether-task-contracts.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

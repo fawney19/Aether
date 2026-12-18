@@ -7,7 +7,7 @@ use aether_contracts::tunnel::{
     TUNNEL_RELAY_AUTH_SENDER_HEADER, TUNNEL_RELAY_AUTH_SIGNATURE_HEADER,
     TUNNEL_RELAY_AUTH_TIMESTAMP_HEADER, TUNNEL_RELAY_OWNER_INSTANCE_HEADER,
 };
-use aether_data::repository::proxy_nodes::ProxyNodeReadRepository;
+use aether_data_runtime::repository::proxy_nodes::ProxyNodeReadRepository;
 use axum::body::Body;
 use axum::routing::{any, post};
 use axum::{extract::Request, Json, Router};

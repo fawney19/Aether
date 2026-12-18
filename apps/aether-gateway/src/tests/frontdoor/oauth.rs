@@ -2,10 +2,10 @@ use crate::tests::{
     any, build_router, build_router_with_state, start_server, AppState, Arc, Body, Mutex, Request,
     Router, StatusCode,
 };
-use aether_data::repository::oauth_providers::{
+use aether_data_runtime::repository::oauth_providers::{
     InMemoryOAuthProviderRepository, StoredOAuthProviderConfig,
 };
-use aether_data::repository::users::{
+use aether_data_runtime::repository::users::{
     InMemoryUserReadRepository, StoredUserAuthRecord, StoredUserSessionRecord,
 };
 use aether_runtime_state::{MemoryRuntimeStateConfig, RuntimeState};
@@ -338,22 +338,22 @@ async fn gateway_rejects_oauth_callback_without_browser_binding_without_consumin
         .with_runtime_state(runtime_state);
 
     let binding_hash = format!("{:x}", Sha256::digest(b"correct-cookie"));
-    let missing_cookie_state = crate::oauth::StoredIdentityOAuthState::login(
+    let missing_cookie_state = crate::providers::oauth::StoredIdentityOAuthState::login(
         "linuxdo",
         "device-csrf-test",
         Some("pkce-verifier".to_string()),
         Some(binding_hash.clone()),
     );
-    let wrong_cookie_state = crate::oauth::StoredIdentityOAuthState::login(
+    let wrong_cookie_state = crate::providers::oauth::StoredIdentityOAuthState::login(
         "linuxdo",
         "device-csrf-test",
         Some("pkce-verifier".to_string()),
         Some(binding_hash),
     );
-    crate::oauth::save_identity_oauth_state(&state, &missing_cookie_state)
+    crate::providers::oauth::save_identity_oauth_state(&state, &missing_cookie_state)
         .await
         .expect("missing-cookie state should save");
-    crate::oauth::save_identity_oauth_state(&state, &wrong_cookie_state)
+    crate::providers::oauth::save_identity_oauth_state(&state, &wrong_cookie_state)
         .await
         .expect("wrong-cookie state should save");
 
@@ -409,7 +409,9 @@ async fn gateway_rejects_oauth_callback_without_browser_binding_without_consumin
 
     for state_nonce in [&missing_cookie_state.nonce, &wrong_cookie_state.nonce] {
         assert!(state
-            .runtime_kv_get(&crate::oauth::identity_oauth_state_storage_key(state_nonce))
+            .runtime_kv_get(&crate::providers::oauth::identity_oauth_state_storage_key(
+                state_nonce
+            ))
             .await
             .expect("OAuth state lookup should succeed")
             .is_some());
@@ -431,7 +433,9 @@ async fn gateway_rejects_oauth_callback_without_browser_binding_without_consumin
             .expect("denied callback should redirect");
         assert!(location.contains("authorization_denied"));
         assert!(state
-            .runtime_kv_get(&crate::oauth::identity_oauth_state_storage_key(state_nonce))
+            .runtime_kv_get(&crate::providers::oauth::identity_oauth_state_storage_key(
+                state_nonce
+            ))
             .await
             .expect("OAuth state lookup should succeed")
             .is_none());
@@ -851,21 +855,22 @@ async fn gateway_oauth_bind_token_returns_authorize_url_and_stores_bound_browser
     assert_eq!(cookie_name, oauth_login_cookie_name(&state_nonce));
 
     let raw_state = state
-        .runtime_kv_get(&crate::oauth::identity_oauth_state_storage_key(
+        .runtime_kv_get(&crate::providers::oauth::identity_oauth_state_storage_key(
             &state_nonce,
         ))
         .await
         .expect("OAuth state lookup should succeed")
         .expect("OAuth bind state should be stored");
-    assert!(crate::handlers::shared::runtime_secret_payload_is_sealed(
-        &raw_state
-    ));
+    assert!(crate::api::handlers::shared::runtime_secret_payload_is_sealed(&raw_state));
     assert!(!raw_state.contains("pkce_verifier"));
-    let stored = crate::oauth::load_identity_oauth_state(&state, &state_nonce)
+    let stored = crate::providers::oauth::load_identity_oauth_state(&state, &state_nonce)
         .await
         .expect("OAuth state lookup should succeed")
         .expect("OAuth state should decrypt");
-    assert_eq!(stored.mode, crate::oauth::IdentityOAuthStateMode::Bind);
+    assert_eq!(
+        stored.mode,
+        crate::providers::oauth::IdentityOAuthStateMode::Bind
+    );
     assert_eq!(stored.provider_type, "linuxdo");
     assert_eq!(stored.client_device_id, device_id);
     assert_eq!(stored.bind_user_id.as_deref(), Some(user.id.as_str()));

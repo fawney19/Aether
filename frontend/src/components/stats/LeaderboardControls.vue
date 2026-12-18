@@ -40,7 +40,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui'
-import type { DateRangeParams } from '@/features/usage/types'
+import type { DateRangeParams } from '@/types/dateRange'
 
 type LeaderboardMetric = 'requests' | 'tokens' | 'cost'
 type LeaderboardTimeRangePreset = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'last90days' | 'custom'

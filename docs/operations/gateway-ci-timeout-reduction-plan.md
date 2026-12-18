@@ -63,7 +63,9 @@ Workflow 级（72-76 行）：`CARGO_INCREMENTAL=0`、`CARGO_PROFILE_DEV_DEBUG=0
 - 编译 : 执行 ≈ **57:43**（快样本）～ **49:51**（慢样本）。
 - 合并 `--lib --bins` 为一条命令**不能**省掉普通库与 `cfg(test)` 测试库的两种构建。
 
-### 2.3 测试规模（静态统计）
+### 2.3 测试规模（迁移前静态统计）
+
+下表保留采样时的路径与数量，用于理解当时的 CI 耗时。当前目录见[代码目录与改动入口](../code-layout.md)。网关模块内的测试已按功能迁到同名目录下，架构约束作为独立集成测试运行。
 
 范围：`apps/aether-gateway`。
 
@@ -84,7 +86,7 @@ Workflow 级（72-76 行）：`CARGO_INCREMENTAL=0`、`CARGO_PROFILE_DEV_DEBUG=0
 
 ### 2.4 编译为何是单点瓶颈
 
-- `apps/aether-gateway/src/lib.rs:235-236` 把整棵 `tests/` 树挂进**同一个** lib test binary。
+- `apps/aether-gateway/src/lib.rs` 把整棵 `tests/` 树挂进**同一个** lib test binary。
 - `src/tests/` 约 130 个文件、17 万行；连同业务代码，单 rustc 调用编译约 53 万行。
 - 历史记录（`openai-responses-websocket-plan.md`）：单进程 rustc 峰值约 **7GB**，极端时 RSS 8.9GB 并触发 `oom_kill`；`-j` / `--test-threads` **不影响**该单进程峰值。
 - 对照实验：临时裁掉无关测试模块后，编译可降至约 3 分钟内且零 OOM——证明“编译面”而非“并行度”是主因。
@@ -210,7 +212,7 @@ Workflow 级（72-76 行）：`CARGO_INCREMENTAL=0`、`CARGO_PROFILE_DEV_DEBUG=0
 ```sh
 # 测试属性数量（lib 树 / bins）
 rg -c '#\[(tokio::)?test\]' apps/aether-gateway/src -g '*.rs' | awk -F: '{s+=$2} END {print s}'
-rg -c '#\[(tokio::)?test\]' apps/aether-gateway/src/main.rs apps/aether-gateway/src/bin -g '*.rs'
+rg -c '#\[(tokio::)?test\]' apps/aether-gateway/src/bootstrap apps/aether-gateway/src/bin -g '*.rs'
 
 # 架构守卫规模（迁移后）
 rg -c '#\[(tokio::)?test\]' apps/aether-gateway/tests/architecture -g '*.rs'

@@ -60,7 +60,7 @@ import { useI18n } from '@/i18n'
 import { computed, ref } from 'vue'
 import { Check, Copy, Maximize2, Minimize2 } from 'lucide-vue-next'
 import { useClipboard } from '@/composables/useClipboard'
-import JsonContent from './RequestDetailDrawer/JsonContent.vue'
+import JsonContent from './request-detail-drawer/JsonContent.vue'
 
 type JsonValue = Record<string, unknown> | unknown[] | string | number | boolean | null | undefined
 

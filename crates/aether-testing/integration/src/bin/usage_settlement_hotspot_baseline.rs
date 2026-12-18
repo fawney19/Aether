@@ -4,14 +4,18 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use aether_data::repository::settlement::SqlxSettlementRepository;
-use aether_data::repository::usage::SqlxUsageReadRepository;
 use aether_data_contracts::repository::settlement::{
-    SettlementWriteRepository, UsageSettlementInput,
+    SettlementWriteRepository, StoredUsageSettlement, UsageSettlementInput,
 };
-use aether_testkit::{
+use aether_data_contracts::repository::usage::StoredRequestUsageAudit;
+use aether_data_contracts::DataLayerError;
+use aether_data_runtime::repository::settlement::SqlxSettlementRepository;
+use aether_data_runtime::repository::usage::SqlxUsageReadRepository;
+use aether_testing_harness::{
     init_test_runtime_for, prepare_aether_postgres_schema, ManagedPostgresServer,
 };
+use aether_usage_runtime::{settle_usage_if_needed, UsageSettlementWriter};
+use async_trait::async_trait;
 use serde::Serialize;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Row};
@@ -33,6 +37,7 @@ struct Config {
     monitor_interval: Duration,
     output_path: Option<PathBuf>,
     postgres_url: Option<String>,
+    via_runtime: bool,
 }
 
 impl Default for Config {
@@ -46,6 +51,7 @@ impl Default for Config {
             monitor_interval: Duration::from_millis(100),
             output_path: None,
             postgres_url: None,
+            via_runtime: false,
         }
     }
 }
@@ -76,6 +82,7 @@ struct ReportConfig {
     flush_interval_ms: u64,
     monitor_interval_ms: u64,
     managed_postgres: bool,
+    via_runtime: bool,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -110,6 +117,7 @@ struct LockMonitorReport {
     max_lock_waiters: i64,
     max_usage_update_waiters: i64,
     max_wallet_update_waiters: i64,
+    max_wallet_row_waiters: i64,
     max_provider_update_waiters: i64,
     max_oldest_lock_wait_ms: i64,
 }
@@ -119,12 +127,13 @@ struct LockSample {
     lock_waiters: i64,
     usage_update_waiters: i64,
     wallet_update_waiters: i64,
+    wallet_row_waiters: i64,
     provider_update_waiters: i64,
     oldest_lock_wait_ms: i64,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -157,6 +166,18 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     seed_settlement_rows(&pool, config.requests).await?;
 
     let usage_repository = SqlxUsageReadRepository::new(pool.clone());
+    // All rows have the same model, subject and price. Read the template before
+    // timing so the runtime path receives a stored row just as it does on upsert.
+    let template = if config.via_runtime {
+        Some(
+            usage_repository
+                .find_by_request_id_shallow(&settlement_input(0).request_id)
+                .await?
+                .ok_or_else(|| std::io::Error::other("missing seeded settlement usage"))?,
+        )
+    } else {
+        None
+    };
     let settlement_repository = SqlxSettlementRepository::new(pool.clone());
     let stop = Arc::new(AtomicBool::new(false));
     let flush_report = Arc::new(Mutex::new(FlushReport::default()));
@@ -177,8 +198,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let started_at = Instant::now();
-    let load_result =
-        run_settlement_load(settlement_repository, config.requests, config.concurrency).await;
+    let load_result = run_settlement_load(
+        settlement_repository,
+        config.requests,
+        config.concurrency,
+        template,
+    )
+    .await;
     wait_for_outbox_drain(&pool, &usage_repository, config.flush_batch_size).await?;
     let duration_ms = started_at.elapsed().as_millis() as u64;
 
@@ -221,6 +247,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             flush_interval_ms: config.flush_interval.as_millis() as u64,
             monitor_interval_ms: config.monitor_interval.as_millis() as u64,
             managed_postgres,
+            via_runtime: config.via_runtime,
         },
         duration_ms,
         throughput_rps,
@@ -248,6 +275,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(path, format!("{raw}\n"))?;
     }
     if report.failed_requests != 0
+        || report.completed_requests != config.requests
+        || report.counters.usage_rows != config.requests as i64
+        || report.counters.provider_monthly_outbox_rows != config.requests as i64
+        || report.counters.outbox_processed_rows != config.requests as i64
         || report.counters.settled_usage_rows != config.requests as i64
         || report.counters.settlement_snapshot_rows != config.requests as i64
         || report.counters.outbox_pending_rows != 0
@@ -275,10 +306,36 @@ struct LoadResult {
     latencies: Arc<Mutex<Vec<u64>>>,
 }
 
+struct RuntimeWriter(SqlxSettlementRepository);
+
+#[async_trait]
+impl UsageSettlementWriter for RuntimeWriter {
+    fn has_usage_settlement_writer(&self) -> bool {
+        true
+    }
+
+    async fn settle_usage(
+        &self,
+        input: UsageSettlementInput,
+    ) -> Result<Option<StoredUsageSettlement>, DataLayerError> {
+        let receipt = self.0.settle_usage(input).await?;
+        if receipt
+            .as_ref()
+            .is_none_or(|row| row.billing_status != "settled")
+        {
+            return Err(DataLayerError::UnexpectedValue(
+                "missing settled receipt".into(),
+            ));
+        }
+        Ok(receipt)
+    }
+}
+
 async fn run_settlement_load(
     repository: SqlxSettlementRepository,
     requests: usize,
     concurrency: usize,
+    template: Option<StoredRequestUsageAudit>,
 ) -> LoadResult {
     let next = Arc::new(AtomicUsize::new(0));
     let completed = Arc::new(AtomicUsize::new(0));
@@ -287,7 +344,8 @@ async fn run_settlement_load(
     let mut tasks = tokio::task::JoinSet::new();
 
     for _ in 0..concurrency {
-        let repository = repository.clone();
+        let writer = RuntimeWriter(repository.clone());
+        let mut usage = template.clone();
         let next = Arc::clone(&next);
         let completed = Arc::clone(&completed);
         let failed = Arc::clone(&failed);
@@ -299,17 +357,22 @@ async fn run_settlement_load(
                     break;
                 }
                 let started_at = Instant::now();
-                let result = repository.settle_usage(settlement_input(index)).await;
+                let input = settlement_input(index);
+                let success = if let Some(row) = usage.as_mut() {
+                    row.id = format!("settlement-usage-{index:08}");
+                    row.request_id = input.request_id;
+                    row.finalized_at_unix_secs = input.finalized_at_unix_secs;
+                    settle_usage_if_needed(&writer, row).await.is_ok()
+                } else {
+                    matches!(writer.0.settle_usage(input).await, Ok(Some(receipt)) if receipt.billing_status == "settled")
+                };
                 latencies
                     .lock()
                     .await
                     .push(started_at.elapsed().as_millis() as u64);
                 completed.fetch_add(1, Ordering::AcqRel);
-                match result {
-                    Ok(Some(settlement)) if settlement.billing_status == "settled" => {}
-                    _ => {
-                        failed.fetch_add(1, Ordering::AcqRel);
-                    }
+                if !success {
+                    failed.fetch_add(1, Ordering::AcqRel);
                 }
             }
         });
@@ -334,7 +397,7 @@ fn spawn_flush_loop(
     report: Arc<Mutex<FlushReport>>,
     batch_size: usize,
     interval: Duration,
-) -> tokio::task::JoinHandle<Result<(), aether_data::DataLayerError>> {
+) -> tokio::task::JoinHandle<Result<(), aether_data_runtime::DataLayerError>> {
     tokio::spawn(async move {
         while !stop.load(Ordering::Acquire) {
             let summary = repository.flush_usage_counter_deltas(batch_size).await?;
@@ -370,6 +433,8 @@ fn spawn_lock_monitor(
             report.max_usage_update_waiters = report
                 .max_usage_update_waiters
                 .max(sample.usage_update_waiters);
+            report.max_wallet_row_waiters =
+                report.max_wallet_row_waiters.max(sample.wallet_row_waiters);
             report.max_wallet_update_waiters = report
                 .max_wallet_update_waiters
                 .max(sample.wallet_update_waiters);
@@ -544,6 +609,9 @@ SELECT
     WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE wallets%'
   )::BIGINT AS wallet_update_waiters,
   COUNT(*) FILTER (
+    WHERE wait_event_type = 'Lock' AND query ILIKE '%FROM wallets%FOR UPDATE%'
+  )::BIGINT AS wallet_row_waiters,
+  COUNT(*) FILTER (
     WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE providers%'
   )::BIGINT AS provider_update_waiters,
   COALESCE(
@@ -561,6 +629,7 @@ WHERE datname = current_database()
         lock_waiters: row.try_get("lock_waiters")?,
         usage_update_waiters: row.try_get("usage_update_waiters")?,
         wallet_update_waiters: row.try_get("wallet_update_waiters")?,
+        wallet_row_waiters: row.try_get("wallet_row_waiters")?,
         provider_update_waiters: row.try_get("provider_update_waiters")?,
         oldest_lock_wait_ms: row.try_get("oldest_lock_wait_ms")?,
     })
@@ -658,6 +727,7 @@ fn parse_args(args: Vec<String>) -> Result<Config, Box<dyn std::error::Error>> {
     let mut iter = args.into_iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
+            "--via-runtime" => config.via_runtime = true,
             "--requests" => config.requests = next_value(&mut iter, "--requests")?.parse()?,
             "--concurrency" => {
                 config.concurrency = next_value(&mut iter, "--concurrency")?.parse()?
@@ -720,6 +790,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin usage_settlement_hotspot_baseline -- [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_settlement_hotspot.json]"
+        "usage: cargo run -p aether-testing-integration --bin usage_settlement_hotspot_baseline -- [--via-runtime] [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_settlement_hotspot.json]"
     );
 }

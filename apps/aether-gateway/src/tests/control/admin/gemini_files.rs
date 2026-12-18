@@ -1,12 +1,12 @@
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::gemini_file_mappings::{
-    GeminiFileMappingReadRepository, InMemoryGeminiFileMappingRepository,
-};
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::gemini_file_mappings::{
+    GeminiFileMappingReadRepository, InMemoryGeminiFileMappingRepository,
+};
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use axum::body::{to_bytes, Body};
 use axum::routing::any;
 use axum::{extract::Request, Json, Router};
@@ -19,7 +19,7 @@ use super::super::{
     build_router_with_state, build_state_with_execution_runtime_override, sample_provider,
     start_server,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRACE_ID_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -252,7 +252,7 @@ async fn gateway_uploads_admin_gemini_file_locally_with_trusted_admin_principal(
         .post(format!(
             "{gateway_url}/api/admin/gemini-files/upload?key_ids=key-gemini-admin-ok,key-gemini-admin-fail"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

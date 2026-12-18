@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use aether_data::repository::usage::SqlxUsageReadRepository;
 use aether_data_contracts::repository::usage::UpsertUsageRecord;
-use aether_testkit::{
+use aether_data_runtime::repository::usage::SqlxUsageReadRepository;
+use aether_testing_harness::{
     init_test_runtime_for, prepare_aether_postgres_schema, ManagedPostgresServer,
 };
 use serde::Serialize;
@@ -117,7 +117,7 @@ struct LockSample {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -309,7 +309,7 @@ fn spawn_flush_loop(
     report: Arc<Mutex<FlushReport>>,
     batch_size: usize,
     interval: Duration,
-) -> tokio::task::JoinHandle<Result<(), aether_data::DataLayerError>> {
+) -> tokio::task::JoinHandle<Result<(), aether_data_runtime::DataLayerError>> {
     tokio::spawn(async move {
         while !stop.load(Ordering::Acquire) {
             let summary = repository.flush_usage_counter_deltas(batch_size).await?;
@@ -686,6 +686,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin usage_counter_hotspot_baseline -- [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_counter_hotspot.json]"
+        "usage: cargo run -p aether-testing-integration --bin usage_counter_hotspot_baseline -- [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_counter_hotspot.json]"
     );
 }

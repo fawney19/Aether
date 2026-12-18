@@ -224,7 +224,7 @@ import { useI18n } from '@/i18n'
 import { ref, watch, onUnmounted, computed } from 'vue'
 import { Card, Button, Input, Badge } from '@/components/ui'
 import { Plus, Trash2, GitMerge, RefreshCw, ChevronRight, Save, AlertCircle, Link } from 'lucide-vue-next'
-import { updateGlobalModel, getGlobalModel, getGlobalModelRoutingPreview } from '@/api/global-models'
+import { updateGlobalModel, getGlobalModel, getGlobalModelRoutingPreview } from '@/api/globalModels'
 import type { ModelRoutingPreviewResponse } from '@/api/endpoints/types'
 import { log } from '@/utils/logger'
 import { useToast } from '@/composables/useToast'
@@ -235,7 +235,7 @@ import {
   getCompiledModelMappingRegex,
   validateModelMappingPattern,
   type ValidationResult,
-} from '@/features/models/utils/model-mapping-regex'
+} from '@/features/models/utils/modelMappingRegex'
 
 const props = defineProps<{
   globalModelId: string

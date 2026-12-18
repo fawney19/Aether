@@ -440,7 +440,7 @@ pub fn request_path_implies_stream_request(path: &str) -> bool {
     path.ends_with(":streamGenerateContent")
 }
 
-pub use aether_api_metadata::{
+pub use aether_ai_metadata::{
     sanitize_request_path, sanitize_request_path_and_query, sanitize_request_query_string,
 };
 

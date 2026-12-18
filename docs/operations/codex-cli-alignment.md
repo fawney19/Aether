@@ -34,7 +34,7 @@ Apps 文件上传属于 CLI 的 ChatGPT Apps 专用路径，普通自定义 API 
 
 ```bash
 cargo fmt --all -- --check
-RUST_MIN_STACK=16777216 cargo test --locked -p aether-ai-formats -p aether-oauth -p aether-model-fetch -p aether-provider-transport -p aether-usage-runtime --lib -- --test-threads=1
+RUST_MIN_STACK=16777216 cargo test --locked -p aether-ai-formats -p aether-oauth -p aether-provider-models -p aether-provider-transport -p aether-usage-runtime --lib -- --test-threads=1
 RUST_MIN_STACK=16777216 cargo test --locked -p aether-gateway --lib -- --test-threads=1
 RUST_MIN_STACK=16777216 cargo test --locked -p aether-gateway --bins
 RUST_MIN_STACK=16777216 cargo test --locked -p aether-gateway --test admin_unsigned_identity_headers --test architecture_guard

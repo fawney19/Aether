@@ -20,7 +20,7 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
     for path in [
         "apps/aether-gateway/src/usage/mod.rs",
         "apps/aether-gateway/src/usage/worker.rs",
-        "apps/aether-gateway/src/async_task/runtime.rs",
+        "apps/aether-gateway/src/background/async_task/runtime.rs",
     ] {
         let source = read_workspace_file(path);
         assert!(
@@ -34,7 +34,7 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
     }
 
     {
-        let path = "apps/aether-gateway/src/async_task/runtime.rs";
+        let path = "apps/aether-gateway/src/background/async_task/runtime.rs";
         let source = read_workspace_file(path);
         assert!(
             source.contains("aether_billing"),
@@ -106,7 +106,8 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
         "usage/worker.rs runtime path should not own UsageRecordWriter impl anymore"
     );
 
-    let integrations = read_workspace_file("apps/aether-gateway/src/data/state/integrations.rs");
+    let integrations =
+        read_workspace_file("apps/aether-gateway/src/data/repositories/integrations.rs");
     for pattern in [
         "UsageBillingEventEnricher for GatewayDataState",
         "UsageRuntimeAccess for GatewayDataState",
@@ -115,7 +116,7 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
     ] {
         assert!(
             integrations.contains(pattern),
-            "data/state/integrations.rs should centralize {pattern}"
+            "data/repositories/integrations.rs should centralize {pattern}"
         );
     }
 
@@ -215,7 +216,7 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
     }
 
     let report_effects =
-        read_workspace_file("apps/aether-gateway/src/orchestration/report_effects.rs");
+        read_workspace_file("apps/aether-gateway/src/execution/orchestration/report_effects.rs");
     assert!(
         report_effects.contains("aether_usage_runtime"),
         "orchestration/report_effects.rs should depend on aether_usage_runtime"
@@ -242,7 +243,7 @@ fn usage_runtime_paths_depend_on_shared_crates_not_app_runtime_shims() {
 #[test]
 fn handlers_do_not_depend_on_raw_state_records() {
     assert_no_sensitive_log_patterns(
-        "src/handlers",
+        "src/api/handlers",
         &[
             "StoredUserSessionRecord",
             "StoredUserPreferenceRecord",

@@ -17,7 +17,7 @@
       :data-bwignore="shouldDisableAutofill ? 'true' : undefined"
       :data-bitwarden-watching="shouldDisableAutofill ? 'false' : undefined"
       :name="shouldDisableAutofill ? randomName : undefined"
-      v-bind="filteredAttrs"
+      v-bind="attrs"
       @input="handleInput"
     >
     <button
@@ -53,7 +53,7 @@
     :data-bwignore="shouldDisableAutofill ? 'true' : undefined"
     :data-bitwarden-watching="shouldDisableAutofill ? 'false' : undefined"
     :name="shouldDisableAutofill ? randomName : undefined"
-    v-bind="filteredAttrs"
+    v-bind="attrs"
     @input="handleInput"
   >
 </template>
@@ -66,6 +66,8 @@ import { computed, useAttrs, ref } from 'vue'
 import { Eye, EyeOff } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 
+// Forward field attributes only to the input, including in masked mode.
+defineOptions({ inheritAttrs: false })
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
@@ -75,6 +77,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 interface Props {
+  type?: string
   modelValue?: string | number | null
   class?: ClassValue
   autocomplete?: string
@@ -121,7 +124,7 @@ const shouldDisableAutofill = computed(() => {
 })
 
 const effectiveType = computed(() => {
-  const attrType = (attrs.type as string | undefined) ?? 'text'
+  const attrType = props.type ?? 'text'
   if (props.masked) {
     return 'text'
   }
@@ -135,12 +138,6 @@ const maskStyle = computed(() => {
   return {
     WebkitTextSecurity: 'disc'
   }
-})
-
-// 过滤掉 type 和 class 属性，因为我们会单独处理
-const filteredAttrs = computed(() => {
-  const { type: _type, class: _class, ...rest } = attrs
-  return rest
 })
 
 // 生成一个稳定的随机值（组件实例级别）

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 
-import SiteInfoSection from '../SiteInfoSection.vue'
+import SiteInfoSection from '../components/SiteInfoSection.vue'
 
 vi.mock('@/components/layout', async () => {
   const { defineComponent, h } = await import('vue')

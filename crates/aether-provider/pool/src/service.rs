@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aether_data_contracts::repository::provider_catalog::{
+use aether_provider_catalog::repository::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
 };
-use aether_pool_core::PoolSchedulingPreset;
+use aether_scheduling_pool::PoolSchedulingPreset;
 use serde_json::{Map, Value};
 
 use crate::capability::ProviderPoolCapability;
@@ -125,7 +125,7 @@ impl ProviderPoolService {
         key: &StoredProviderCatalogKey,
         auth_config: Option<&Map<String, Value>>,
         provider_model_name: Option<&str>,
-    ) -> aether_pool_core::PoolMemberSignals {
+    ) -> aether_scheduling_pool::PoolMemberSignals {
         let adapter = self.adapter(provider_type);
         let input = ProviderPoolMemberInput {
             provider_type,

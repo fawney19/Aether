@@ -4,11 +4,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use aether_data::repository::usage::SqlxUsageReadRepository;
 use aether_data_contracts::repository::usage::{
     ApiKeyLastUsedDelta, ManagementTokenCounterDelta, ProxyNodeCounterDelta,
 };
-use aether_testkit::{
+use aether_data_runtime::repository::usage::SqlxUsageReadRepository;
+use aether_testing_harness::{
     init_test_runtime_for, prepare_aether_postgres_schema, ManagedPostgresServer,
 };
 use serde::Serialize;
@@ -124,7 +124,7 @@ struct LockSample {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -306,7 +306,7 @@ async fn run_aux_counter_load(
 async fn enqueue_aux_counter_deltas(
     repository: &SqlxUsageReadRepository,
     index: usize,
-) -> Result<(), aether_data::DataLayerError> {
+) -> Result<(), aether_data_runtime::DataLayerError> {
     repository
         .enqueue_proxy_node_counter_delta(proxy_delta_for_index(index))
         .await?;
@@ -344,7 +344,7 @@ fn spawn_flush_loop(
     report: Arc<Mutex<FlushReport>>,
     batch_size: usize,
     interval: Duration,
-) -> tokio::task::JoinHandle<Result<(), aether_data::DataLayerError>> {
+) -> tokio::task::JoinHandle<Result<(), aether_data_runtime::DataLayerError>> {
     tokio::spawn(async move {
         while !stop.load(Ordering::Acquire) {
             let summary = repository.flush_usage_counter_deltas(batch_size).await?;
@@ -670,6 +670,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin usage_aux_counter_hotspot_baseline -- [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_aux_counter_hotspot.json]"
+        "usage: cargo run -p aether-testing-integration --bin usage_aux_counter_hotspot_baseline -- [--requests 2000] [--concurrency 100] [--max-connections 64] [--flush-batch-size 1000] [--flush-interval-ms 100] [--monitor-interval-ms 100] [--postgres-url postgres://...] [--output /tmp/usage_aux_counter_hotspot.json]"
     );
 }

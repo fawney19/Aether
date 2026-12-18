@@ -79,7 +79,7 @@ vi.mock('@/utils/url', () => ({
   getApiUrl: (path: string) => path,
 }))
 
-vi.mock('@/utils/oauth-icons', () => ({
+vi.mock('@/utils/oauthIcons', () => ({
   getOAuthIcon: () => '',
 }))
 

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use aether_data::repository::management_tokens::{
+use aether_data_runtime::repository::management_tokens::{
     InMemoryManagementTokenRepository, StoredManagementToken, StoredManagementTokenUserSummary,
     StoredManagementTokenWithUser,
 };
@@ -34,7 +34,10 @@ async fn issue_operational_session_access_token_and_user(
     state: &AppState,
     client_device_id: &str,
     role: &str,
-) -> (String, aether_data::repository::users::StoredUserAuthRecord) {
+) -> (
+    String,
+    aether_data_runtime::repository::users::StoredUserAuthRecord,
+) {
     let user = state
         .create_local_auth_user_with_settings(
             Some(format!("operational-{role}@example.com")),
@@ -53,12 +56,12 @@ async fn issue_operational_session_access_token_and_user(
     let now = chrono::Utc::now();
     let session_id = format!("session-operational-{role}");
     let refresh_token = format!("refresh-{session_id}");
-    let session = crate::data::state::StoredUserSessionRecord::new(
+    let session = crate::data::repositories::StoredUserSessionRecord::new(
         session_id.clone(),
         user.id.clone(),
         client_device_id.to_string(),
         None,
-        crate::data::state::StoredUserSessionRecord::hash_refresh_token(&refresh_token),
+        crate::data::repositories::StoredUserSessionRecord::hash_refresh_token(&refresh_token),
         None,
         None,
         Some(now),

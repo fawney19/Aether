@@ -4,8 +4,8 @@
 //! The common Responses WebSocket flow lives in `support/responses_ws_probe`;
 //! this profile owns only Codex authentication and header requirements.
 
-#[path = "support/responses_ws_probe.rs"]
-mod responses_ws_probe;
+mod support;
+use support::responses_ws_probe;
 
 use aether_gateway::{codex_client_originator, codex_client_user_agent};
 use clap::Parser;

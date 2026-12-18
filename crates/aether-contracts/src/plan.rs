@@ -186,7 +186,9 @@ impl fmt::Debug for ResolvedTransportProfile {
 pub enum ProviderExecutionTarget {
     #[default]
     Builtin,
-    Plugin { plugin_id: String },
+    Plugin {
+        plugin_id: String,
+    },
 }
 
 impl ProviderExecutionTarget {

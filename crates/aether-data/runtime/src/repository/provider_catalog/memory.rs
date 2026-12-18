@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aether_data_contracts::repository::provider_catalog::ProviderKeyRoutingSummary;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 
@@ -50,10 +51,9 @@ impl MemoryProviderCatalogIndex {
             }
         }
         if disable.iter().any(|id| {
-            !self
-                .endpoints
+            self.endpoints
                 .get(id)
-                .is_some_and(|e| e.provider_id == provider_id)
+                .is_none_or(|e| e.provider_id != provider_id)
         }) {
             return Err(DataLayerError::InvalidInput(
                 "endpoint does not belong to provider".into(),
@@ -440,6 +440,20 @@ impl ProviderCatalogReadRepository for InMemoryProviderCatalogReadRepository {
         provider_ids: &[String],
     ) -> Result<Vec<StoredProviderCatalogKey>, DataLayerError> {
         Ok(self.snapshot().list_keys_by_provider_ids(provider_ids))
+    }
+
+    async fn active_key_routing_summaries(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<ProviderKeyRoutingSummary>, DataLayerError> {
+        let ids: std::collections::BTreeSet<_> = provider_ids.iter().collect();
+        let index = self.index.read().expect("provider catalog repository lock");
+        Ok(ProviderKeyRoutingSummary::aggregate(
+            index
+                .keys
+                .values()
+                .filter(|key| ids.contains(&key.provider_id)),
+        ))
     }
 
     async fn list_key_maintenance_summaries_by_provider_ids(

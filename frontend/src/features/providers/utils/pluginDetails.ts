@@ -1,5 +1,5 @@
 import type { CatalogRelease, ProviderPlugin } from '@/api/providerPlugins'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { matchesInstalledSource, sameCatalogSource } from './pluginSource'
 
 export interface PluginSelection {
@@ -29,12 +29,13 @@ export function pluginDetails(selection: PluginSelection, plugin: ProviderPlugin
   const current = plugin && installedMetadata(plugin, catalog)
   const release = selected ?? current?.release
   const versions = plugin?.versions ?? []
+  const installedByVersion = new Map(versions.map(v => [v.version, v]))
   const scopedInstalled = selected ? versions.filter(v => matchesInstalledSource(selected, v, catalog)) : versions
   const rows = new Map<string, PluginDetailVersion>()
   if (release) {
     for (const item of [release, ...catalog.filter(r => sameCatalogSource(r, release))]) {
       if (rows.has(item.version)) continue
-      const local = versions.find(v => v.version === item.version)
+      const local = installedByVersion.get(item.version)
       rows.set(item.version, {
         version: item.version,
         formats: item.formats,
@@ -71,8 +72,11 @@ export function installedCard(plugin: ProviderPlugin, catalog: CatalogRelease[])
   const name = release?.name || installed?.name || (plugin.id === 'codex' ? 'Codex' : plugin.id)
   const formats = [...new Set(plugin.versions.flatMap(v => v.formats))]
   const summary = release?.description || installed?.description || formats.map(formatApiFormat).join(' · ')
-  const matchingReleases = catalog.filter(item => item.id === plugin.id && plugin.versions.some(v =>
-    v.version === item.version && matchesInstalledSource(item, v, catalog)))
+  const installedByVersion = new Map(plugin.versions.map(v => [v.version, v]))
+  const matchingReleases = catalog.filter(item => {
+    const version = installedByVersion.get(item.version)
+    return item.id === plugin.id && version && matchesInstalledSource(item, version, catalog)
+  })
   const fields = [plugin.id, name, summary, release?.author, ...formats, ...formats.map(formatApiFormat),
     ...matchingReleases.flatMap(v => [v.name, v.author, v.description, v.introduction]),
     ...plugin.versions.flatMap(v => [v.version, v.name, v.author, v.description, v.introduction])]

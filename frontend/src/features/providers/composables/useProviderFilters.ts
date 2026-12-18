@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import type { ProviderSummaryQuery } from '@/api/endpoints'
-import { API_FORMAT_ORDER, formatApiFormat } from '@/api/endpoints/types/api-format'
+import { API_FORMAT_ORDER, formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { useI18n } from '@/i18n'
 
 export interface FilterOption {

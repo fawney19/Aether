@@ -227,5 +227,4 @@ fn shutdown_error() -> io::Error {
 }
 
 #[cfg(test)]
-#[path = "connection_tests.rs"]
 mod tests;

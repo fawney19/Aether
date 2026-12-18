@@ -583,11 +583,17 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Check, ChevronRight, DatabaseZap, ExternalLink, Info, ListOrdered, Plus, RefreshCw, Split, Trash2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui'
 import HelpHint from '@/components/common/HelpHint.vue'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 import RoutingPriorityPolicyEditor from './RoutingPriorityPolicyEditor.vue'
 import RoutingModelSelector from './RoutingModelSelector.vue'
 import RoutingModelSelectionPopover from './RoutingModelSelectionPopover.vue'
-import { getDefaultModelPolicy, normalizeRoutingGroupConfig, type RoutingGroupConfig, type RoutingModelPolicy, type RoutingPriorityMode, type RoutingSchedulingMode } from '../utils/routingPolicy'
+import type {
+  RoutingGroupConfig,
+  RoutingModelPolicy,
+  RoutingPriorityMode,
+  RoutingSchedulingMode,
+} from '@/types/routing'
+import { getDefaultModelPolicy, normalizeRoutingGroupConfig } from '../utils/routingPolicy'
 import {
   createSchedulingPolicy,
   readSchedulingPolicies,

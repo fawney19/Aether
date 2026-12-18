@@ -147,7 +147,7 @@ import {
   Switch,
 } from '@/components/ui'
 import type { PoolKeySettingsPatch } from '@/api/endpoints/pool'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { parseNullableNumberInput, parseNumberInput } from '@/utils/form'
 import ProxyNodeSelect from './ProxyNodeSelect.vue'
 

@@ -2,14 +2,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
-use aether_data::repository::management_tokens::{
+use aether_data_runtime::repository::management_tokens::{
     InMemoryManagementTokenRepository, ManagementTokenListQuery, ManagementTokenReadRepository,
 };
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::proxy_nodes::{
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::proxy_nodes::{
     InMemoryProxyNodeRepository, ProxyNodeHeartbeatMutation, StoredProxyNodeEvent,
 };
-use aether_data::repository::users::InMemoryUserReadRepository;
+use aether_data_runtime::repository::users::InMemoryUserReadRepository;
 use axum::body::Body;
 use axum::extract::ws::Message;
 use axum::routing::any;
@@ -25,19 +25,19 @@ use super::super::{
     start_server, with_tunnel_control_plane_key, AppState, TUNNEL_CONTROL_PLANE_TEST_GENERATION,
     TUNNEL_CONTROL_PLANE_TEST_PSK,
 };
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
-use crate::data::GatewayDataState;
-use crate::maintenance::{
+use crate::background::maintenance::{
     record_proxy_upgrade_traffic_success, skip_proxy_upgrade_rollout_node,
     start_proxy_upgrade_rollout,
 };
-use crate::tunnel::{tunnel_protocol, TunnelProxyConn};
+use crate::data::GatewayDataState;
+use crate::infrastructure::tunnel::{tunnel_protocol, TunnelProxyConn};
 
 async fn recv_tunnel_test_frame(
-    proxy_rx: &mut aether_runtime::BoundedQueueReceiver<Message>,
+    proxy_rx: &mut aether_runtime_base::BoundedQueueReceiver<Message>,
     description: &str,
 ) -> Message {
     tokio::time::timeout(Duration::from_secs(5), proxy_rx.recv())
@@ -96,7 +96,7 @@ async fn gateway_handles_admin_proxy_nodes_locally_with_trusted_admin_principal(
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?status=online&skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -154,7 +154,7 @@ async fn gateway_does_not_return_manual_proxy_password_in_node_detail() {
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes/proxy-node-manual"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -197,10 +197,12 @@ async fn gateway_reports_active_proxy_upgrade_rollout_in_proxy_node_list() {
         "2.0.0".to_string(),
         2,
         120,
-        Some(crate::maintenance::ProxyUpgradeRolloutProbeConfig {
-            url: "https://probe.example/health".to_string(),
-            timeout_secs: 15,
-        }),
+        Some(
+            crate::background::maintenance::ProxyUpgradeRolloutProbeConfig {
+                url: "https://probe.example/health".to_string(),
+                timeout_secs: 15,
+            },
+        ),
     )
     .await
     .expect("rollout should start");
@@ -233,7 +235,7 @@ async fn gateway_reports_active_proxy_upgrade_rollout_in_proxy_node_list() {
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -313,7 +315,7 @@ async fn gateway_cancels_active_proxy_upgrade_rollout_locally() {
         .post(format!(
             "{gateway_url}/api/admin/proxy-nodes/upgrade/cancel"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -332,7 +334,7 @@ async fn gateway_cancels_active_proxy_upgrade_rollout_locally() {
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -371,7 +373,7 @@ async fn gateway_clears_proxy_upgrade_rollout_conflicts_locally() {
 
     data_state
         .update_proxy_node_remote_config(
-            &aether_data::repository::proxy_nodes::ProxyNodeRemoteConfigMutation {
+            &aether_data_runtime::repository::proxy_nodes::ProxyNodeRemoteConfigMutation {
                 node_id: "node-beta".to_string(),
                 expected_tunnel_generation: None,
                 node_name: None,
@@ -396,7 +398,7 @@ async fn gateway_clears_proxy_upgrade_rollout_conflicts_locally() {
         .post(format!(
             "{gateway_url}/api/admin/proxy-nodes/upgrade/clear-conflicts"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -461,7 +463,7 @@ async fn gateway_skips_proxy_upgrade_rollout_node_and_advances_next_wave_locally
         .post(format!(
             "{gateway_url}/api/admin/proxy-nodes/node-alpha/upgrade/skip"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -493,7 +495,7 @@ async fn gateway_skips_proxy_upgrade_rollout_node_and_advances_next_wave_locally
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -546,7 +548,7 @@ async fn gateway_retries_proxy_upgrade_rollout_node_locally() {
         .post(format!(
             "{gateway_url}/api/admin/proxy-nodes/node-alpha/upgrade/retry"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -576,7 +578,7 @@ async fn gateway_retries_proxy_upgrade_rollout_node_locally() {
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -634,7 +636,7 @@ async fn gateway_restores_skipped_proxy_upgrade_rollout_nodes_locally() {
         .post(format!(
             "{gateway_url}/api/admin/proxy-nodes/upgrade/restore-skipped"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -655,7 +657,7 @@ async fn gateway_restores_skipped_proxy_upgrade_rollout_nodes_locally() {
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes?skip=0&limit=10"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -1209,7 +1211,7 @@ async fn gateway_creates_updates_and_tests_manual_proxy_nodes_locally() {
         }
     }));
     let (proxy_url, proxy_handle) = start_server(proxy).await;
-    let _probe_url_guard = crate::handlers::admin::override_proxy_connectivity_probe_url_for_tests(
+    let _probe_url_guard = crate::api::admin_api::override_proxy_connectivity_probe_url_for_tests(
         "http://probe.example/cdn-cgi/trace",
     );
 
@@ -1341,7 +1343,7 @@ async fn gateway_creates_updates_and_tests_manual_proxy_nodes_locally() {
 
 #[tokio::test]
 async fn gateway_tests_disconnected_tunnel_proxy_nodes_locally() {
-    let _probe_url_guard = crate::handlers::admin::override_proxy_connectivity_probe_url_for_tests(
+    let _probe_url_guard = crate::api::admin_api::override_proxy_connectivity_probe_url_for_tests(
         "https://www.cloudflare.com/cdn-cgi/trace",
     );
 
@@ -1384,7 +1386,7 @@ async fn gateway_tests_disconnected_tunnel_proxy_nodes_locally() {
 
 #[tokio::test]
 async fn gateway_tests_connected_tunnel_proxy_nodes_with_active_probe() {
-    let _probe_url_guard = crate::handlers::admin::override_proxy_connectivity_probe_url_for_tests(
+    let _probe_url_guard = crate::api::admin_api::override_proxy_connectivity_probe_url_for_tests(
         "https://probe.example/cdn-cgi/trace",
     );
 
@@ -1403,7 +1405,7 @@ async fn gateway_tests_connected_tunnel_proxy_nodes_with_active_probe() {
                 .with_encryption_key_for_tests(DEVELOPMENT_ENCRYPTION_KEY),
         );
     let tunnel_state = state.tunnel.app_state();
-    let (proxy_tx, mut proxy_rx) = aether_runtime::bounded_queue(8);
+    let (proxy_tx, mut proxy_rx) = aether_runtime_base::bounded_queue(8);
     let (proxy_close_tx, _) = watch::channel(false);
     tunnel_state.hub.register_proxy(Arc::new(
         TunnelProxyConn::new(
@@ -1677,7 +1679,7 @@ async fn gateway_continues_proxy_reference_cleanup_when_external_models_cache_de
         .expect("gateway should build")
         .with_data_state_for_tests(data_state.clone());
 
-    let cleanup = crate::handlers::admin::clear_proxy_node_references_with_cache_failure_for_tests(
+    let cleanup = crate::api::admin_api::clear_proxy_node_references_with_cache_failure_for_tests(
         &state,
         "manual-node-cache-failure",
     )
@@ -1770,7 +1772,7 @@ async fn gateway_handles_admin_proxy_node_events_locally_with_trusted_admin_prin
         .get(format!(
             "{gateway_url}/api/admin/proxy-nodes/node-1/events?limit=1"
         ))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

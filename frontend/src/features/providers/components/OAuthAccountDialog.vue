@@ -466,10 +466,10 @@ import type {
   OAuthBatchImportTaskStatus,
   OAuthBatchImportTaskStartResponse,
   OAuthBatchImportTaskStatusResponse,
-} from '@/api/endpoints/provider_oauth'
+} from '@/api/endpoints/providerOauth'
 import ProxyNodeSelect from './ProxyNodeSelect.vue'
 import OAuthDeviceAuthPanel from './OAuthDeviceAuthPanel.vue'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 import JsonImportInput from '@/components/common/JsonImportInput.vue'
 import {
   parseImportText,

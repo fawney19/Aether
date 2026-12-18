@@ -17,7 +17,7 @@ const globalModelMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/endpoints/models', () => modelMocks)
-vi.mock('@/api/global-models', () => globalModelMocks)
+vi.mock('@/api/globalModels', () => globalModelMocks)
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({
     error: vi.fn(),

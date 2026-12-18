@@ -1,8 +1,8 @@
 mod memory;
 
-pub use aether_data_contracts::repository::proxy_nodes::*;
 #[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxProxyNodeRepository;
+pub use aether_data_adapters_postgres::SqlxProxyNodeRepository;
+pub use aether_data_contracts::repository::proxy_nodes::*;
 pub use memory::InMemoryProxyNodeRepository;
 
 pub fn log_reported_tunnel_error_event(

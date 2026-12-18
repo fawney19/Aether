@@ -1,5 +1,5 @@
 [package]
-name = "aether-data"
+name = "aether-data-runtime"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
@@ -9,20 +9,22 @@ build = "build.rs"
 
 [features]
 default = ["postgres"]
-postgres = ["dep:aether-data-postgres", "sqlx/postgres"]
+postgres = ["dep:aether-data-adapters-postgres", "sqlx/postgres"]
 all-drivers = ["postgres"]
 
 [dependencies]
-aether-api-metadata.workspace = true
-aether-data-contracts.workspace = true
-aether-data-postgres = { workspace = true, optional = true }
+aether-ai-metadata.workspace = true
+aether-analytics.workspace = true
 aether-cache.workspace = true
+aether-data-adapters-postgres = { workspace = true, optional = true }
+aether-data-contracts.workspace = true
 aether-wallet.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 futures-util.workspace = true
 flate2.workspace = true
+md-5 = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeBatchImportCredentials } from '@/api/endpoints/provider_oauth'
+import { normalizeBatchImportCredentials } from '@/api/endpoints/providerOauth'
 import { isKeyManagedProviderType, isOAuthAccountProviderType } from '../providerTypeUtils'
 
 describe('providerTypeUtils', () => {

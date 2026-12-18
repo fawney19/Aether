@@ -8,8 +8,8 @@ pub const MODEL_DIRECTIVE_API_FORMATS: [&str; 6] = [
     "claude:messages",
     "gemini:generate_content",
 ];
-use aether_api_metadata::model::parse_model_override_for_model;
-pub use aether_api_metadata::model::{
+use aether_ai_metadata::model::parse_model_override_for_model;
+pub use aether_ai_metadata::model::{
     model_directive_base_model, model_directive_builtin_suffix_supported_for_source_model,
     model_directive_suffix_has_builtin_mapping, normalize_model_directive_model,
     parse_model_directive, parse_model_directive_with_suffixes, ModelDirective,
@@ -370,11 +370,11 @@ pub(crate) fn gemini_model_supports_mixed_tools(model: &str) -> bool {
         .any(|part| part.starts_with("gemini-3"))
 }
 
-pub(crate) use aether_api_metadata::model::{
+pub(crate) use aether_ai_metadata::model::{
     openai_model_capability_identity, openai_model_capability_is_opaque,
     openai_model_resolves_to_gpt_5_6,
 };
-pub use aether_api_metadata::model::{
+pub use aether_ai_metadata::model::{
     openai_model_supports_max_reasoning_effort, openai_model_supports_prompt_cache_options,
     reasoning_effort_supported_for_model,
 };

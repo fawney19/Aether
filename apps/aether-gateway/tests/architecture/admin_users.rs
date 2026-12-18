@@ -3,7 +3,7 @@ use super::{read_workspace_file, workspace_file_exists};
 #[test]
 fn admin_users_lifecycle_mod_stays_thin() {
     let lifecycle_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/users/lifecycle/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/users/lifecycle/mod.rs");
     for pattern in [
         "mod create;",
         "mod delete;",
@@ -17,7 +17,9 @@ fn admin_users_lifecycle_mod_stays_thin() {
         );
     }
     assert!(
-        !workspace_file_exists("apps/aether-gateway/src/handlers/admin/users/lifecycle/core.rs"),
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/users/lifecycle/core.rs"
+        ),
         "users/lifecycle/core.rs should be removed once lifecycle is split into explicit owners"
     );
 }
@@ -25,7 +27,7 @@ fn admin_users_lifecycle_mod_stays_thin() {
 #[test]
 fn admin_users_api_key_responses_mod_stays_wrapped() {
     let responses_mod = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/users/api_keys/responses/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/users/api_keys/responses/mod.rs",
     );
     for pattern in [
         "mod create;",

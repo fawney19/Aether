@@ -23,7 +23,7 @@ Codex Core 身份。代理客户端传入的版本不是官方发行版本来源
 
 ## 集群刷新与本地同步
 
-- `apps/aether-gateway/src/cli_client_profile.rs` 保存四个动态 CLI 描述和共同引擎。
+- `apps/aether-gateway/src/providers/cli_client_profile.rs` 保存四个动态 CLI 描述和共同引擎。
 - 启动预热和后台 singleton 共用发行查询互斥锁。新鲜的已验证缓存避免多个节点
   启动时重复查询官方源。原有缓存 key 和字段保持兼容。
 - 各进程独立运行缓存同步任务，每 60 秒同步一次，包括仅承接请求的 frontdoor 节点。
@@ -78,7 +78,7 @@ cargo fmt --all -- --check
 cargo test -p aether-ai-formats --locked
 cargo test -p aether-provider-transport --locked
 cargo test -p aether-provider-pool --locked
-cargo test -p aether-model-fetch --locked
+cargo test -p aether-provider-models --locked
 cargo check -p aether-gateway --locked
 cargo test -p aether-gateway --lib client_profile --locked
 ```
@@ -94,7 +94,7 @@ cargo test -p aether-gateway --lib client_profile --locked
 - 网关专项：client_profile 21 项、Codex 249 项、Gemini CLI 39 项通过；
   Claude Code 13 项通过，1 项失败。共 2019 项通过。
 - 格式与 `git diff --check` 通过。
-- 已知失败：`handlers::shared::catalog::tests::provider_key_status_snapshot_payload_backfills_claude_code_usage_windows`。
+- 当时失败的用例为 `api::handlers::shared::catalog::tests::provider_key_status_snapshot_payload_backfills_claude_code_usage_windows`。
   在独立 worktree 的改造前提交 `716c35bf5` 上单独运行，同样在 `catalog.rs:4373`
   得到 `exhausted=false` 与预期 `true` 的断言失败。该配额展示逻辑未在本次改造中修改，
   此失败不能计作通过，也不是画像改造引入的回归。

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use aether_gateway::tunnel_protocol as protocol;
 use aether_gateway::GatewayDataConfig;
-use aether_testkit::{
+use aether_testing_harness::{
     init_test_runtime_for, insert_tunnel_harness_auth_headers, prepare_aether_postgres_schema,
     reserve_local_port, run_http_load_probe, wait_until, GatewayHarness, GatewayHarnessConfig,
     HttpLoadProbeConfig, HttpLoadProbeResponseMode, HttpLoadProbeResult, ManagedPostgresServer,
@@ -67,7 +67,7 @@ struct RelayOverheadSnapshot {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -560,6 +560,6 @@ fn next_value(
 
 fn print_usage() {
     println!(
-        "usage: cargo run -p aether-integration-tests --bin multi_instance_owner_relay_baseline -- [--requests 200] [--concurrency 20] [--timeout-ms 10000] [--chunk-delay-ms 0] [--redis-url redis://127.0.0.1:6379/0] [--postgres-url postgres://127.0.0.1:5432/postgres] [--output /tmp/multi_instance_owner_relay_baseline.json]"
+        "usage: cargo run -p aether-testing-integration --bin multi_instance_owner_relay_baseline -- [--requests 200] [--concurrency 20] [--timeout-ms 10000] [--chunk-delay-ms 0] [--redis-url redis://127.0.0.1:6379/0] [--postgres-url postgres://127.0.0.1:5432/postgres] [--output /tmp/multi_instance_owner_relay_baseline.json]"
     );
 }

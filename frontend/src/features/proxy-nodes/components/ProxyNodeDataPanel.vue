@@ -235,14 +235,14 @@ import { computed } from 'vue'
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-vue-next'
 import { Badge, Button } from '@/components/ui'
 import { useI18n } from '@/i18n'
-import { formatProxyNodeTime } from './proxy-node-display'
+import { formatProxyNodeTime } from '../utils/proxyNodeDisplay'
 import { formatCompactNumber, formatByteSize } from '@/utils/format'
 import type {
   ProxyNode,
   ProxyNodeEvent,
   ProxyNodeMetricsBucket,
   ProxyNodeMetricsResponse,
-} from '@/api/proxy-nodes'
+} from '@/api/proxyNodes'
 
 interface ProxyNodeDetailState {
   loading: boolean

@@ -1,11 +1,5 @@
 use super::*;
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::candidate_selection::{
     StoredMinimalCandidateSelectionRow, StoredProviderModelMapping,
 };
@@ -15,6 +9,12 @@ use aether_data_contracts::repository::candidates::{
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone)]
@@ -62,8 +62,8 @@ fn auth_export_record(
     snapshot: &StoredAuthApiKeySnapshot,
     key_hash: String,
     feature_settings: Option<serde_json::Value>,
-) -> aether_data::repository::auth::StoredAuthApiKeyExportRecord {
-    aether_data::repository::auth::StoredAuthApiKeyExportRecord::new(
+) -> aether_data_runtime::repository::auth::StoredAuthApiKeyExportRecord {
+    aether_data_runtime::repository::auth::StoredAuthApiKeyExportRecord::new(
         snapshot.user_id.clone(),
         snapshot.api_key_id.clone(),
         key_hash,

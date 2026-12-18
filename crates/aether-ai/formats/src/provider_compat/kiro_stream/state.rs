@@ -62,11 +62,11 @@ enum FrameParseError {
     Invalid(String),
 }
 
-#[path = "stream/decoder.rs"]
+mod blocks;
 mod decoder;
-#[path = "stream/state.rs"]
-mod stream_state;
+mod events;
+mod finalize;
+mod lifecycle;
 
 #[cfg(test)]
-#[path = "stream/tests.rs"]
 mod tests;

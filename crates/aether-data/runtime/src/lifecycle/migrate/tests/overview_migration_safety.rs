@@ -99,7 +99,15 @@ async fn overview_queue_survives_later_index_failure_and_retry_without_losing_da
         .execute(&pool)
         .await
         .unwrap();
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
+    // This database has only the original overview tables. Rebuilding must
+    // publish both granularities even before daily insights can be written.
+    assert!(
+        query_scalar::<_, bool>("SELECT to_regclass('analytics_hourly_totals') IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    );
     assert_eq!(
         repo.rebuild_overview_buckets(at + chrono::Duration::days(1), 8)
             .await
@@ -146,6 +154,21 @@ async fn overview_queue_survives_later_index_failure_and_retry_without_losing_da
             .unwrap(),
         2
     );
+    // Reuse the same repository after the retry. There must be no cached
+    // negative capability check and no missing or double-counted requests.
+    let published: i64 = query_scalar(
+        r#"SELECT (t.metrics->>'request_count')::bigint
+           FROM analytics_hourly_totals t
+           JOIN stats_bucket_state s ON s.bucket_start=t.bucket_start
+             AND s.projection_version='overview-v2' AND s.granularity='hour'
+             AND s.built_at=t.published_at AND s.built_revision=t.source_revision
+           WHERE t.bucket_start=$1"#,
+    )
+    .bind(at)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(published, 3);
     let result = repo
         .query_usage_analytics(&UsageAnalyticsQuery {
             from_unix_ms: at.timestamp_millis() as u64,

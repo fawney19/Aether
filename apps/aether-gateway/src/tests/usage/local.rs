@@ -11,7 +11,7 @@ use super::{
     StoredProviderCatalogKey, StoredProviderCatalogProvider, StoredProviderModelMapping,
     UsageReadRepository, UsageRuntimeConfig, DEVELOPMENT_ENCRYPTION_KEY, TRACE_ID_HEADER,
 };
-use crate::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER;
+use crate::api::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER;
 use aether_data_contracts::repository::usage::UsageBodyCaptureState;
 
 fn deep_nested_metadata(levels: usize) -> serde_json::Value {
@@ -90,12 +90,12 @@ async fn load_admin_usage_capture_detail(
     usage_id: &str,
     include_bodies: bool,
 ) -> serde_json::Value {
-    use crate::admin_api::{maybe_build_local_admin_response, AdminRouteRequest};
-    use crate::constants::{
+    use crate::api::admin_api::{maybe_build_local_admin_response, AdminRouteRequest};
+    use crate::api::constants::{
         GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
         TRUSTED_ADMIN_USER_ROLE_HEADER,
     };
-    use crate::control::resolve_public_request_context;
+    use crate::api::control::resolve_public_request_context;
     use http_body_util::BodyExt;
 
     let mut headers = http::HeaderMap::new();
@@ -132,7 +132,7 @@ async fn load_admin_usage_capture_detail(
     assert_eq!(response.status(), StatusCode::OK);
     assert!(response
         .extensions()
-        .get::<crate::audit::AdminAuditEvent>()
+        .get::<crate::observability::audit::AdminAuditEvent>()
         .is_some());
     serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap()
 }

@@ -13,4 +13,4 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-aether-test-support.workspace = true
+aether-testing-support.workspace = true

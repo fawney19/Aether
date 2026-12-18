@@ -2,7 +2,7 @@ use aether_http::{
     apply_http_client_config, jittered_delay_for_retry, read_response_bytes_with_limit,
     HttpClientConfig, HttpRetryConfig, ResponseBodyReadError,
 };
-use aether_runtime::summarize_text_payload;
+use aether_runtime_base::summarize_text_payload;
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::time::sleep;

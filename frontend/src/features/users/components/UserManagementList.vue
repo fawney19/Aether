@@ -106,7 +106,7 @@ import type { AdminUserSortBy, AdminUserSortOrder } from '@/api/users'
 import UserMobileCard from './UserMobileCard.vue'
 import UserMobileEmptyState from './UserMobileEmptyState.vue'
 import UserTableRow from './UserTableRow.vue'
-import type { UserManagementRow } from './user-management-types'
+import type { UserManagementRow } from '../types'
 
 const props = defineProps<{
   rows: UserManagementRow[]

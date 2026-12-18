@@ -603,14 +603,14 @@ import {
   type RoutingProviderInfo,
   type RoutingKeyInfo,
   type RoutingEndpointInfo
-} from '@/api/global-models'
+} from '@/api/globalModels'
 import { API_FORMAT_ORDER } from '@/api/endpoints/types'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { recoverKeyHealth } from '@/api/endpoints/health'
 import { parseApiError } from '@/utils/errorParser'
 import { useToast } from '@/composables/useToast'
 import { useCountdownTimer, getProbeCountdown } from '@/composables/useCountdownTimer'
-import { MAX_MODEL_NAME_LENGTH, createLRURegexCache, getCompiledModelMappingRegex } from '@/features/models/utils/model-mapping-regex'
+import { MAX_MODEL_NAME_LENGTH, createLRURegexCache, getCompiledModelMappingRegex } from '@/features/models/utils/modelMappingRegex'
 
 const props = defineProps<{
   globalModelId: string

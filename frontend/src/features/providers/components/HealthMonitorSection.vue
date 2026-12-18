@@ -83,7 +83,7 @@ import {
   type HealthMonitorSectionItem,
   type HealthMonitorSectionData,
   type HealthMonitorSectionSummary,
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 /**
  * 健康监控分区：负责回溯时间选择、加载态、空态与卡片网格。

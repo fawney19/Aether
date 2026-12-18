@@ -1,0 +1,144 @@
+html[data-console] .first-connection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  border-radius: inherit;
+  min-width: 0;
+  isolation: isolate;
+  overflow: clip;
+  position: relative;
+  padding: max(var(--pad), 2.35cqi) max(var(--pad), 2.75cqi);
+  gap: var(--section-gap);
+}
+html[data-console] .first-connection[data-illustrated] {
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 45%);
+  padding-block: max(12px, 1cqi);
+  background: linear-gradient(107deg, transparent 43%, color-mix(in srgb, var(--soft) 38%, transparent));
+}
+html[data-console] .first-connection[data-illustrated]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--stroke) 0.74px, transparent 0.98px) center / 15px 15px;
+  mask-image: linear-gradient(to right, transparent 32%, black 72%, transparent 107%);
+  opacity: 0.65;
+}
+html[data-console] .connection-lead {
+  --lead-gap: clamp(12px, 1.55cqi, 20px);
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: var(--lead-gap);
+  min-width: 0;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+html[data-console] .connection-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.4;
+}
+html[data-console] .connection-label strong {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 550;
+}
+html[data-console] .setup-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-console] .connection-segments {
+  display: inline-flex;
+  gap: 3px;
+}
+html[data-console] .connection-segments i {
+  width: 14px;
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+  transition: background-color var(--t-panel);
+}
+html[data-console] .connection-segments i[data-done='true'] {
+  background: var(--ok);
+}
+html[data-console] .connection-details h2 {
+  font-size: clamp(20px, 2.25cqi, 28px);
+  font-weight: 590;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: balance;
+}
+html[data-console] .first-connection[data-illustrated] .connection-details {
+  min-height: calc(1.25 * clamp(20px, 2.25cqi, 28px) + 9px + 2 * 1.6 * 14px);
+}
+html[data-console] .connection-details p {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 56ch;
+  margin: 9px 0 0;
+  text-wrap: pretty;
+  line-break: strict;
+}
+html[data-console] .connection-lead .action {
+  max-width: 100%;
+  white-space: normal;
+  padding-inline: 16px;
+  gap: 12px;
+}
+html[data-console] .connection-pending {
+  border-color: transparent;
+  pointer-events: none;
+  width: 106px;
+  border-radius: var(--r-control);
+  background: var(--soft);
+}
+html[data-console] .pending-layers {
+  opacity: 0.66;
+}
+html[data-console] .pending-layers span {
+  position: absolute;
+  width: min(calc(var(--object-h) * 0.48), 40%);
+  aspect-ratio: 1;
+  border: 1px solid var(--stroke);
+  box-shadow:
+    12px 12px var(--surface),
+    12px 12px 0 1px var(--line),
+    24px 24px var(--surface),
+    24px 24px 0 1px var(--line);
+  border-radius: 12%;
+  transform: translateY(-5%) scaleY(0.5) rotate(45deg);
+  background: var(--soft);
+}
+html[data-console] .connection-agents {
+  padding: var(--pad);
+  border-top: 1px solid var(--line);
+}
+@container (max-width: 750px) {
+  html[data-console] .first-connection[data-illustrated] {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px var(--pad) 22px;
+    gap: 6px;
+  }
+  html[data-console] .first-connection[data-illustrated]::before {
+    mask-image: linear-gradient(black, transparent 68%);
+  }
+  html[data-console] .first-connection .gateway-layers {
+    grid-row: 1;
+  }
+  html[data-console] .connection-lead {
+    padding: 6px 0 0;
+  }
+  html[data-console] .connection-label {
+    gap: 9px;
+  }
+}

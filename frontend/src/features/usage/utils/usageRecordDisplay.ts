@@ -1,14 +1,14 @@
 import { formatTokens } from '@/utils/format'
-import { formatApiFormat } from '@/api/endpoints/types/api-format'
-import { getCacheCreationTokens, getCacheReadTokens, getEffectiveInputTokens } from '../token-normalization'
-import { formatOutputRateValue, getDisplayOutputRate, getGenerationTimeMs } from '../performance'
+import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
+import { getCacheCreationTokens, getCacheReadTokens, getEffectiveInputTokens } from './tokenNormalization'
+import { formatOutputRateValue, getDisplayOutputRate, getGenerationTimeMs } from './performance'
 import {
   formatUsageStreamLabel,
   isUsageUpstreamStream,
   resolveDisplayRequestStatus,
   resolveUsageStreamLabelSegments,
 } from './status'
-import { formatServiceTierFact } from './service-tier'
+import { formatServiceTierFact } from './serviceTier'
 import { formatCandidateSkipReason } from './skipReason'
 import { isCyberPolicyError } from './cyberError'
 import type { UsageRecord } from '../types'
@@ -32,31 +32,50 @@ export function getUpstreamStream(record: UsageRecord): boolean {
 }
 
 export function parseRecordDateTime(dateStr: string): Date {
-  const utcDateStr = dateStr.includes('Z') || dateStr.includes('+') ? dateStr : `${dateStr}Z`
-  return new Date(utcDateStr)
+  // Older records omit UTC. Retain explicit offsets on either side of Greenwich.
+  const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateStr)
+  return new Date(hasOffset ? dateStr : `${dateStr}Z`)
 }
 
-export function formatRecordDate(dateStr: string): string {
-  const date = parseRecordDateTime(dateStr)
-  const year = String(date.getFullYear())
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+let recordClock: { zone?: string; formatter: Intl.DateTimeFormat } | undefined
+
+function recordTimeParts(value: string, zone?: string) {
+  const date = parseRecordDateTime(value)
+  if (!Number.isFinite(date.getTime())) return null
+  // Both list renderers share the same selected reporting timezone.
+  if (!recordClock || recordClock.zone !== zone) {
+    recordClock = {
+      zone,
+      formatter: new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone || undefined, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }),
+    }
+  }
+  return Object.fromEntries(recordClock.formatter.formatToParts(date).map(part => [part.type, part.value]))
 }
 
-export function formatRecordShortDate(dateStr: string): string {
-  const date = parseRecordDateTime(dateStr)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${month}-${day}`
+export function formatRecordDate(dateStr: string, zone?: string): string {
+  const part = recordTimeParts(dateStr, zone)
+  return part ? `${part.year}-${part.month}-${part.day}` : '—'
 }
 
-export function formatRecordTime(dateStr: string): string {
-  const date = parseRecordDateTime(dateStr)
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  const seconds = String(date.getSeconds()).padStart(2, '0')
-  return `${hours}:${minutes}:${seconds}`
+export function formatRecordShortDate(dateStr: string, zone?: string): string {
+  const part = recordTimeParts(dateStr, zone)
+  return part ? `${part.month}-${part.day}` : '—'
+}
+
+export function formatRecordTime(dateStr: string, zone?: string): string {
+  const part = recordTimeParts(dateStr, zone)
+  return part ? `${part.hour}:${part.minute}:${part.second}` : '—'
+}
+
+/** Only expose the HTTP status in the list. Server error bodies may include
+ * request contents and belong in the permission-gated request detail. */
+export function recordFailureCode(record: Pick<UsageRecord, 'status_code'>) {
+  const code = record.status_code
+  return typeof code === 'number' && Number.isInteger(code) && code >= 400 && code < 600 ? code : ''
 }
 
 export function getRecordUserName(record: UsageRecord): string {

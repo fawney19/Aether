@@ -1,4 +1,4 @@
-import type { ModelsDevModelItem } from '@/api/models-dev'
+import type { ModelsDevModelItem } from '@/api/modelsDev'
 
 // 在线模型目录（models.dev）在预设面板中的分组与展示
 

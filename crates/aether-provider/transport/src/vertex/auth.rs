@@ -279,7 +279,7 @@ impl LocalOAuthRefreshAdapter for VertexServiceAccountRefreshAdapter {
         let Some(auth_config) = resolve_local_vertex_service_account_auth_config(transport) else {
             return Ok(None);
         };
-        let now = aether_oauth::core::current_unix_secs();
+        let now = aether_oauth::protocol::current_unix_secs();
         let assertion = build_vertex_service_account_assertion(&auth_config, now)?;
         let body = form_urlencoded::Serializer::new(String::new())
             .append_pair("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
@@ -413,14 +413,14 @@ pub fn build_vertex_service_account_assertion(
 fn service_account_token_expires_soon(expires_at_unix_secs: Option<u64>) -> bool {
     expires_at_unix_secs
         .map(|expires_at_unix_secs| {
-            aether_oauth::core::current_unix_secs()
+            aether_oauth::protocol::current_unix_secs()
                 >= expires_at_unix_secs.saturating_sub(SERVICE_ACCOUNT_REFRESH_SKEW_SECS)
         })
         .unwrap_or(true)
 }
 
 fn body_excerpt(value: &str) -> String {
-    aether_oauth::core::redacted_oauth_error_body_excerpt(value)
+    aether_oauth::protocol::redacted_oauth_error_body_excerpt(value)
 }
 
 #[cfg(test)]

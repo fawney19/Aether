@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use aether_loadtools::{
+use aether_testing_loadtools::{
     run_http_load_probe_with_options, HttpLoadProbeConfig, HttpLoadProbeOptions,
 };
 use reqwest::Method;
@@ -32,7 +32,7 @@ fn parse_args(
     let mut method = Method::GET;
     let mut headers = std::collections::BTreeMap::new();
     let mut body: Option<Vec<u8>> = None;
-    let mut response_mode = aether_loadtools::HttpLoadProbeResponseMode::HeadersOnly;
+    let mut response_mode = aether_testing_loadtools::HttpLoadProbeResponseMode::HeadersOnly;
     let mut require_sse_done = false;
     let mut http1_only = false;
     let mut http2_prior_knowledge = false;
@@ -158,15 +158,17 @@ fn parse_header_arg(value: &str) -> Result<(String, String), Box<dyn std::error:
 
 fn parse_response_mode(
     value: &str,
-) -> Result<aether_loadtools::HttpLoadProbeResponseMode, Box<dyn std::error::Error>> {
+) -> Result<aether_testing_loadtools::HttpLoadProbeResponseMode, Box<dyn std::error::Error>> {
     match value.trim().to_ascii_lowercase().as_str() {
         "headers" | "headers-only" | "header" => {
-            Ok(aether_loadtools::HttpLoadProbeResponseMode::HeadersOnly)
+            Ok(aether_testing_loadtools::HttpLoadProbeResponseMode::HeadersOnly)
         }
         "first-body-byte" | "first-body" | "first-byte" | "first-chunk" => {
-            Ok(aether_loadtools::HttpLoadProbeResponseMode::FirstBodyByte)
+            Ok(aether_testing_loadtools::HttpLoadProbeResponseMode::FirstBodyByte)
         }
-        "full" | "full-body" | "body" => Ok(aether_loadtools::HttpLoadProbeResponseMode::FullBody),
+        "full" | "full-body" | "body" => {
+            Ok(aether_testing_loadtools::HttpLoadProbeResponseMode::FullBody)
+        }
         other => Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!(
@@ -192,6 +194,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-loadtools --bin http_load_probe -- --url <URL> --requests <N> --concurrency <N> [--warmup-url <URL>] [--warmup-connections N] [--method GET] [--timeout-ms 30000] [--connect-timeout-ms 10000] [--client-shards 1] [--pool-max-idle-per-host N] [--start-ramp-ms 0] [--first-body-hold-ms 0] [--http1-only | --http2-prior-knowledge] [-H 'Name: value'] [--body JSON | --body-file path] [--response-mode headers|first-body-byte|full] [--require-sse-done]"
+        "usage: cargo run -p aether-testing-loadtools --bin http_load_probe -- --url <URL> --requests <N> --concurrency <N> [--warmup-url <URL>] [--warmup-connections N] [--method GET] [--timeout-ms 30000] [--connect-timeout-ms 10000] [--client-shards 1] [--pool-max-idle-per-host N] [--start-ramp-ms 0] [--first-body-hold-ms 0] [--http1-only | --http2-prior-knowledge] [-H 'Name: value'] [--body JSON | --body-file path] [--response-mode headers|first-body-byte|full] [--require-sse-done]"
     );
 }

@@ -142,75 +142,15 @@ impl std::fmt::Debug for AdminPoolBatchImportItem {
     }
 }
 
-fn admin_pool_reason_indicates_ban(reason: &str) -> bool {
-    let normalized = reason.trim().to_ascii_lowercase();
-    !normalized.is_empty()
-        && [
-            "banned",
-            "forbidden",
-            "blocked",
-            "suspend",
-            "deactivated",
-            "disabled",
-            "verification",
-            "workspace",
-            "受限",
-            "封",
-            "禁",
-        ]
-        .iter()
-        .any(|hint| normalized.contains(hint))
-}
-
-pub fn admin_pool_key_account_quota_exhausted(
-    key: &StoredProviderCatalogKey,
-    provider_type: &str,
-) -> bool {
-    aether_provider_pool::provider_pool_key_account_quota_exhausted(key, provider_type)
-}
-
-pub fn admin_pool_key_minimum_quota_reached(
-    key: &StoredProviderCatalogKey,
-    provider_type: &str,
-    provider_model_name: Option<&str>,
-) -> bool {
-    aether_provider_pool::provider_pool_key_minimum_quota_reached(
-        key,
-        provider_type,
-        provider_model_name,
-    )
-}
-
-pub fn admin_pool_key_quota_hard_blocked(
-    key: &StoredProviderCatalogKey,
-    provider_type: &str,
-) -> bool {
-    aether_provider_pool::provider_pool_key_quota_hard_blocked(key, provider_type)
-}
-
-pub fn admin_pool_key_model_quota_exhausted(
-    key: &StoredProviderCatalogKey,
-    provider_type: &str,
-    provider_model_name: &str,
-) -> Option<bool> {
-    aether_provider_pool::provider_pool_key_model_quota_exhausted(
-        key,
-        provider_type,
-        provider_model_name,
-    )
-}
-
-pub fn admin_pool_key_model_quota_hard_blocked(
-    key: &StoredProviderCatalogKey,
-    provider_type: &str,
-    provider_model_name: &str,
-) -> bool {
-    aether_provider_pool::provider_pool_key_model_quota_hard_blocked(
-        key,
-        provider_type,
-        provider_model_name,
-    )
-}
+// Keep the management API names while dispatch consumes the same provider rules directly.
+pub use aether_provider_pool::{
+    provider_pool_key_account_quota_exhausted as admin_pool_key_account_quota_exhausted,
+    provider_pool_key_is_known_banned as admin_pool_key_is_known_banned,
+    provider_pool_key_minimum_quota_reached as admin_pool_key_minimum_quota_reached,
+    provider_pool_key_model_quota_exhausted as admin_pool_key_model_quota_exhausted,
+    provider_pool_key_model_quota_hard_blocked as admin_pool_key_model_quota_hard_blocked,
+    provider_pool_key_quota_hard_blocked as admin_pool_key_quota_hard_blocked,
+};
 
 fn admin_pool_has_proxy(key: &StoredProviderCatalogKey) -> bool {
     match key.proxy.as_ref() {
@@ -427,20 +367,6 @@ pub fn admin_pool_matches_search(
     search_fields
         .into_iter()
         .any(|value| admin_pool_normalize_text(&value).contains(&search))
-}
-
-pub fn admin_pool_key_is_known_banned(key: &StoredProviderCatalogKey) -> bool {
-    let state = provider_status::resolve_pool_account_state(
-        None,
-        key.upstream_metadata.as_ref(),
-        key.oauth_invalid_reason.as_deref(),
-    );
-    if provider_status::account_state_indicates_known_ban(&state) {
-        return true;
-    }
-    key.oauth_invalid_reason
-        .as_deref()
-        .is_some_and(admin_pool_reason_indicates_ban)
 }
 
 pub fn admin_pool_sort_keys(keys: &mut [StoredProviderCatalogKey]) {

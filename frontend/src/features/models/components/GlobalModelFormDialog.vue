@@ -596,13 +596,13 @@ import {
   getProviderLogoUrl,
   refreshModelsDevList,
   type ModelsDevModelItem,
-} from '@/api/models-dev'
+} from '@/api/modelsDev'
 import {
   createGlobalModel,
   listGlobalModels,
   updateGlobalModel,
   type GlobalModelResponse,
-} from '@/api/global-models'
+} from '@/api/globalModels'
 import type { TieredPricingConfig } from '@/api/endpoints/types'
 import {
   EMBEDDING_API_FORMATS,
@@ -611,8 +611,8 @@ import {
   cloneTieredPricingConfig,
   findGlobalModelByName,
   tieredPricingConfigsEqual,
-} from './global-model-form-helpers'
-import { tieredPricingHasImageOutputPricing } from '../utils/tiered-pricing'
+} from '../utils/globalModelFormHelpers'
+import { tieredPricingHasImageOutputPricing } from '../utils/tieredPricing'
 import {
   getModelsDevPricingSourceFromConfig,
   modelsDevPricingSourcesEqual,

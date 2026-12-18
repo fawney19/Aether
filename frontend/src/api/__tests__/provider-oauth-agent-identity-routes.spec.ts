@@ -19,7 +19,7 @@ import {
   importProviderRefreshToken,
   startProviderCookieAuthorizeTask,
   startBatchImportOAuthTask,
-} from '@/api/endpoints/provider_oauth'
+} from '@/api/endpoints/providerOauth'
 
 const CLAUDE_COOKIE_AUTHORIZE_TIMEOUT_MS = 4 * 60 * 1000
 

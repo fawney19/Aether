@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildModelsDevTieredPricing,
   resolveModelsDevTieredPricing,
-} from '@/api/models-dev-pricing'
+} from '@/api/modelsDevPricing'
 
 describe('buildModelsDevTieredPricing', () => {
   it('maps context bands and cache prices without flattening them', () => {

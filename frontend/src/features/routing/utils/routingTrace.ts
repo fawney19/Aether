@@ -1,35 +1,4 @@
-export interface RoutingCandidateRankVector {
-  provider_priority_before: number
-  provider_priority_after: number
-  key_priority_before: number
-  key_priority_after: number
-}
-
-export interface RoutingCandidateTrace {
-  candidate_kind: 'provider' | 'pool_group'
-  provider_id: string
-  endpoint_id: string
-  model_id: string
-  key_id?: string | null
-  ranking_vector: RoutingCandidateRankVector
-  skip_reason?: string | null
-  selected_order?: number | null
-}
-
-export interface RoutingDecisionTrace {
-  group_id?: string | null
-  group_name?: string | null
-  group_version?: number | null
-  billing_multiplier?: number | null
-  selection_source: string
-  selected_rules: string[]
-  original_model: string
-  resolved_model: string
-  client_api_format: string
-  global_candidates: RoutingCandidateTrace[]
-  pool_expansion: unknown[]
-  runtime_facts: Record<string, unknown>
-}
+import type { RoutingCandidateTrace, RoutingDecisionTrace } from '@/types/routing'
 
 export function candidateTraceLabel(candidate: RoutingCandidateTrace): string {
   const kind = candidate.candidate_kind === 'pool_group' ? '号池' : 'Provider'

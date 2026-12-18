@@ -87,7 +87,7 @@ import type {
   User,
   UserGroup,
 } from '@/api/users'
-import type { UserGroupFormState } from './user-management-types'
+import type { UserGroupFormState } from '../types'
 
 const props = defineProps<{
   open: boolean

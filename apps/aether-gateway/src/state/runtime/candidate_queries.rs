@@ -216,7 +216,7 @@ fn stored_request_candidate_from_upsert(
             .created_at_unix_ms
             .or(candidate.started_at_unix_ms)
             .or(candidate.finished_at_unix_ms)
-            .unwrap_or_else(crate::clock::current_unix_ms)
+            .unwrap_or_else(crate::infrastructure::clock::current_unix_ms)
             .try_into()
             .unwrap_or(i64::MAX),
         candidate

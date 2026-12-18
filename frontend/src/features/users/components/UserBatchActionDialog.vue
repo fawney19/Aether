@@ -176,8 +176,8 @@ import UserBatchQuotaPanel from './UserBatchQuotaPanel.vue'
 import UserBatchResultSummary from './UserBatchResultSummary.vue'
 import UserBatchRolePanel from './UserBatchRolePanel.vue'
 import UserBatchTargetSummary from './UserBatchTargetSummary.vue'
-import { USER_BATCH_ACTION_OPTIONS } from './user-management-config'
-import type { UserBatchQuotaMode } from './user-management-types'
+import { USER_BATCH_ACTION_OPTIONS } from '../utils/userManagementConfig'
+import type { UserBatchQuotaMode } from '../types'
 import { buildUserBatchBalanceAdjustmentPayload } from '@/api/users'
 import {
   createUserBatchWalletRetryCoordinator,

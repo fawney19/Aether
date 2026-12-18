@@ -10,14 +10,16 @@ use axum::{Json, Router};
 use serde_json::json;
 use tracing::warn;
 
-use crate::async_task::{
+use crate::api::router::metrics;
+use crate::background::async_task::{
     cancel_video_task, get_video_task_detail, get_video_task_stats, get_video_task_video,
     list_video_tasks,
 };
-use crate::audit::{get_auth_api_key_snapshot, get_decision_trace, get_request_candidate_trace};
-use crate::hooks::{get_request_audit_bundle, get_request_usage_audit};
-use crate::router::metrics;
+use crate::observability::audit::{
+    get_auth_api_key_snapshot, get_decision_trace, get_request_candidate_trace,
+};
 use crate::state::AppState;
+use crate::usage::http::{get_request_audit_bundle, get_request_usage_audit};
 
 #[derive(Clone, Copy)]
 struct OperationalPermission {
@@ -105,30 +107,32 @@ async fn authorize_operational_request(
         return operational_auth_required_response();
     }
 
-    match crate::control::resolve_local_admin_session_principal(&state, &headers, &uri).await {
+    match crate::identity::resolve_local_admin_session_principal(&state, &headers, &uri).await {
         Ok(Some(principal)) => {
             if permission.requires_full_admin_role
-                && !crate::roles::is_full_admin_role(&principal.user_role)
+                && !crate::identity::roles::is_full_admin_role(&principal.user_role)
             {
                 return operational_permission_denied_response(permission.required_permissions[0]);
             }
-            if permission.write && !crate::roles::can_write_admin_console(&principal.user_role) {
+            if permission.write
+                && !crate::identity::roles::can_write_admin_console(&principal.user_role)
+            {
                 return operational_permission_denied_response(permission.required_permissions[0]);
             }
         }
         Ok(None) => {
-            let client_ip = crate::headers::effective_client_ip(&headers, &remote_addr);
-            let authenticated = match crate::management_token_auth::authenticate_management_token(
+            let client_ip = crate::api::headers::effective_client_ip(&headers, &remote_addr);
+            let authenticated = match crate::identity::management_token_auth::authenticate_management_token(
                 &state, &headers, client_ip,
             )
             .await
             {
                 Ok(authenticated) => authenticated,
                 Err(
-                    crate::management_token_auth::ManagementTokenAuthError::Missing
-                    | crate::management_token_auth::ManagementTokenAuthError::Invalid,
+                    crate::identity::management_token_auth::ManagementTokenAuthError::Missing
+                    | crate::identity::management_token_auth::ManagementTokenAuthError::Invalid,
                 ) => return operational_auth_required_response(),
-                Err(crate::management_token_auth::ManagementTokenAuthError::Unavailable) => {
+                Err(crate::identity::management_token_auth::ManagementTokenAuthError::Unavailable) => {
                     return operational_error_response(
                         StatusCode::SERVICE_UNAVAILABLE,
                         "operational authentication unavailable",
@@ -138,11 +142,12 @@ async fn authorize_operational_request(
             };
 
             if permission.requires_full_admin_role
-                && !crate::roles::is_full_admin_role(&authenticated.user.role)
+                && !crate::identity::roles::is_full_admin_role(&authenticated.user.role)
             {
                 return operational_permission_denied_response(permission.required_permissions[0]);
             }
-            if permission.write && !crate::roles::can_write_admin_console(&authenticated.user.role)
+            if permission.write
+                && !crate::identity::roles::can_write_admin_console(&authenticated.user.role)
             {
                 return operational_permission_denied_response(permission.required_permissions[0]);
             }

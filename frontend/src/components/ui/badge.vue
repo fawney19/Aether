@@ -46,7 +46,7 @@ const badgeClass = computed(() =>
 </script>
 
 <template>
-  <div :class="badgeClass">
+  <div :class="badgeClass" :data-badge-variant="variant">
     <slot />
   </div>
 </template>

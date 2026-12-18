@@ -50,8 +50,8 @@ dependencies = [
  "aether-ai-formats",
  "aether-billing",
  "aether-contracts",
- "aether-data",
  "aether-data-contracts",
+ "aether-data-runtime",
  "aether-provider-pool",
  "aether-provider-transport",
  "axum",
@@ -71,10 +71,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-admission-core"
+name = "aether-admission"
 version = "0.1.0"
 dependencies = [
+ "aether-money",
+ "chrono",
+ "chrono-tz",
  "serde",
+ "serde_json",
  "thiserror 2.0.18",
 ]
 
@@ -82,7 +86,7 @@ dependencies = [
 name = "aether-ai-formats"
 version = "0.1.0"
 dependencies = [
- "aether-api-metadata",
+ "aether-ai-metadata",
  "aether-contracts",
  "base64 0.22.1",
  "http",
@@ -97,14 +101,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "aether-ai-metadata"
+version = "0.1.0"
+dependencies = [
+ "form_urlencoded",
+ "serde_json",
+]
+
+[[package]]
+name = "aether-ai-models"
+version = "0.1.0"
+dependencies = [
+ "aether-ai-metadata",
+ "aether-billing-pricing",
+ "aether-data-types",
+ "async-trait",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aether-ai-serving"
 version = "0.1.0"
 dependencies = [
  "aether-ai-formats",
  "aether-contracts",
- "aether-data-contracts",
- "aether-pool-core",
- "aether-scheduler-core",
+ "aether-scheduling-pool",
+ "aether-scheduling-selection",
  "async-trait",
  "base64 0.22.1",
  "http",
@@ -115,10 +138,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-api-metadata"
+name = "aether-analytics"
 version = "0.1.0"
 dependencies = [
- "form_urlencoded",
+ "aether-money",
+ "chrono",
+ "chrono-tz",
+ "serde",
  "serde_json",
 ]
 
@@ -126,14 +152,36 @@ dependencies = [
 name = "aether-billing"
 version = "0.1.0"
 dependencies = [
- "aether-data-contracts",
- "aether-runtime-state",
- "aether-usage-runtime",
+ "aether-billing-contracts",
+ "aether-billing-pricing",
+ "aether-data-types",
+ "aether-usage-contracts",
+ "aether-usage-metering",
  "async-trait",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
+]
+
+[[package]]
+name = "aether-billing-contracts"
+version = "0.1.0"
+dependencies = [
+ "aether-data-types",
+ "async-trait",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aether-billing-pricing"
+version = "0.1.0"
+dependencies = [
+ "aether-money",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -172,13 +220,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-data"
+name = "aether-data-adapters-postgres"
 version = "0.1.0"
 dependencies = [
- "aether-api-metadata",
- "aether-cache",
+ "aether-ai-metadata",
+ "aether-analytics",
+ "aether-billing-pricing",
  "aether-data-contracts",
- "aether-data-postgres",
+ "aether-data-query",
  "aether-wallet",
  "async-trait",
  "chrono",
@@ -189,10 +238,8 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlx",
- "thiserror 2.0.18",
  "tokio",
  "tracing",
- "url",
  "uuid",
 ]
 
@@ -200,9 +247,21 @@ dependencies = [
 name = "aether-data-contracts"
 version = "0.1.0"
 dependencies = [
- "aether-api-metadata",
+ "aether-admission",
+ "aether-ai-metadata",
+ "aether-ai-models",
+ "aether-analytics",
+ "aether-billing-contracts",
+ "aether-billing-pricing",
  "aether-contracts",
- "aether-routing-core",
+ "aether-data-types",
+ "aether-provider-catalog",
+ "aether-provider-quota",
+ "aether-scheduling-contracts",
+ "aether-scheduling-routing",
+ "aether-usage-contracts",
+ "aether-video-tasks-contracts",
+ "aether-wallet",
  "async-trait",
  "base64 0.22.1",
  "bcrypt",
@@ -218,31 +277,37 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-data-postgres"
+name = "aether-data-query"
 version = "0.1.0"
 dependencies = [
- "aether-api-metadata",
+ "sqlx",
+]
+
+[[package]]
+name = "aether-data-runtime"
+version = "0.1.0"
+dependencies = [
+ "aether-ai-metadata",
+ "aether-analytics",
+ "aether-cache",
+ "aether-data-adapters-postgres",
  "aether-data-contracts",
- "aether-data-query",
+ "aether-wallet",
  "async-trait",
  "chrono",
  "chrono-tz",
  "flate2",
  "futures-util",
+ "md-5 0.10.6",
  "serde",
  "serde_json",
  "sha2",
  "sqlx",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "url",
  "uuid",
-]
-
-[[package]]
-name = "aether-data-query"
-version = "0.1.0"
-dependencies = [
- "sqlx",
 ]
 
 [[package]]
@@ -256,14 +321,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-dispatch-core"
+name = "aether-data-types"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
- "tokio",
 ]
 
 [[package]]
@@ -272,35 +335,40 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "aether-admin",
+ "aether-admission",
  "aether-ai-formats",
  "aether-ai-serving",
+ "aether-analytics",
  "aether-billing",
  "aether-cache",
  "aether-contracts",
  "aether-crypto",
- "aether-data",
  "aether-data-contracts",
- "aether-dispatch-core",
+ "aether-data-runtime",
  "aether-gateway-control",
  "aether-gateway-execution",
  "aether-gateway-frontdoor",
  "aether-gateway-tunnel",
  "aether-gateway-workers",
  "aether-http",
- "aether-model-fetch",
+ "aether-identity",
  "aether-oauth",
- "aether-pool-core",
+ "aether-provider-catalog",
+ "aether-provider-models",
  "aether-provider-pool",
  "aether-provider-transport",
- "aether-routing-core",
- "aether-runtime",
+ "aether-runtime-base",
  "aether-runtime-state",
- "aether-scheduler-core",
+ "aether-scheduling-dispatch",
+ "aether-scheduling-pool",
+ "aether-scheduling-routing",
+ "aether-scheduling-runtime",
+ "aether-scheduling-selection",
  "aether-task-runtime",
- "aether-test-support",
- "aether-testkit",
+ "aether-testing-harness",
+ "aether-testing-support",
  "aether-usage-runtime",
- "aether-video-tasks-core",
+ "aether-video-tasks",
  "aether-wallet",
  "async-stream",
  "async-trait",
@@ -338,6 +406,7 @@ dependencies = [
  "sha2",
  "socket2 0.6.3",
  "sqlx",
+ "syn 2.0.117",
  "sysinfo",
  "tar",
  "thiserror 2.0.18",
@@ -399,7 +468,7 @@ dependencies = [
 name = "aether-gateway-tunnel"
 version = "0.1.0"
 dependencies = [
- "aether-admission-core",
+ "aether-admission",
  "aether-contracts",
  "base64 0.22.1",
  "bytes",
@@ -414,7 +483,7 @@ version = "0.1.0"
 dependencies = [
  "aether-runtime-state",
  "aether-task-runtime",
- "aether-test-support",
+ "aether-testing-support",
  "tokio",
  "tracing",
 ]
@@ -430,71 +499,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-integration-tests"
+name = "aether-identity"
 version = "0.1.0"
 dependencies = [
- "aether-contracts",
- "aether-crypto",
- "aether-data",
- "aether-data-contracts",
- "aether-gateway",
- "aether-runtime",
- "aether-runtime-state",
- "aether-testkit",
- "aether-tunnel",
- "arc-swap",
- "async-stream",
- "axum",
- "futures-util",
- "http",
- "reqwest 0.12.28",
- "rustls",
- "serde",
  "serde_json",
- "sha2",
- "sqlx",
- "tokio",
- "tokio-tungstenite 0.28.0",
- "uuid",
 ]
 
 [[package]]
-name = "aether-loadtools"
+name = "aether-money"
 version = "0.1.0"
 dependencies = [
- "aether-http",
- "aether-runtime",
- "aether-runtime-state",
- "aether-test-support",
- "bytes",
- "futures-util",
- "http",
- "libc",
- "reqwest 0.12.28",
+ "bigdecimal",
  "serde",
  "serde_json",
- "sysinfo",
- "tokio",
-]
-
-[[package]]
-name = "aether-model-fetch"
-version = "0.1.0"
-dependencies = [
- "aether-ai-formats",
- "aether-contracts",
- "aether-crypto",
- "aether-data-contracts",
- "aether-provider-transport",
- "aether-scheduler-core",
- "async-trait",
- "aws-lc-rs",
- "base64 0.22.1",
- "regex",
- "serde_json",
- "tokio",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -516,19 +533,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-pool-core"
+name = "aether-provider-catalog"
 version = "0.1.0"
 dependencies = [
- "aether-data-contracts",
+ "aether-data-types",
+ "async-trait",
+ "regex",
+ "serde",
  "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
-name = "aether-provider-core"
+name = "aether-provider-models"
 version = "0.1.0"
 dependencies = [
- "serde",
- "thiserror 2.0.18",
+ "aether-ai-formats",
+ "aether-ai-models",
+ "aether-contracts",
+ "aether-crypto",
+ "aether-provider-catalog",
+ "aether-provider-transport",
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "regex",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
 ]
 
 [[package]]
@@ -536,13 +569,23 @@ name = "aether-provider-pool"
 version = "0.1.0"
 dependencies = [
  "aether-contracts",
- "aether-data-contracts",
- "aether-pool-core",
+ "aether-provider-catalog",
  "aether-provider-transport",
+ "aether-scheduling-pool",
  "chrono",
  "serde_json",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "aether-provider-quota"
+version = "0.1.0"
+dependencies = [
+ "aether-data-types",
+ "aether-money",
+ "async-trait",
+ "serde",
 ]
 
 [[package]]
@@ -552,11 +595,13 @@ dependencies = [
  "aether-ai-formats",
  "aether-contracts",
  "aether-crypto",
- "aether-data-contracts",
+ "aether-data-types",
  "aether-http",
  "aether-oauth",
+ "aether-provider-catalog",
  "aether-runtime-state",
- "aether-video-tasks-core",
+ "aether-video-tasks",
+ "aether-video-tasks-contracts",
  "async-trait",
  "aws-lc-rs",
  "axum",
@@ -578,17 +623,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-routing-core"
-version = "0.1.0"
-dependencies = [
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "aether-runtime"
+name = "aether-runtime-base"
 version = "0.1.0"
 dependencies = [
  "async-stream",
@@ -610,8 +645,8 @@ name = "aether-runtime-state"
 version = "0.1.0"
 dependencies = [
  "aether-cache",
- "aether-data-contracts",
- "aether-runtime",
+ "aether-data-types",
+ "aether-runtime-base",
  "async-trait",
  "redis",
  "serde",
@@ -624,22 +659,88 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-scheduler-core"
+name = "aether-scheduling-contracts"
 version = "0.1.0"
 dependencies = [
- "aether-api-metadata",
+ "aether-ai-metadata",
  "aether-contracts",
- "aether-data-contracts",
- "aether-wallet",
- "chrono",
+ "aether-data-types",
+ "aether-provider-catalog",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "aether-scheduling-dispatch"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+]
+
+[[package]]
+name = "aether-scheduling-pool"
+version = "0.1.0"
+dependencies = [
+ "aether-scheduling-contracts",
+ "serde_json",
+]
+
+[[package]]
+name = "aether-scheduling-routing"
+version = "0.1.0"
+dependencies = [
  "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "aether-scheduling-runtime"
+version = "0.1.0"
+dependencies = [
+ "aether-provider-catalog",
+ "aether-runtime-state",
+ "aether-scheduling-contracts",
+ "aether-scheduling-pool",
+ "aether-scheduling-routing",
+ "aether-testing-support",
+ "chrono",
+ "dashmap",
+ "futures-util",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "aether-scheduling-selection"
+version = "0.1.0"
+dependencies = [
+ "aether-ai-metadata",
+ "aether-contracts",
+ "aether-data-types",
+ "aether-provider-catalog",
+ "aether-provider-quota",
+ "aether-scheduling-contracts",
+ "chrono",
  "serde",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "aether-task-core"
+name = "aether-task-contracts"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -650,8 +751,8 @@ dependencies = [
 name = "aether-task-runtime"
 version = "0.1.0"
 dependencies = [
- "aether-runtime",
- "aether-task-core",
+ "aether-runtime-base",
+ "aether-task-contracts",
  "serde",
  "serde_json",
  "tokio",
@@ -660,25 +761,79 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-test-support"
+name = "aether-testing-harness"
 version = "0.1.0"
 dependencies = [
+ "aether-contracts",
+ "aether-data-runtime",
+ "aether-gateway",
+ "aether-runtime-base",
+ "aether-runtime-state",
+ "aether-testing-loadtools",
+ "aether-testing-support",
+ "axum",
+ "http",
+ "sqlx",
  "tokio",
 ]
 
 [[package]]
-name = "aether-testkit"
+name = "aether-testing-integration"
 version = "0.1.0"
 dependencies = [
+ "aether-analytics",
+ "aether-billing",
  "aether-contracts",
- "aether-data",
+ "aether-crypto",
+ "aether-data-contracts",
+ "aether-data-runtime",
  "aether-gateway",
- "aether-loadtools",
- "aether-runtime",
+ "aether-runtime-base",
  "aether-runtime-state",
+ "aether-testing-harness",
+ "aether-tunnel",
+ "aether-usage-runtime",
+ "arc-swap",
+ "async-stream",
+ "async-trait",
  "axum",
+ "chrono",
+ "futures-util",
  "http",
+ "reqwest 0.12.28",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
  "sqlx",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+ "uuid",
+]
+
+[[package]]
+name = "aether-testing-loadtools"
+version = "0.1.0"
+dependencies = [
+ "aether-http",
+ "aether-runtime-base",
+ "aether-runtime-state",
+ "aether-testing-support",
+ "bytes",
+ "futures-util",
+ "http",
+ "libc",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+]
+
+[[package]]
+name = "aether-testing-support"
+version = "0.1.0"
+dependencies = [
  "tokio",
 ]
 
@@ -689,7 +844,7 @@ dependencies = [
  "aether-contracts",
  "aether-gateway-tunnel",
  "aether-http",
- "aether-runtime",
+ "aether-runtime-base",
  "aether-runtime-state",
  "anyhow",
  "arc-swap",
@@ -728,11 +883,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-usage-core"
+name = "aether-usage-contracts"
 version = "0.1.0"
 dependencies = [
+ "aether-ai-metadata",
+ "aether-billing-pricing",
+ "aether-contracts",
+ "aether-data-types",
  "serde",
+ "serde_json",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "aether-usage-metering"
+version = "0.1.0"
+dependencies = [
+ "aether-contracts",
+ "serde_json",
 ]
 
 [[package]]
@@ -741,9 +909,11 @@ version = "0.1.0"
 dependencies = [
  "aether-ai-formats",
  "aether-contracts",
- "aether-data",
  "aether-data-contracts",
+ "aether-data-runtime",
  "aether-runtime-state",
+ "aether-usage-contracts",
+ "aether-usage-metering",
  "async-trait",
  "base64 0.22.1",
  "futures-util",
@@ -754,12 +924,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "aether-video-tasks-core"
+name = "aether-video-tasks"
 version = "0.1.0"
 dependencies = [
  "aether-contracts",
  "aether-crypto",
- "aether-data-contracts",
+ "aether-data-types",
+ "aether-video-tasks-contracts",
  "async-trait",
  "serde",
  "serde_json",
@@ -769,10 +940,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "aether-video-tasks-contracts"
+version = "0.1.0"
+dependencies = [
+ "aether-data-types",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "aether-wallet"
 version = "0.1.0"
 dependencies = [
+ "aether-money",
+ "chrono",
+ "chrono-tz",
  "serde",
+ "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

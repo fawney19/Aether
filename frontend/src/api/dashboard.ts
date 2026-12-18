@@ -1,5 +1,5 @@
 import apiClient from './client'
-import { cachedRequest, buildCacheKey } from '@/utils/cache'
+import { cache, cachedRequest, buildCacheKey } from '@/utils/cache'
 
 const REQUEST_DETAIL_PREFETCH_TTL_MS = 5_000
 
@@ -69,6 +69,15 @@ export interface TokenBreakdown {
 }
 
 export interface DashboardStatsResponse {
+  scope?: 'personal'
+  period?: { start_date: string; end_date: string; requests: number; tokens: number }
+  credit?: {
+    unlimited: boolean
+    currency: string
+    total_available_balance: number | null
+    wallet_balance: number
+    package_balance: number
+  }
   stats: DashboardStat[]
   today?: {
     requests: number
@@ -416,6 +425,7 @@ export interface DailyStat {
 }
 
 export interface DailyStatsResponse {
+  scope?: 'personal'
   daily_stats: DailyStat[]
   model_summary: ModelSummary[]
   provider_summary?: ProviderSummary[] // 仅管理员返回
@@ -427,6 +437,7 @@ export interface DailyStatsResponse {
 }
 
 export interface TimeRangeParams {
+  scope?: 'personal'
   start_date?: string
   end_date?: string
   preset?: string
@@ -437,8 +448,9 @@ export interface TimeRangeParams {
 
 export const dashboardApi = {
   // 获取仪表盘统计数据
-  async getStats(params?: TimeRangeParams): Promise<DashboardStatsResponse> {
+  async getStats(params?: TimeRangeParams, force = false): Promise<DashboardStatsResponse> {
     const cacheKey = buildCacheKey('dashboard:stats', params as Record<string, unknown> | undefined)
+    if (force) cache.delete(cacheKey)
     return cachedRequest(
       cacheKey,
       async () => {
@@ -510,8 +522,9 @@ export const dashboardApi = {
   },
 
   // 获取每日统计数据
-  async getDailyStats(params?: TimeRangeParams & { days?: number }): Promise<DailyStatsResponse> {
+  async getDailyStats(params?: TimeRangeParams & { days?: number }, force = false): Promise<DailyStatsResponse> {
     const cacheKey = buildCacheKey('dashboard:daily-stats', params as Record<string, unknown> | undefined)
+    if (force) cache.delete(cacheKey)
     return cachedRequest(
       cacheKey,
       async () => {

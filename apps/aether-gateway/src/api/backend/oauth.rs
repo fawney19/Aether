@@ -1,7 +1,8 @@
 use axum::routing::{any, get};
 use axum::Router;
 
-use crate::{handlers::proxy::proxy_request, state::AppState};
+use crate::api::handlers::proxy::proxy_request;
+use crate::state::AppState;
 
 pub(crate) fn mount_oauth_routes(router: Router<AppState>) -> Router<AppState> {
     router

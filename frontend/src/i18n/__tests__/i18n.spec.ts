@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 
 import { createI18n, getI18nLocale, normalizeLocale, setI18nLocale, useI18n, useLocaleOptions } from '@/i18n'
 import { formatDate, formatRelativeTime } from '@/utils/format'
-import { BUILTIN_TOOLS, BUILTIN_TOOL_BREADCRUMBS } from '@/config/builtin-tools'
+import { BUILTIN_TOOLS, BUILTIN_TOOL_BREADCRUMBS } from '@/config/builtinTools'
 
 describe('i18n infrastructure', () => {
   beforeEach(() => {

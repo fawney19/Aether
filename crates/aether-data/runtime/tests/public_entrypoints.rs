@@ -14,7 +14,7 @@ fn deprecated_aether_data_entrypoints_are_not_exposed_or_used() {
         .parent()
         .and_then(Path::parent)
         .and_then(Path::parent)
-        .expect("aether-data should live under crates/aether-data/runtime/");
+        .expect("aether-data-runtime should live under crates/aether-data/runtime/");
     let mut violations = Vec::new();
 
     for relative_dir in ["apps", "crates"] {
@@ -27,7 +27,7 @@ fn deprecated_aether_data_entrypoints_are_not_exposed_or_used() {
 
     assert!(
         violations.is_empty(),
-        "deprecated aether-data entrypoints should not be exposed or used inside the workspace:\n{}",
+        "deprecated aether-data-runtime entrypoints should not be exposed or used inside the workspace:\n{}",
         violations.join("\n")
     );
 }
@@ -69,7 +69,7 @@ fn collect_file_violations(
 ) {
     let relative = relative_path(path, workspace_root);
 
-    collect_alias_violations(&relative, source, "aether_data", violations);
+    collect_alias_violations(&relative, source, "aether_data_runtime", violations);
 
     if relative.starts_with("crates/aether-data/runtime/src") {
         collect_alias_violations(&relative, source, "crate", violations);
@@ -211,7 +211,7 @@ fn relative_path(path: &Path, workspace_root: &Path) -> PathBuf {
 #[test]
 fn grouped_import_scanner_allows_nested_new_paths() {
     let source = r#"
-use aether_data::{
+use aether_data_runtime::{
     driver::{postgres::PostgresPool},
     lifecycle::{backfill::PendingBackfillInfo, migrate::PendingMigrationInfo},
 };
@@ -220,7 +220,7 @@ use aether_data::{
     collect_alias_violations(
         Path::new("crates/example/src/lib.rs"),
         source,
-        "aether_data",
+        "aether_data_runtime",
         &mut violations,
     );
     assert!(violations.is_empty(), "{violations:#?}");
@@ -229,7 +229,7 @@ use aether_data::{
 #[test]
 fn grouped_import_scanner_rejects_top_level_old_paths() {
     let source = r#"
-use aether_data::{
+use aether_data_runtime::{
     postgres::PostgresPool,
     redis::{RedisKvRunner, RedisLockRunner},
 };
@@ -238,7 +238,7 @@ use aether_data::{
     collect_alias_violations(
         Path::new("crates/example/src/lib.rs"),
         source,
-        "aether_data",
+        "aether_data_runtime",
         &mut violations,
     );
     assert_eq!(violations.len(), 2, "{violations:#?}");

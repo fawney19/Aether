@@ -80,7 +80,7 @@ import { computed } from 'vue'
 
 import { Badge } from '@/components/ui'
 import { isCyberPolicyError } from '../utils/cyberError'
-import { formatServiceTierFact } from '../utils/service-tier'
+import { formatServiceTierFact } from '../utils/serviceTier'
 
 type ModelBadgeKey = 'compact' | 'reasoning' | 'fast' | 'service-tier' | 'cyber' | 'reasoning_tokens'
 

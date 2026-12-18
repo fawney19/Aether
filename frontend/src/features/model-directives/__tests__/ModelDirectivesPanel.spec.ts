@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 
-import ModelDirectivesPanel from '../ModelDirectivesPanel.vue'
-import { createDefaultModelDirectivesConfig } from '../modelDirectivesConfig'
+import ModelDirectivesPanel from '../components/ModelDirectivesPanel.vue'
+import { createDefaultModelDirectivesConfig } from '../utils/modelDirectivesConfig'
 
 vi.mock('@/components/ui', async () => {
   const { defineComponent, h } = await import('vue')

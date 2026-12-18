@@ -558,7 +558,11 @@ impl SqlxUsageReadRepository {
     }
 }
 
-pub async fn preview_usage_cleanup_impl(
+// Keep the existing public import usable by downstream callers.
+#[doc(hidden)]
+pub use preview_usage_cleanup as preview_usage_cleanup_impl;
+
+pub async fn preview_usage_cleanup(
     pool: &PostgresPool,
     window: &UsageCleanupWindow,
     targets: UsageCleanupTargets,
@@ -1320,7 +1324,7 @@ async fn compress_usage_body_fields(
             let detached = build_usage_body_externalization(&row)?;
             if detached.refs.any_present() {
                 for blob in &detached.blobs {
-                    sqlx::query(super::UPSERT_USAGE_BODY_BLOB_SQL)
+                    sqlx::query(crate::usage::write::snapshots::UPSERT_USAGE_BODY_BLOB_SQL)
                         .bind(&blob.body_ref)
                         .bind(&row.request_id)
                         .bind(blob.body_field)
@@ -1613,7 +1617,7 @@ mod tests {
                         .expect("legacy inline body should be seeded");
                     }
                 } else if request_id != "foreign-ref" {
-                    sqlx::query(super::super::UPSERT_USAGE_BODY_BLOB_SQL)
+                    sqlx::query(crate::usage::write::snapshots::UPSERT_USAGE_BODY_BLOB_SQL)
                         .bind(usage_body_ref(request_id, field))
                         .bind(request_id)
                         .bind(field.as_storage_field())
@@ -1695,7 +1699,7 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let preview = super::preview_usage_cleanup_impl(
+        let preview = super::preview_usage_cleanup(
             &pool,
             &window,
             targets,

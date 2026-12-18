@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use aether_data::repository::auth_modules::{
+use aether_data_runtime::repository::auth_modules::{
     InMemoryAuthModuleReadRepository, StoredOAuthProviderModuleConfig,
 };
 use axum::body::Body;
@@ -10,7 +10,7 @@ use http::StatusCode;
 use serde_json::json;
 
 use super::super::{build_router_with_state, sample_ldap_module_config, start_server, AppState};
-use crate::constants::{
+use crate::api::constants::{
     GATEWAY_HEADER, TRUSTED_ADMIN_SESSION_ID_HEADER, TRUSTED_ADMIN_USER_ID_HEADER,
     TRUSTED_ADMIN_USER_ROLE_HEADER,
 };
@@ -48,7 +48,7 @@ async fn gateway_handles_admin_ldap_config_locally_with_trusted_admin_principal(
 
     let response = reqwest::Client::new()
         .get(format!("{gateway_url}/api/admin/ldap/config"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -110,7 +110,7 @@ async fn gateway_updates_admin_ldap_config_locally_with_trusted_admin_principal(
     let client = reqwest::Client::new();
     let update_response = client
         .put(format!("{gateway_url}/api/admin/ldap/config"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -142,7 +142,7 @@ async fn gateway_updates_admin_ldap_config_locally_with_trusted_admin_principal(
 
     let get_response = client
         .get(format!("{gateway_url}/api/admin/ldap/config"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
@@ -197,7 +197,7 @@ async fn gateway_tests_admin_ldap_connection_locally_with_trusted_admin_principa
 
     let response = reqwest::Client::new()
         .post(format!("{gateway_url}/api/admin/ldap/test"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")

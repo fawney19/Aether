@@ -1,4 +1,3 @@
-import { translate } from '@/i18n'
 /**
  * Gemini API 格式解析器
  */
@@ -21,6 +20,8 @@ import {
 } from './types'
 import type { RenderResult, RenderBlock, BadgeRenderBlock } from './render'
 import {
+  defaultImageLabel,
+  formatToolResult,
   createTextBlock as createTextRenderBlock,
   createBadgeBlock,
   createImageBlock as createImageRenderBlock,
@@ -37,6 +38,12 @@ type RawObject = Record<string, unknown>
  * Gemini API 格式解析器
  */
 export class GeminiParser implements ApiFormatParser {
+  constructor(private readonly imageLabel = defaultImageLabel) {}
+
+  withImageLabel(label: string) {
+    return new GeminiParser(label)
+  }
+
   readonly format = 'gemini' as const
   readonly displayName = 'Gemini'
 
@@ -537,7 +544,7 @@ export class GeminiParser implements ApiFormatParser {
       case 'tool_result': {
         const content = typeof block.content === 'string'
           ? block.content
-          : this.formatParsedToolResultContent(block.content)
+          : formatToolResult(block.content, this.imageLabel)
         return createToolResultRenderBlock(content, block.isError)
       }
 
@@ -734,21 +741,6 @@ export class GeminiParser implements ApiFormatParser {
       }
     }
     return JSON.stringify(input, null, 2)
-  }
-
-  /**
-   * 格式化已解析的工具结果内容
-   */
-  private formatParsedToolResultContent(content: ContentBlock[]): string {
-    return content
-      .map(block => {
-        if (block.type === 'text') return block.text
-        if (block.type === 'image') return translate('ui.imagea71f445')
-        if (block.type === 'error') return `[错误: ${block.message}]`
-        return ''
-      })
-      .filter(Boolean)
-      .join('\n')
   }
 }
 

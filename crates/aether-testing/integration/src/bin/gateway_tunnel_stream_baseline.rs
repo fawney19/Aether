@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use aether_gateway::tunnel_protocol as protocol;
-use aether_testkit::{
+use aether_testing_harness::{
     fetch_prometheus_samples, find_metric_value_u64, init_test_runtime_for,
     insert_tunnel_harness_auth_headers, run_http_load_probe, HttpLoadProbeConfig,
     HttpLoadProbeResponseMode, HttpLoadProbeResult, PrometheusSample, TunnelHarness,
@@ -105,7 +105,7 @@ struct AcceptanceReport {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 
@@ -678,6 +678,6 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "usage: cargo run -p aether-integration-tests --bin gateway_tunnel_stream_baseline -- [--requests 200] [--concurrency 20] [--body-bytes 6291456] [--tunnel-connections 4] [--outbound-queue-capacity 512] [--close-one-connection-after-ms 1000] [--require-acceptance] [--timeout-ms 10000] [--output /tmp/gateway_tunnel_baseline.json]"
+        "usage: cargo run -p aether-testing-integration --bin gateway_tunnel_stream_baseline -- [--requests 200] [--concurrency 20] [--body-bytes 6291456] [--tunnel-connections 4] [--outbound-queue-capacity 512] [--close-one-connection-after-ms 1000] [--require-acceptance] [--timeout-ms 10000] [--output /tmp/gateway_tunnel_baseline.json]"
     );
 }

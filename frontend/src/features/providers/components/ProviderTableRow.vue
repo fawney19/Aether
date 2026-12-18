@@ -238,7 +238,7 @@ import {
   getEndpointHealthBarWidth,
   getEndpointDotColor,
   getEndpointTooltip,
-} from '@/features/providers/composables/useEndpointStatus'
+} from '@/features/providers/utils/endpointStatus'
 import type { BalanceExtraItem } from '@/features/providers/auth-templates'
 import { useI18n } from '@/i18n'
 import { safeExternalWebUrl } from '@/utils/navigationSecurity'

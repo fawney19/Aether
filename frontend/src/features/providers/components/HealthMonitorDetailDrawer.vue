@@ -131,7 +131,7 @@ import HealthRelatedMonitorCard from './HealthRelatedMonitorCard.vue'
 import type {
   HealthMonitorDetailSource,
   HealthMonitorDetailTarget
-} from './health-monitor-utils'
+} from '../utils/healthMonitorUtils'
 
 const props = defineProps<{
   open: boolean

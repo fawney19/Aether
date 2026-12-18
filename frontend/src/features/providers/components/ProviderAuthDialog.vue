@@ -360,9 +360,9 @@ import {
   formatQuotaFromSchema,
   handleSchemaFieldChange,
   type CredentialsSchema,
-} from '../auth-templates/schema-utils'
+} from '../auth-templates/schemaUtils'
 import ProxyNodeSelect from './ProxyNodeSelect.vue'
-import { useProxyNodesStore } from '@/stores/proxy-nodes'
+import { useProxyNodesStore } from '@/stores/proxyNodes'
 
 const props = defineProps<{
   open: boolean

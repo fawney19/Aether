@@ -16,9 +16,9 @@ use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogKeyRuntimeMetadataUpdate, ProviderCatalogKeyStatusSnapshotUpdate,
     ProviderCatalogProviderConfigCasUpdate, ProviderCatalogProxyCasUpdate,
     ProviderCatalogReadRepository, ProviderCatalogUpstreamMetadataNamespaceUpdate,
-    ProviderCatalogWriteRepository, StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
-    StoredProviderCatalogKeyMaintenanceSummary, StoredProviderCatalogKeyPage,
-    StoredProviderCatalogKeyStats, StoredProviderCatalogProvider,
+    ProviderCatalogWriteRepository, ProviderKeyRoutingSummary, StoredProviderCatalogEndpoint,
+    StoredProviderCatalogKey, StoredProviderCatalogKeyMaintenanceSummary,
+    StoredProviderCatalogKeyPage, StoredProviderCatalogKeyStats, StoredProviderCatalogProvider,
 };
 use aether_data_contracts::DataLayerError;
 
@@ -3096,6 +3096,44 @@ impl ProviderCatalogReadRepository for SqlxProviderCatalogReadRepository {
         Self::list_key_summaries_by_provider_ids(self, provider_ids).await
     }
 
+    async fn active_key_routing_summaries(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<ProviderKeyRoutingSummary>, DataLayerError> {
+        if provider_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Some schemas still use json rather than jsonb. Distinguish the
+        // boolean false from the string "false", just like the write policy.
+        collect_query_rows(
+            sqlx::query(
+                r#"
+SELECT provider_id,
+       BOOL_OR(auto_fetch_models) AS auto_fetch_models,
+       BOOL_OR(NULLIF(proxy::jsonb, 'null'::jsonb) IS NOT NULL
+               AND proxy::jsonb -> 'enabled' IS DISTINCT FROM 'false'::jsonb) AS has_proxy,
+       BOOL_OR(NULLIF(fingerprint::jsonb -> 'transport_profile', 'null'::jsonb) IS NOT NULL)
+           AS has_transport_profile
+FROM provider_api_keys
+WHERE provider_id = ANY($1) AND is_active
+GROUP BY provider_id
+ORDER BY provider_id
+"#,
+            )
+            .bind(provider_ids)
+            .fetch(&self.pool),
+            |row| {
+                Ok(ProviderKeyRoutingSummary {
+                    provider_id: row_get(row, "provider_id")?,
+                    auto_fetch_models: row_get(row, "auto_fetch_models")?,
+                    has_proxy: row_get(row, "has_proxy")?,
+                    has_transport_profile: row_get(row, "has_transport_profile")?,
+                })
+            },
+        )
+        .await
+    }
+
     async fn list_key_maintenance_summaries_by_provider_ids(
         &self,
         provider_ids: &[String],
@@ -4166,6 +4204,85 @@ mod tests {
         sqlx::query("DELETE FROM providers WHERE id=$1")
             .bind(&id)
             .execute(repository.pool())
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires AETHER_TEST_DATABASE_URL and PostgreSQL migrations"]
+    async fn live_provider_plugin_routing_summary_matches_active_keys() {
+        use super::{ProviderCatalogReadRepository, ProviderKeyRoutingSummary};
+        let pool = sqlx::PgPool::connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        let repository = SqlxProviderCatalogReadRepository::new(pool.clone());
+        let provider_id = uuid::Uuid::new_v4().to_string();
+        let ids = std::slice::from_ref(&provider_id);
+        sqlx::query("INSERT INTO providers (id, name, provider_type) VALUES ($1, $1, 'custom')")
+            .bind(&provider_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut expected = ProviderKeyRoutingSummary {
+            provider_id: provider_id.clone(),
+            auto_fetch_models: false,
+            has_proxy: false,
+            has_transport_profile: false,
+        };
+        assert!(repository
+            .active_key_routing_summaries(ids)
+            .await
+            .unwrap()
+            .is_empty());
+        for (active, fetch, proxy, fingerprint) in [
+            (
+                false,
+                true,
+                json!({"enabled": true}),
+                json!({"transport_profile":{}}),
+            ),
+            (true, false, json!(null), json!(null)),
+            (
+                true,
+                false,
+                json!({"enabled":false}),
+                json!({"transport_profile":null}),
+            ),
+            (true, true, json!({"enabled":false}), json!({})),
+            (true, false, json!({"node_id":"local"}), json!({})),
+            (true, false, json!(null), json!({"transport_profile":{}})),
+        ] {
+            let id = uuid::Uuid::new_v4().to_string();
+            sqlx::query(
+                r#"INSERT INTO provider_api_keys
+                    (id, name, provider_id, total_tokens, total_cost_usd, is_active, auto_fetch_models, proxy, fingerprint)
+                   VALUES ($1, $1, $2, 0, 0, $3, $4, $5, $6)"#,
+            ).bind(&id).bind(&provider_id).bind(active).bind(fetch)
+                .bind(&proxy).bind(&fingerprint).execute(&pool).await.unwrap();
+            let rows = repository.active_key_routing_summaries(ids).await.unwrap();
+            if !active {
+                assert!(rows.is_empty());
+                continue;
+            }
+            expected.auto_fetch_models |= fetch;
+            expected.has_proxy |= proxy.get("node_id").is_some();
+            expected.has_transport_profile |= fingerprint["transport_profile"].is_object();
+            assert_eq!(rows, vec![expected.clone()]);
+        }
+        assert!(repository
+            .active_key_routing_summaries(&[])
+            .await
+            .unwrap()
+            .is_empty());
+        sqlx::query("DELETE FROM provider_api_keys WHERE provider_id = $1")
+            .bind(&provider_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM providers WHERE id = $1")
+            .bind(&provider_id)
+            .execute(&pool)
             .await
             .unwrap();
     }

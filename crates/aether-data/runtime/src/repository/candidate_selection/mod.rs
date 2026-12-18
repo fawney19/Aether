@@ -1,5 +1,7 @@
 mod memory;
 
+#[cfg(feature = "postgres")]
+pub use aether_data_adapters_postgres::SqlxMinimalCandidateSelectionReadRepository;
 #[allow(unused_imports)]
 pub(crate) use aether_data_contracts::repository::candidate_selection::{
     MinimalCandidateSelectionReadRepository, MinimalCandidateSelectionRepository,
@@ -8,6 +10,4 @@ pub(crate) use aether_data_contracts::repository::candidate_selection::{
     StoredPoolKeyCandidateRowsQuery, StoredProviderModelMapping,
     StoredRequestedModelCandidateRowsQuery,
 };
-#[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxMinimalCandidateSelectionReadRepository;
 pub use memory::InMemoryMinimalCandidateSelectionReadRepository;

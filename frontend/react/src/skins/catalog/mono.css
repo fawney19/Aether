@@ -1,0 +1,57 @@
+/* Keep the selected landscape visible over either neutral navigation surface. */
+:root[data-tone='dark'] .sidebar-nav .nav-mark::before {
+  opacity: 0.36;
+}
+:root[data-tone='light'] .sidebar-nav .nav-mark::before {
+  opacity: 0.72;
+}
+.sidebar-nav .rail-heading-toggle[aria-expanded='false'] > span {
+  background: currentColor;
+  opacity: 0.25;
+}
+.rail-nav a[aria-current]:focus-visible {
+  outline-color: var(--nav-text);
+  outline-offset: -3px;
+}
+.rail-account .avatar,
+.account-button .avatar {
+  color: var(--ink);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+.illustrated,
+.mast {
+  --high: #fff;
+  background-color: #171717;
+}
+.page-title.illustrated p,
+.entry .next-page {
+  color: #f1f1f1;
+}
+.entry .next-page {
+  background-color: rgb(8 8 8 / 0.2);
+}
+.entry .next-page:hover {
+  background-color: rgb(255 255 255 / 0.14);
+}
+.illustrated .action.connect {
+  --action: #fafafa;
+  --on-action: #151515;
+}
+/* Reserve the accent for links, focus and live data. Keep large controls neutral. */
+.sidebar {
+  background: var(--rail);
+}
+.switch {
+  --switch-control-bg-checked: var(--action);
+  --switch-control-bg-checked-hover: color-mix(in srgb, var(--action), var(--on-action) 9%);
+}
+.tag:is(.info, .good, .warn, .bad) {
+  font-weight: 530;
+  background: color-mix(in srgb, var(--tint) 10%, var(--surface));
+}
+.legend button i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

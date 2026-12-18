@@ -218,7 +218,7 @@ const { t } = useI18n()
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { Check, ChevronDown, Search } from 'lucide-vue-next'
 import { Button, Checkbox, Input } from '@/components/ui'
-import type { GlobalModelResponse } from '@/api/global-models'
+import type { GlobalModelResponse } from '@/api/globalModels'
 
 const trigger = ref<HTMLButtonElement | null>(null)
 const searchInput = ref<InstanceType<typeof Input> | null>(null)

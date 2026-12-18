@@ -1,9 +1,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use aether_data::repository::management_tokens::InMemoryManagementTokenRepository;
-use aether_data::repository::users::{InMemoryUserReadRepository, StoredUserAuthRecord};
-use aether_data::repository::wallet::StoredWalletSnapshot;
+use aether_data_runtime::repository::management_tokens::InMemoryManagementTokenRepository;
+use aether_data_runtime::repository::users::{InMemoryUserReadRepository, StoredUserAuthRecord};
+use aether_data_runtime::repository::wallet::StoredWalletSnapshot;
 use axum::http::StatusCode;
 use chrono::Utc;
 use reqwest::{Client, RequestBuilder, Response};
@@ -16,11 +16,17 @@ use crate::data::GatewayDataState;
 
 fn admin_headers(request: RequestBuilder) -> RequestBuilder {
     request
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
-        .header(crate::constants::TRUSTED_ADMIN_USER_ID_HEADER, "admin-user")
-        .header(crate::constants::TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .header(
-            crate::constants::TRUSTED_ADMIN_SESSION_ID_HEADER,
+            crate::api::constants::TRUSTED_ADMIN_USER_ID_HEADER,
+            "admin-user",
+        )
+        .header(
+            crate::api::constants::TRUSTED_ADMIN_USER_ROLE_HEADER,
+            "admin",
+        )
+        .header(
+            crate::api::constants::TRUSTED_ADMIN_SESSION_ID_HEADER,
             "session-admin",
         )
 }
@@ -377,7 +383,7 @@ async fn gateway_requires_wallet_write_permission_for_batch_balance_adjustments(
 
     let denied = client
         .post(format!("{gateway_url}/api/admin/users/batch-action"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .bearer_auth(users_write_token)
         .json(&payload)
         .send()
@@ -397,7 +403,7 @@ async fn gateway_requires_wallet_write_permission_for_batch_balance_adjustments(
 
     let allowed = client
         .post(format!("{gateway_url}/api/admin/users/batch-action"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .bearer_auth(wallet_write_token)
         .json(&payload)
         .send()
@@ -413,7 +419,7 @@ async fn gateway_requires_wallet_write_permission_for_batch_balance_adjustments(
 
     let allowed_with_wallet_admin = client
         .post(format!("{gateway_url}/api/admin/users/batch-action"))
-        .header(crate::constants::GATEWAY_HEADER, "rust-phase3b")
+        .header(crate::api::constants::GATEWAY_HEADER, "rust-phase3b")
         .bearer_auth(wallet_admin_token)
         .json(&json!({
             "selection": payload["selection"],

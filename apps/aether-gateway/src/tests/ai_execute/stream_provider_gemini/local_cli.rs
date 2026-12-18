@@ -1937,7 +1937,7 @@ async fn gateway_executes_antigravity_gemini_cli_stream_via_local_decision_gate_
         )
         .with_system_default_routing_group_for_tests()
         .with_system_config_values_for_tests([(
-            crate::constants::ANTIGRAVITY_BEARER_BRIDGE_CONFIG_KEY.to_string(),
+            crate::api::constants::ANTIGRAVITY_BEARER_BRIDGE_CONFIG_KEY.to_string(),
             json!({
                 "enabled": true,
                 "auth_user_id": "user-antigravity-cli-oauth-stream-local-1",
@@ -2116,7 +2116,7 @@ async fn gateway_executes_antigravity_gemini_cli_stream_via_local_decision_gate_
     let inbound_status = inbound_response.status();
     let inbound_miss_reason = inbound_response
         .headers()
-        .get(crate::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
+        .get(crate::api::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("-")
         .to_string();
@@ -2226,7 +2226,7 @@ async fn gateway_executes_antigravity_gemini_cli_stream_via_local_decision_gate_
     let bearer_only_status = bearer_only_response.status();
     let bearer_only_miss_reason = bearer_only_response
         .headers()
-        .get(crate::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
+        .get(crate::api::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("-")
         .to_string();
@@ -2326,7 +2326,7 @@ async fn gateway_executes_antigravity_gemini_cli_stream_via_local_decision_gate_
     let native_model_status = native_model_response.status();
     let native_model_miss_reason = native_model_response
         .headers()
-        .get(crate::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
+        .get(crate::api::constants::LOCAL_EXECUTION_RUNTIME_MISS_REASON_HEADER)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("-")
         .to_string();

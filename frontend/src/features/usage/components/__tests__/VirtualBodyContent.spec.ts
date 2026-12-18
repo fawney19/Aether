@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
-import VirtualBodyContent from '../RequestDetailDrawer/VirtualBodyContent.vue'
+import VirtualBodyContent from '../request-detail-drawer/VirtualBodyContent.vue'
 
 type Chunk = { hasNext: boolean, text: string }
 const apps: Array<{ app: App, root: HTMLElement }> = []

@@ -1,7 +1,7 @@
-use aether_data_contracts::repository::provider_catalog::{
+use aether_provider_catalog::repository::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
 };
-use aether_pool_core::{PoolMemberSignals, PoolSchedulingPreset};
+use aether_scheduling_pool::{PoolMemberSignals, PoolSchedulingPreset};
 use serde_json::{Map, Value};
 
 use crate::capability::{ProviderPoolCapabilities, ProviderPoolCapability};

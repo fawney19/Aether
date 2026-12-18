@@ -4,12 +4,6 @@ use super::{
     EXECUTION_PATH_EXECUTION_RUNTIME_SYNC, EXECUTION_PATH_HEADER, TRACE_ID_HEADER,
 };
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::auth::{
-    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
-};
-use aether_data::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
-use aether_data::repository::candidates::InMemoryRequestCandidateRepository;
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use aether_data_contracts::repository::candidate_selection::{
     StoredMinimalCandidateSelectionRow, StoredProviderModelMapping,
 };
@@ -19,6 +13,12 @@ use aether_data_contracts::repository::candidates::{
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
+use aether_data_runtime::repository::auth::{
+    InMemoryAuthApiKeySnapshotRepository, StoredAuthApiKeySnapshot,
+};
+use aether_data_runtime::repository::candidate_selection::InMemoryMinimalCandidateSelectionReadRepository;
+use aether_data_runtime::repository::candidates::InMemoryRequestCandidateRepository;
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
 use sha2::{Digest, Sha256};
 
 const SEARCH_SYNC_TEST_STACK_BYTES: usize = 16 * 1024 * 1024;
@@ -362,7 +362,7 @@ async fn gateway_executes_codex_search_with_responses_permission_and_search_cont
             DEVELOPMENT_ENCRYPTION_KEY,
         )
         .with_system_config_values_for_tests([(
-            crate::system_features::ENABLE_MODEL_DIRECTIVES_CONFIG_KEY.to_string(),
+            crate::state::system_features::ENABLE_MODEL_DIRECTIVES_CONFIG_KEY.to_string(),
             json!(true),
         )]);
     let state = build_state_with_execution_runtime_override(execution_runtime_url)
@@ -638,7 +638,7 @@ fn gateway_executes_codex_memories_with_responses_permission_and_native_json() {
             ));
             let request_candidates = Arc::new(InMemoryRequestCandidateRepository::default());
             let data = crate::data::GatewayDataState::with_auth_candidate_selection_provider_catalog_and_request_candidate_repository_for_tests(auth,candidates,catalog,Arc::clone(&request_candidates),DEVELOPMENT_ENCRYPTION_KEY)
-            .with_system_config_values_for_tests([(crate::system_features::ENABLE_MODEL_DIRECTIVES_CONFIG_KEY.to_string(),json!(true))]);
+            .with_system_config_values_for_tests([(crate::state::system_features::ENABLE_MODEL_DIRECTIVES_CONFIG_KEY.to_string(),json!(true))]);
             let (runtime_url, runtime_handle) = start_server(runtime).await;
             let state = build_state_with_execution_runtime_override(runtime_url)
                 .with_data_state_for_tests(data);

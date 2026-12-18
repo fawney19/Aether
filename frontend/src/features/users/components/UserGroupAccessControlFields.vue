@@ -145,7 +145,7 @@ import {
 import { MultiSelect } from '@/components/common'
 import { parseNumberInput } from '@/utils/form'
 import { useI18n } from '@/i18n'
-import type { UserGroupFormState, UserSelectOption } from './user-management-types'
+import type { UserGroupFormState, UserSelectOption } from '../types'
 
 const props = defineProps<{
   form: UserGroupFormState

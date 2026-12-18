@@ -42,7 +42,7 @@ fn build_command() -> clap::Command {
 }
 
 fn main() -> anyhow::Result<()> {
-    let _log_shutdown = aether_runtime::LogShutdownGuard::new();
+    let _log_shutdown = aether_runtime_base::LogShutdownGuard::new();
     run()
 }
 

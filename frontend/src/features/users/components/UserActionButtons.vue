@@ -55,6 +55,7 @@
       <span v-if="mobile">{{ t('ui.devices') }}</span>
     </Button>
     <Button
+      v-if="canOperateAdmin"
       :variant="mobile ? 'outline' : 'ghost'"
       :size="mobile ? 'sm' : 'icon'"
       :class="mobile ? 'h-8 text-xs' : 'h-8 w-8'"
@@ -72,6 +73,7 @@
       <span v-if="mobile">{{ isActive ? t('ui.disable') : t('ui.enablef4f0ead') }}</span>
     </Button>
     <Button
+      v-if="canOperateAdmin"
       :variant="mobile ? 'outline' : 'ghost'"
       :size="mobile ? 'sm' : 'icon'"
       :class="mobile ? 'col-span-2 h-8 border-rose-200 text-xs text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/40' : 'h-8 w-8'"

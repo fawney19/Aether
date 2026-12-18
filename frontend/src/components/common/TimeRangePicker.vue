@@ -80,9 +80,9 @@ import {
   SelectValue,
   Input
 } from '@/components/ui'
-import type { DateRangeParams } from '@/features/usage/types'
+import type { DateRangeParams } from '@/types/dateRange'
 import { useI18n } from '@/i18n'
-import { browserTimezone, zonedInput, zonedInstant } from '@/features/overview/query'
+import { browserTimezone, offsetForZone, zonedInput, zonedInstant } from '@/utils/dateRange'
 
 const props = withDefaults(defineProps<{
   modelValue: DateRangeParams
@@ -91,10 +91,13 @@ const props = withDefaults(defineProps<{
   presetOptions?: SelectablePreset[]
   presetTriggerClass?: string
   presetOnly?: boolean
+  // A controlled page may load its own range and render both responsive pickers.
+  emitOnMount?: boolean
 }>(), {
   presetOptions: () => ['today', 'yesterday', 'last7days', 'last30days', 'last90days', 'custom'],
   presetTriggerClass: undefined,
   presetOnly: false,
+  emitOnMount: true,
 })
 const emit = defineEmits<{
   'update:modelValue': [value: DateRangeParams]
@@ -158,14 +161,16 @@ const canUseHourly = computed(() => {
 let lastEmittedValue: string | null = null
 
 function buildEmitValue(): DateRangeParams {
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const tz_offset_minutes = -new Date().getTimezoneOffset()
+  const localZone = browserTimezone()
+  const timezone = props.modelValue.timezone || localZone
+  const tz_offset_minutes = timezone === localZone ? -new Date().getTimezoneOffset() : offsetForZone(timezone)
 
   if (selectedPreset.value === 'custom') {
-    if (precise.value) {
+    const { from: currentFrom, to: currentTo } = props.modelValue
+    if (currentFrom && currentTo) {
       const zone = props.modelValue.timezone || timezone
-      if (startDate.value === zonedInput(props.modelValue.from!, zone)
-        && endDate.value === zonedInput(props.modelValue.to!, zone)) {
+      if (startDate.value === zonedInput(currentFrom, zone)
+        && endDate.value === zonedInput(currentTo, zone)) {
         return { ...props.modelValue, granularity: selectedGranularity.value }
       }
       const from = zonedInstant(startDate.value, zone)
@@ -244,5 +249,5 @@ watch([selectedPreset, startDate, endDate, selectedGranularity], () => {
     lastEmittedValue = newKey
     emit('update:modelValue', newValue)
   }
-}, { immediate: !props.presetOnly })
+}, { immediate: props.emitOnMount && !props.presetOnly })
 </script>

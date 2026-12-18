@@ -47,7 +47,7 @@
 import Badge from '@/components/ui/badge.vue'
 import Avatar from '@/components/ui/avatar.vue'
 import AvatarFallback from '@/components/ui/avatar-fallback.vue'
-import type { UserManagementRow } from './user-management-types'
+import type { UserManagementRow } from '../types'
 
 withDefaults(defineProps<{
   row: UserManagementRow

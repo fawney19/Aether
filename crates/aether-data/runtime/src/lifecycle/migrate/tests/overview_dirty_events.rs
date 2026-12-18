@@ -13,7 +13,7 @@ async fn overview_dirty_events_keep_independent_usage_writes_concurrent_and_read
     let pool = PgPool::connect(server.database_url()).await.unwrap();
     prepare_and_apply_clean_postgres_database(&pool).await;
     let at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 0, 0).unwrap();
-    let repo = aether_data_postgres::SqlxUsageReadRepository::new(pool.clone());
+    let repo = aether_data_adapters_postgres::SqlxUsageReadRepository::new(pool.clone());
     let insert = "INSERT INTO usage(id,request_id,model,provider_name,status,billing_status,created_at,response_time_ms) VALUES($1,$1,'dirty-event-test','test','completed','settled',$2,100)";
     let second_id: String = query_scalar(
         "SELECT 'second-' || n FROM generate_series(1,100) n WHERE (hashtextextended('second-' || n,0) & 15) <> (hashtextextended('first',0) & 15) LIMIT 1",

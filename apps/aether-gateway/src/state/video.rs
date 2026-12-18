@@ -1,6 +1,6 @@
 use super::{AppState, GatewayError};
 
-use crate::{async_task, video_tasks};
+use crate::background::{async_task, video_tasks};
 use aether_data_contracts::repository::video_tasks::{
     StoredVideoTask, UpsertVideoTask, VideoTaskLookupKey, VideoTaskModelCount,
     VideoTaskQueryFilter, VideoTaskStatusCount,

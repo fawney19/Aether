@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 
 use aether_data_contracts::repository::candidate_selection::{
     MinimalCandidateSelectionReadRepository, StoredApiFormatCandidateRowsQuery,
-    StoredMinimalCandidateSelectionRow, StoredPoolKeyCandidateOrder,
-    StoredPoolKeyCandidateRowsByKeyIdsQuery, StoredPoolKeyCandidateRowsQuery,
-    StoredProviderModelMapping, StoredRequestedModelCandidateRowsQuery,
+    StoredMinimalCandidateSelectionRow, StoredPoolKeyCandidateRowsByKeyIdsQuery,
+    StoredPoolKeyCandidateRowsQuery, StoredProviderModelMapping,
+    StoredRequestedModelCandidateRowsQuery,
 };
 use aether_data_contracts::DataLayerError;
 
@@ -563,183 +563,7 @@ ORDER BY
   model_id ASC
 "#;
 
-const LIST_POOL_KEYS_FOR_GROUP_SQL: &str = r#"
-SELECT
-  p.id AS provider_id,
-  p.name AS provider_name,
-  p.provider_type AS provider_type,
-  p.provider_priority AS provider_priority,
-  p.is_active AS provider_is_active,
-  pe.id AS endpoint_id,
-  pe.api_format AS endpoint_api_format,
-  pe.api_family AS endpoint_api_family,
-  pe.endpoint_kind AS endpoint_kind,
-  pe.is_active AS endpoint_is_active,
-  pak.id AS key_id,
-  pak.name AS key_name,
-  pak.auth_type AS key_auth_type,
-  pak.is_active AS key_is_active,
-  pak.api_formats AS key_api_formats,
-  pak.allowed_models AS key_allowed_models,
-  pak.capabilities AS key_capabilities,
-  pak.internal_priority AS key_internal_priority,
-  pak.global_priority_by_format AS key_global_priority_by_format,
-  m.id AS model_id,
-  m.global_model_id AS global_model_id,
-  gm.name AS global_model_name,
-  CASE
-    WHEN gm.config IS NOT NULL THEN gm.config -> 'model_mappings'
-    ELSE NULL
-  END AS global_model_mappings,
-  CASE
-    WHEN gm.config IS NOT NULL AND gm.config ? 'streaming'
-      THEN (gm.config ->> 'streaming')::BOOLEAN
-    ELSE NULL
-  END AS global_model_supports_streaming,
-  m.provider_model_name AS model_provider_model_name,
-  m.provider_model_mappings AS model_provider_model_mappings,
-  m.supports_streaming AS model_supports_streaming,
-  m.is_active AS model_is_active,
-  m.is_available AS model_is_available
-FROM providers p
-INNER JOIN provider_endpoints pe
-  ON pe.provider_id = p.id
-INNER JOIN provider_api_keys pak
-  ON pak.provider_id = p.id
-INNER JOIN models m
-  ON m.provider_id = p.id
-INNER JOIN global_models gm
-  ON gm.id = m.global_model_id
-WHERE p.is_active = TRUE
-  AND pe.is_active = TRUE
-  AND pak.is_active IS TRUE
-  AND m.is_active = TRUE
-  AND m.is_available = TRUE
-  AND gm.is_active = TRUE
-  AND LOWER(pe.api_format) = LOWER($1)
-  AND p.id = $2
-  AND pe.id = $3
-  AND m.id = $4
-  AND (
-    pak.api_formats IS NULL
-    OR EXISTS (
-      SELECT 1
-      FROM json_array_elements_text(pak.api_formats) AS fmt(value)
-      WHERE LOWER(BTRIM(fmt.value)) = ANY($5::text[])
-    )
-  )
-  AND (
-    (
-      LOWER(BTRIM(p.provider_type)) = 'codex'
-      AND LOWER(BTRIM(pak.auth_type)) = 'oauth'
-      AND LOWER($6) IN ('openai:responses', 'openai:responses:compact', 'openai:search', 'openai:image', 'codex:live')
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) = 'chatgpt_web'
-      AND LOWER(BTRIM(pak.auth_type)) IN ('oauth', 'bearer')
-      AND LOWER($6) = 'openai:image'
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) = 'claude_code'
-      AND LOWER(BTRIM(pak.auth_type)) = 'oauth'
-      AND LOWER($6) = 'claude:messages'
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) = 'kiro'
-      AND LOWER($6) = 'claude:messages'
-      AND (
-        LOWER(BTRIM(pak.auth_type)) = 'oauth'
-        OR (
-          LOWER(BTRIM(pak.auth_type)) = 'bearer'
-          AND pak.auth_config IS NOT NULL
-          AND BTRIM(pak.auth_config) <> ''
-        )
-      )
-    )
-      OR (
-        LOWER(BTRIM(p.provider_type)) = 'grok'
-        AND LOWER(BTRIM(pak.auth_type)) = 'oauth'
-        AND LOWER($6) IN ('openai:chat', 'openai:responses', 'claude:messages', 'openai:image')
-      )
-      OR (
-        LOWER(BTRIM(p.provider_type)) = 'xai'
-        AND LOWER(BTRIM(pak.auth_type)) IN ('oauth', 'bearer', 'api_key')
-        AND LOWER($6) IN ('openai:responses', 'openai:responses:compact', 'openai:image', 'openai:video')
-      )
-    OR (
-      LOWER(BTRIM(p.provider_type)) IN ('gemini_cli', 'antigravity')
-      AND LOWER(BTRIM(pak.auth_type)) = 'oauth'
-      AND LOWER($6) = 'gemini:generate_content'
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) = 'windsurf'
-      AND LOWER(BTRIM(pak.auth_type)) IN ('oauth', 'api_key', 'bearer')
-      AND LOWER($6) = 'openai:chat'
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) = 'vertex_ai'
-      AND LOWER(BTRIM(pak.auth_type)) IN ('api_key', 'service_account', 'vertex_ai')
-      AND LOWER($6) IN ('gemini:generate_content', 'gemini:embedding')
-    )
-    OR (
-      LOWER(BTRIM(p.provider_type)) NOT IN (
-        'chatgpt_web',
-        'claude_code',
-        'codex',
-        'gemini_cli',
-        'grok',
-        'vertex_ai',
-        'antigravity',
-        'kiro',
-        'windsurf',
-        'xai'
-      )
-      AND LOWER(BTRIM(pak.auth_type)) <> 'oauth'
-    )
-  )
-ORDER BY
-  pak.internal_priority ASC,
-  pak.id ASC
-LIMIT $7
-OFFSET $8
-"#;
-
-fn pool_key_candidate_order_by_sql(order: &StoredPoolKeyCandidateOrder) -> &'static str {
-    match order {
-        StoredPoolKeyCandidateOrder::InternalPriority => {
-            "ORDER BY\n  pak.internal_priority ASC,\n  pak.id ASC"
-        }
-        StoredPoolKeyCandidateOrder::Lru => {
-            "ORDER BY\n  pak.last_used_at ASC NULLS FIRST,\n  pak.internal_priority ASC,\n  pak.id ASC"
-        }
-        StoredPoolKeyCandidateOrder::CacheAffinity => {
-            "ORDER BY\n  pak.last_used_at DESC NULLS LAST,\n  pak.internal_priority ASC,\n  pak.id ASC"
-        }
-        StoredPoolKeyCandidateOrder::SingleAccount => {
-            "ORDER BY\n  pak.internal_priority ASC,\n  pak.last_used_at DESC NULLS LAST,\n  pak.id ASC"
-        }
-        StoredPoolKeyCandidateOrder::LoadBalance { .. } => {
-            "ORDER BY\n  md5($9 || ':' || pak.id) ASC,\n  pak.id ASC"
-        }
-    }
-}
-
-fn pool_key_candidate_selection_sql(order: &StoredPoolKeyCandidateOrder) -> String {
-    let default_order =
-        "ORDER BY\n  pak.internal_priority ASC,\n  pak.id ASC\nLIMIT $7\nOFFSET $8\n";
-    let replacement = format!(
-        "{}\nLIMIT $7\nOFFSET $8\n",
-        pool_key_candidate_order_by_sql(order)
-    );
-    LIST_POOL_KEYS_FOR_GROUP_SQL.replace(default_order, &replacement)
-}
-
-fn pool_key_candidate_selection_by_key_ids_sql() -> String {
-    let default_order =
-        "ORDER BY\n  pak.internal_priority ASC,\n  pak.id ASC\nLIMIT $7\nOFFSET $8\n";
-    let replacement = "AND pak.id = ANY($7::text[])\nORDER BY\n  array_position($7::text[], pak.id) ASC,\n  pak.id ASC\n";
-    LIST_POOL_KEYS_FOR_GROUP_SQL.replace(default_order, replacement)
-}
+mod pool;
 
 #[derive(Debug, Clone)]
 pub struct SqlxMinimalCandidateSelectionReadRepository {
@@ -916,88 +740,6 @@ impl SqlxMinimalCandidateSelectionReadRepository {
             );
         }
         Ok(dedupe_candidate_selection_rows(rows))
-    }
-
-    pub async fn list_pool_key_rows_for_group(
-        &self,
-        query: &StoredPoolKeyCandidateRowsQuery,
-    ) -> Result<Vec<StoredMinimalCandidateSelectionRow>, DataLayerError> {
-        let mut rows = Vec::new();
-        let canonical_api_format = normalize_api_format(&query.api_format);
-        let storage_aliases = api_format_aliases(&canonical_api_format);
-        let sql_match_aliases =
-            sql_match_aliases(&api_format_permission_aliases(&canonical_api_format));
-        let limit = i64::from(query.limit.max(1));
-        let offset = i64::from(query.offset);
-        let sql = pool_key_candidate_selection_sql(&query.order);
-        for api_format in storage_aliases {
-            let mut query_builder = sqlx::query(sql.as_str())
-                .bind(api_format)
-                .bind(query.provider_id.as_str())
-                .bind(query.endpoint_id.as_str())
-                .bind(query.model_id.as_str())
-                .bind(sql_match_aliases.clone())
-                .bind(canonical_api_format.clone())
-                .bind(limit)
-                .bind(offset);
-            if let StoredPoolKeyCandidateOrder::LoadBalance { seed } = &query.order {
-                query_builder = query_builder.bind(seed.as_str());
-            }
-            rows.extend(
-                Self::collect_query_rows(
-                    query_builder.fetch(&self.pool),
-                    map_candidate_selection_row,
-                )
-                .await?,
-            );
-        }
-        Ok(dedupe_candidate_selection_rows(rows))
-    }
-
-    pub async fn list_pool_key_rows_for_group_key_ids(
-        &self,
-        query: &StoredPoolKeyCandidateRowsByKeyIdsQuery,
-    ) -> Result<Vec<StoredMinimalCandidateSelectionRow>, DataLayerError> {
-        if query.key_ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut rows = Vec::new();
-        let canonical_api_format = normalize_api_format(&query.api_format);
-        let storage_aliases = api_format_aliases(&canonical_api_format);
-        let sql_match_aliases =
-            sql_match_aliases(&api_format_permission_aliases(&canonical_api_format));
-        let sql = pool_key_candidate_selection_by_key_ids_sql();
-        for api_format in storage_aliases {
-            rows.extend(
-                Self::collect_query_rows(
-                    sqlx::query(sql.as_str())
-                        .bind(api_format)
-                        .bind(query.provider_id.as_str())
-                        .bind(query.endpoint_id.as_str())
-                        .bind(query.model_id.as_str())
-                        .bind(sql_match_aliases.clone())
-                        .bind(canonical_api_format.clone())
-                        .bind(query.key_ids.clone())
-                        .fetch(&self.pool),
-                    map_candidate_selection_row,
-                )
-                .await?,
-            );
-        }
-        let key_order = query
-            .key_ids
-            .iter()
-            .enumerate()
-            .map(|(index, key_id)| (key_id.as_str(), index))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        let mut rows = dedupe_candidate_selection_rows(rows);
-        rows.sort_by(|left, right| {
-            key_order
-                .get(left.key_id.as_str())
-                .cmp(&key_order.get(right.key_id.as_str()))
-                .then(left.key_id.cmp(&right.key_id))
-        });
-        Ok(rows)
     }
 }
 
@@ -1178,15 +920,15 @@ fn requested_model_selection_page_sql() -> String {
 }
 
 fn api_format_aliases(api_format: &str) -> Vec<String> {
-    aether_api_metadata::api_format_storage_aliases(api_format)
+    aether_ai_metadata::api_format_storage_aliases(api_format)
 }
 
 fn api_format_permission_aliases(api_format: &str) -> Vec<String> {
-    aether_api_metadata::api_format_permission_storage_aliases(api_format)
+    aether_ai_metadata::api_format_permission_storage_aliases(api_format)
 }
 
 fn normalize_api_format(api_format: &str) -> String {
-    aether_api_metadata::normalize_api_format_alias(api_format)
+    aether_ai_metadata::normalize_api_format_alias(api_format)
 }
 
 fn sql_match_aliases(api_formats: &[String]) -> Vec<String> {
@@ -1587,7 +1329,7 @@ fn parse_provider_model_mapping_object_lenient(
     .map(|formats| {
         formats
             .into_iter()
-            .map(|value| aether_api_metadata::normalize_api_format_alias(&value))
+            .map(|value| aether_ai_metadata::normalize_api_format_alias(&value))
             .collect()
     });
     let endpoint_ids = parse_string_list(
@@ -1628,10 +1370,11 @@ mod tests {
 
     use super::{
         parse_key_policy_string_list, parse_provider_model_mappings, parse_string_list,
-        pool_key_candidate_selection_sql, requested_model_selection_page_sql,
-        requested_model_selection_sql, SqlxMinimalCandidateSelectionReadRepository,
+        pool::{pool_key_candidate_selection_sql, ELIGIBLE_POOL_KEYS},
+        requested_model_selection_page_sql, requested_model_selection_sql,
+        SqlxMinimalCandidateSelectionReadRepository,
         LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL, LIST_FOR_EXACT_API_FORMAT_SQL,
-        LIST_POOL_KEYS_FOR_GROUP_SQL, PROVIDER_MODEL_MAPPING_API_FORMAT_MATCH_MARKER,
+        PROVIDER_MODEL_MAPPING_API_FORMAT_MATCH_MARKER,
         PROVIDER_MODEL_MAPPING_API_FORMAT_MATCH_SQL,
     };
     use crate::{PostgresPoolConfig, PostgresPoolFactory};
@@ -1685,9 +1428,12 @@ mod tests {
                 "LIMIT CASE WHEN (p.config -> 'pool_advanced') IS NOT NULL THEN 1 ELSE 2147483647 END"
             ));
         }
-        assert!(!LIST_POOL_KEYS_FOR_GROUP_SQL.contains("INNER JOIN LATERAL"));
-        assert!(LIST_POOL_KEYS_FOR_GROUP_SQL.contains("AND pak.is_active IS TRUE"));
-        assert!(!LIST_POOL_KEYS_FOR_GROUP_SQL.contains("AND pak.is_active = TRUE"));
+        assert!(
+            pool_key_candidate_selection_sql(&StoredPoolKeyCandidateOrder::Lru)
+                .contains("INNER JOIN LATERAL")
+        );
+        assert!(ELIGIBLE_POOL_KEYS.contains("AND pak.is_active IS TRUE"));
+        assert!(!ELIGIBLE_POOL_KEYS.contains("AND pak.is_active = TRUE"));
     }
 
     #[test]
@@ -1696,7 +1442,7 @@ mod tests {
         for sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
             requested_model_sql.as_str(),
         ] {
             assert!(sql.contains("LOWER(BTRIM(p.provider_type)) = 'chatgpt_web'"));
@@ -1711,7 +1457,7 @@ mod tests {
         for sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
             requested_model_sql.as_str(),
         ] {
             assert!(sql.contains("LOWER(BTRIM(p.provider_type)) = 'codex'"));
@@ -1739,11 +1485,11 @@ mod tests {
         }
         assert!(!LIST_FOR_EXACT_API_FORMAT_SQL.contains(compatibility));
         assert!(!LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL.contains(compatibility));
-        assert!(!LIST_POOL_KEYS_FOR_GROUP_SQL.contains(compatibility));
+        assert!(!ELIGIBLE_POOL_KEYS.contains(compatibility));
         for permission_sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
         ] {
             assert!(!permission_sql.contains("'/v1/responses'"));
         }
@@ -1770,7 +1516,7 @@ mod tests {
         for sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
             requested_model_sql.as_str(),
         ] {
             assert!(sql.contains("LOWER(BTRIM(p.provider_type)) = 'grok'"));
@@ -1787,7 +1533,7 @@ mod tests {
         for sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
             requested_model_sql.as_str(),
         ] {
             assert!(sql.contains("LOWER(BTRIM(p.provider_type)) = 'xai'"));
@@ -1805,7 +1551,7 @@ mod tests {
         for sql in [
             LIST_FOR_EXACT_API_FORMAT_SQL,
             LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
-            LIST_POOL_KEYS_FOR_GROUP_SQL,
+            ELIGIBLE_POOL_KEYS,
             requested_model_sql.as_str(),
         ] {
             assert!(sql.contains("LOWER(BTRIM(p.provider_type)) = 'windsurf'"));
@@ -1829,7 +1575,7 @@ mod tests {
                 LIST_FOR_EXACT_API_FORMAT_AND_GLOBAL_MODEL_SQL,
                 2,
             ),
-            ("pool_keys", LIST_POOL_KEYS_FOR_GROUP_SQL, 1),
+            ("pool_keys", ELIGIBLE_POOL_KEYS, 1),
             ("requested_model", requested_model_sql.as_str(), 2),
         ] {
             let mut remaining = sql;
@@ -1869,8 +1615,12 @@ mod tests {
             pool_key_candidate_selection_sql(&StoredPoolKeyCandidateOrder::LoadBalance {
                 seed: "seed".to_string(),
             });
-        assert!(load_balance_sql.contains("md5($9 || ':' || pak.id) ASC"));
-        assert!(load_balance_sql.ends_with("LIMIT $7\nOFFSET $8\n"));
+        assert!(!load_balance_sql.contains("md5($9 ||"));
+        assert!(load_balance_sql.contains(">= md5($9::text)"));
+        assert!(load_balance_sql.contains("< md5($9::text)"));
+        assert!(load_balance_sql.contains("SELECT count(*) FROM after_seed"));
+        assert!(load_balance_sql.contains("LIMIT $7 OFFSET $8"));
+        assert_eq!(load_balance_sql.matches(ELIGIBLE_POOL_KEYS).count(), 2);
 
         let lru_sql = pool_key_candidate_selection_sql(&StoredPoolKeyCandidateOrder::Lru);
         assert!(lru_sql.contains("pak.last_used_at ASC NULLS FIRST"));

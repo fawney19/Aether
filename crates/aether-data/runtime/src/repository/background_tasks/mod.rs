@@ -9,5 +9,5 @@ pub(crate) use aether_data_contracts::repository::background_tasks::{
 };
 
 #[cfg(feature = "postgres")]
-pub use aether_data_postgres::SqlxBackgroundTaskRepository;
+pub use aether_data_adapters_postgres::SqlxBackgroundTaskRepository;
 pub use memory::InMemoryBackgroundTaskRepository;

@@ -575,7 +575,7 @@ fn auth_config_expires_soon(auth_config: Option<&Value>) -> bool {
 fn expires_at_requires_refresh(expires_at_unix_secs: Option<u64>) -> bool {
     expires_at_unix_secs
         .map(|expires_at_unix_secs| {
-            aether_oauth::core::current_unix_secs()
+            aether_oauth::protocol::current_unix_secs()
                 >= expires_at_unix_secs.saturating_sub(OAUTH_REFRESH_SKEW_SECS)
         })
         .unwrap_or(false)

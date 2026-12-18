@@ -14,7 +14,7 @@ const endpointMocks = vi.hoisted(() => ({
   deleteModel: vi.fn(),
 }))
 
-vi.mock('@/api/endpoints/global-models', () => globalModelMocks)
+vi.mock('@/api/endpoints/globalModels', () => globalModelMocks)
 vi.mock('@/api/endpoints', () => endpointMocks)
 vi.mock('@/composables/useToast', () => ({
   useToast: () => ({

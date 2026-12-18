@@ -90,14 +90,12 @@ fn billing_plan_from_input(
     }
 }
 
-fn daily_quota_availability_from_entitlements(
-    entitlements: impl IntoIterator<Item = UserPlanEntitlementRecord>,
+fn daily_quota_availability_from_entitlements<'a>(
+    entitlements: impl IntoIterator<Item = &'a UserPlanEntitlementRecord>,
     now: u64,
-) -> UserDailyQuotaAvailabilityRecord {
-    let mut has_active_daily_quota = false;
-    let mut total_quota_usd = 0.0;
-    let used_usd = 0.0;
-    let mut remaining_usd = 0.0;
+) -> Result<UserDailyQuotaAvailabilityRecord, DataLayerError> {
+    use aether_wallet::{DailyQuotaGrant, Usd};
+    let mut total = Usd::ZERO;
     for entitlement in entitlements {
         if entitlement.status != "active"
             || entitlement.starts_at_unix_secs > now
@@ -105,33 +103,26 @@ fn daily_quota_availability_from_entitlements(
         {
             continue;
         }
-        let Some(items) = entitlement.entitlements_snapshot.as_array() else {
-            continue;
-        };
-        for item in items {
-            if item.get("type").and_then(serde_json::Value::as_str) != Some("daily_quota") {
-                continue;
-            }
-            let daily_quota_usd = item
-                .get("daily_quota_usd")
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(0.0);
-            if !daily_quota_usd.is_finite() || daily_quota_usd <= 0.0 {
-                continue;
-            }
-            has_active_daily_quota = true;
-            total_quota_usd += daily_quota_usd;
-            remaining_usd += daily_quota_usd;
+        let items = entitlement
+            .entitlements_snapshot
+            .as_array()
+            .ok_or_else(|| DataLayerError::InvalidInput("entitlements must be an array".into()))?;
+        if let Some(grant) = DailyQuotaGrant::parse(items)
+            .map_err(|message| DataLayerError::InvalidInput(message.into()))?
+        {
+            total = total
+                .checked_add(grant.limit)
+                .ok_or_else(|| DataLayerError::InvalidInput("daily quota overflow".into()))?;
         }
     }
-    UserDailyQuotaAvailabilityRecord {
-        has_active_daily_quota,
-        total_quota_usd,
-        used_usd,
-        remaining_usd,
-        // The gateway combines this quota with the user's stored preference.
+    Ok(UserDailyQuotaAvailabilityRecord {
+        has_active_daily_quota: total > Usd::ZERO,
+        total_quota_usd: total.as_f64(),
+        used_usd: 0.0,
+        remaining_usd: total.as_f64(),
+        // The in-memory repository has no preference store.
         allow_wallet_overage: false,
-    }
+    })
 }
 
 #[async_trait]
@@ -553,15 +544,12 @@ impl BillingReadRepository for InMemoryBillingReadRepository {
         let entitlements = self
             .entitlements_by_id
             .read()
-            .expect("billing repository lock")
-            .values()
-            .filter(|item| item.user_id == user_id)
-            .cloned()
-            .collect::<Vec<_>>();
-        Ok(Some(daily_quota_availability_from_entitlements(
-            entitlements,
+            .expect("billing repository lock");
+        daily_quota_availability_from_entitlements(
+            entitlements.values().filter(|item| item.user_id == user_id),
             now,
-        )))
+        )
+        .map(Some)
     }
 }
 

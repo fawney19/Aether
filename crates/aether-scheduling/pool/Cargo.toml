@@ -1,0 +1,11 @@
+[package]
+name = "aether-scheduling-pool"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Provider-independent pool scheduling and scoring primitives for Aether"
+
+[dependencies]
+aether-scheduling-contracts.workspace = true
+serde_json.workspace = true

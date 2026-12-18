@@ -1,6 +1,4 @@
 use aether_crypto::{encrypt_python_fernet_plaintext, DEVELOPMENT_ENCRYPTION_KEY};
-use aether_data::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
-use aether_data::repository::video_tasks::InMemoryVideoTaskRepository;
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
 };
@@ -8,6 +6,8 @@ use aether_data_contracts::repository::video_tasks::{
     UpsertVideoTask, VideoTaskLookupKey, VideoTaskReadRepository, VideoTaskStatus,
     VideoTaskWriteRepository,
 };
+use aether_data_runtime::repository::provider_catalog::InMemoryProviderCatalogReadRepository;
+use aether_data_runtime::repository::video_tasks::InMemoryVideoTaskRepository;
 
 use super::{
     any, authenticated_operational_client, build_state_with_execution_runtime_override, json,
@@ -953,7 +953,7 @@ async fn user_scoped_video_task_cancel_rechecks_owner_before_side_effects() {
         .expect("gateway state should build")
         .with_video_task_data_repository_for_tests(Arc::clone(&repository));
 
-    let error = crate::async_task::cancel_video_task_record_for_user(
+    let error = crate::background::async_task::cancel_video_task_record_for_user(
         &state,
         "task-owner-bound-cancel",
         "user-foreign",
@@ -963,7 +963,7 @@ async fn user_scoped_video_task_cancel_rechecks_owner_before_side_effects() {
 
     assert!(matches!(
         error,
-        crate::async_task::CancelVideoTaskError::NotFound
+        crate::background::async_task::CancelVideoTaskError::NotFound
     ));
     let stored = repository
         .find(VideoTaskLookupKey::Id("task-owner-bound-cancel"))

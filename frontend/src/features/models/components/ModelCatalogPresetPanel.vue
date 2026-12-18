@@ -267,9 +267,9 @@ import {
   Loader2, PackageOpen, RefreshCw, Search, SquarePen, TriangleAlert, Wrench,
 } from 'lucide-vue-next'
 import { Button, Input } from '@/components/ui'
-import { getProviderLogoUrl, type ModelsDevModelItem } from '@/api/models-dev'
-import type { GlobalModelResponse } from '@/api/global-models'
-import { findGlobalModelByName } from './global-model-form-helpers'
+import { getProviderLogoUrl, type ModelsDevModelItem } from '@/api/modelsDev'
+import type { GlobalModelResponse } from '@/api/globalModels'
+import { findGlobalModelByName } from '../utils/globalModelFormHelpers'
 import {
   formatModelPrice,
   formatTokenLimit,

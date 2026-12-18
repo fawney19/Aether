@@ -1,4 +1,4 @@
-import { updateGlobalModel, type GlobalModelResponse } from '@/api/global-models'
+import { updateGlobalModel, type GlobalModelResponse } from '@/api/globalModels'
 import { runTasksWithConcurrency } from '@/utils/concurrency'
 import { log } from '@/utils/logger'
 import {

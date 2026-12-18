@@ -238,6 +238,11 @@ async fn repair_invalid_concurrent_index(
         20260920000000 => "idx_payment_orders_status_credited_user",
         20260921020000 => "ix_usage_attribution_owner_request",
         20260921020100 => "ix_usage_analytics_actor_metadata",
+        20261214000100 => "ix_stats_overview_hourly_owner",
+        20261214000200 => "ix_pool_key_hash",
+        20261214000300 => "ix_pool_key_lru",
+        20261214000400 => "ix_pool_key_affinity",
+        20261214000500 => "ix_pool_key_single",
         _ => return Ok(()),
     };
 
@@ -462,6 +467,11 @@ mod tests {
             20260920000000,
             20260921020000,
             20260921020100,
+            20261214000100,
+            20261214000200,
+            20261214000300,
+            20261214000400,
+            20261214000500,
         ] {
             let migration = POSTGRES_MIGRATOR
                 .iter()

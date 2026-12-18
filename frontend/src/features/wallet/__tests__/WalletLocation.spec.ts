@@ -4,15 +4,15 @@ import { createApp, nextTick, reactive, type App } from 'vue'
 const mocks = vi.hoisted(() => ({ wallet: vi.fn(), order: vi.fn(), refund: vi.fn(), transaction: vi.fn(), ledger: vi.fn(), refunds: vi.fn(), orders: vi.fn(), wallets: vi.fn(), process: vi.fn(), complete: vi.fn(), fail: vi.fn(), credit: vi.fn(), preview: vi.fn(), error: vi.fn() }))
 const query = reactive<Record<string, string>>({})
 vi.mock('vue-router', () => ({ useRoute: () => ({ query }) }))
-vi.mock('@/api/admin-wallets', () => ({ adminWalletApi: {
+vi.mock('@/api/adminWallets', () => ({ adminWalletApi: {
   getWalletDetail: mocks.wallet, getRefundDetail: mocks.refund, getTransactionDetail: mocks.transaction,
   listLedger: mocks.ledger, listGlobalRefunds: mocks.refunds, listAllWallets: mocks.wallets,
   processRefund: mocks.process, completeRefund: mocks.complete, failRefund: mocks.fail, getReferralRefundPreview: mocks.preview,
 } }))
-vi.mock('@/api/admin-payments', () => ({ adminPaymentsApi: { getOrder: mocks.order, listOrders: mocks.orders, creditOrder: mocks.credit } }))
+vi.mock('@/api/adminPayments', () => ({ adminPaymentsApi: { getOrder: mocks.order, listOrders: mocks.orders, creditOrder: mocks.credit } }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ success: vi.fn(), error: mocks.error }) }))
 vi.mock('@/components/common', async () => { const { defineComponent, h } = await import('vue'); return { EmptyState: defineComponent({ setup: () => () => h('div') }) } })
-import WalletsManagement from '@/views/admin/WalletsManagement.vue'
+import WalletsManagement from '@/features/wallet/pages/WalletsManagement.vue'
 
 let app: App | null = null
 let root: HTMLElement

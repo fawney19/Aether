@@ -2,16 +2,16 @@ use super::*;
 
 #[test]
 fn non_admin_handlers_do_not_depend_on_admin_stats_module() {
-    let handlers_mod = read_workspace_file("apps/aether-gateway/src/handlers/mod.rs");
+    let handlers_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/mod.rs");
     assert!(
         !handlers_mod.contains("pub(crate) use admin::{"),
         "handlers/mod.rs should stay as pure module wiring after shared usage stats facade extraction"
     );
 
     for path in [
-        "apps/aether-gateway/src/handlers/public/support/user_me.rs",
-        "apps/aether-gateway/src/handlers/public/support/wallet/reads.rs",
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_store.rs",
+        "apps/aether-gateway/src/api/handlers/public/support/user_me.rs",
+        "apps/aether-gateway/src/api/handlers/public/support/wallet/reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_store.rs",
     ] {
         let file = read_workspace_file(path);
         assert!(
@@ -20,13 +20,13 @@ fn non_admin_handlers_do_not_depend_on_admin_stats_module() {
         );
     }
 
-    let admin_mod = read_workspace_file("apps/aether-gateway/src/handlers/admin/mod.rs");
+    let admin_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/admin/mod.rs");
     assert!(
         !admin_mod.contains("pub(crate) mod facade;"),
         "handlers/admin/mod.rs should not keep admin facade after direct subdomain exposure"
     );
 
-    let shared_mod = read_workspace_file("apps/aether-gateway/src/handlers/shared/mod.rs");
+    let shared_mod = read_workspace_file("apps/aether-gateway/src/api/handlers/shared/mod.rs");
     for pattern in [
         "admin_stats_bad_request_response",
         "parse_bounded_u32",
@@ -45,7 +45,7 @@ fn non_admin_handlers_do_not_depend_on_admin_stats_module() {
     );
 
     let admin_observability_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/observability/mod.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/admin/observability/mod.rs");
     for pattern in [
         "aggregate_usage_stats",
         "match_admin_monitoring_route",
@@ -78,17 +78,17 @@ fn non_admin_handlers_do_not_depend_on_admin_stats_module() {
     }
 
     let shared_usage_stats =
-        read_workspace_file("apps/aether-gateway/src/handlers/shared/usage_stats.rs");
+        read_workspace_file("apps/aether-gateway/src/api/handlers/shared/usage_stats.rs");
     assert!(
-        shared_usage_stats.contains("crate::admin_api::{"),
-        "handlers/shared/usage_stats.rs should depend on crate::admin_api facade directly"
+        shared_usage_stats.contains("crate::api::admin_api::{"),
+        "handlers/shared/usage_stats.rs should depend on crate::api::admin_api facade directly"
     );
 }
 
 #[test]
 fn admin_monitoring_root_stays_thin() {
     let monitoring_mod = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/mod.rs",
     );
     for pattern in [
         "mod common;",
@@ -123,19 +123,19 @@ fn admin_monitoring_root_stays_thin() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/common.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/common.rs",
         ),
         "handlers/admin/observability/monitoring/common.rs should stay removed after boundary split"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/responses.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/responses.rs",
         ),
         "handlers/admin/observability/monitoring/responses.rs should stay removed after crate split"
     );
 
     let monitoring_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/routes.rs",
     );
     for pattern in [
         "use aether_admin::observability::monitoring::{",
@@ -160,8 +160,9 @@ fn admin_monitoring_root_stays_thin() {
 
 #[test]
 fn admin_stats_root_stays_thin() {
-    let stats_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/observability/stats/mod.rs");
+    let stats_mod = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/mod.rs",
+    );
     for pattern in [
         "use self::leaderboard::{",
         "enum AdminStatsComparisonType",
@@ -214,7 +215,7 @@ fn admin_stats_root_stays_thin() {
     }
 
     let analytics_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/stats/analytics_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/analytics_routes.rs",
     );
     for pattern in [
         "use aether_admin::observability::stats::{",
@@ -239,7 +240,7 @@ fn admin_stats_root_stays_thin() {
     );
 
     let cost_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/stats/cost_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/cost_routes.rs",
     );
     for pattern in [
         "use super::range::{",
@@ -259,7 +260,7 @@ fn admin_stats_root_stays_thin() {
     );
 
     let leaderboard_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/stats/leaderboard_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/leaderboard_routes.rs",
     );
     for pattern in [
         "use super::leaderboard::{",
@@ -279,7 +280,7 @@ fn admin_stats_root_stays_thin() {
     );
 
     let provider_quota_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/stats/provider_quota_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/stats/provider_quota_routes.rs",
     );
     assert!(
         provider_quota_routes.contains("use aether_admin::observability::stats::{")
@@ -293,7 +294,7 @@ fn admin_stats_root_stays_thin() {
 #[test]
 fn admin_monitoring_cache_mutations_are_split_from_reads() {
     let monitoring_cache = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache.rs",
     );
     for pattern in [
         "pub(super) async fn build_admin_monitoring_cache_users_delete_response(",
@@ -312,7 +313,7 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
     }
 
     let monitoring_cache_mutations = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations/mod.rs",
     );
     for pattern in [
         "mod users;",
@@ -335,13 +336,13 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
     }
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations.rs"
         ),
         "monitoring/cache_mutations.rs should stay removed after directory split"
     );
 
     let monitoring_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/routes.rs",
     );
     assert!(
         monitoring_routes.contains("use super::cache_mutations::{"),
@@ -357,7 +358,7 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
     );
 
     let monitoring_mod = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/mod.rs",
     );
     for pattern in ["mod cache_affinity_reads;", "mod cache_model_mapping;"] {
         assert!(
@@ -367,7 +368,7 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
     }
 
     let monitoring_affinity_reads = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_affinity_reads.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_affinity_reads.rs",
     );
     for pattern in [
         "pub(super) async fn build_admin_monitoring_cache_affinities_response(",
@@ -380,7 +381,7 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
     }
 
     let monitoring_model_mapping = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_model_mapping.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_model_mapping.rs",
     );
     for pattern in [
         "pub(super) async fn build_admin_monitoring_model_mapping_stats_response(",
@@ -397,39 +398,39 @@ fn admin_monitoring_cache_mutations_are_split_from_reads() {
 fn admin_monitoring_route_payloads_prefer_crate_owned_builders() {
     for (path, pattern) in [
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/activity.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/activity.rs",
             "build_admin_monitoring_system_status_payload_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/trace.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/trace.rs",
             "build_admin_monitoring_trace_provider_stats_payload_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience/history.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience/history.rs",
             "build_admin_monitoring_circuit_history_payload_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience/status.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience/status.rs",
             "build_admin_monitoring_resilience_status_payload_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience/reset.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience/reset.rs",
             "build_admin_monitoring_reset_error_stats_payload_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations/flush.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations/flush.rs",
             "build_admin_monitoring_cache_flush_success_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations/provider.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations/provider.rs",
             "admin_monitoring_cache_provider_not_found_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations/model_mapping.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations/model_mapping.rs",
             "build_admin_monitoring_model_mapping_delete_success_response",
         ),
         (
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_mutations/redis_keys.rs",
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_mutations/redis_keys.rs",
             "build_admin_monitoring_redis_keys_delete_success_response",
         ),
     ] {
@@ -448,8 +449,9 @@ fn admin_monitoring_route_payloads_prefer_crate_owned_builders() {
 
 #[test]
 fn admin_usage_root_stays_thin() {
-    let usage_mod =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/observability/usage/mod.rs");
+    let usage_mod = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/mod.rs",
+    );
     for pattern in ["pub(crate) use analytics::{", "pub(crate) use helpers::{"] {
         assert!(
             !usage_mod.contains(pattern),
@@ -473,7 +475,7 @@ fn admin_usage_root_stays_thin() {
     }
 
     let analytics_mod = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/analytics/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics/mod.rs",
     );
     for pattern in [
         "mod aggregations;",
@@ -501,13 +503,13 @@ fn admin_usage_root_stays_thin() {
     }
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/usage/analytics.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics.rs"
         ),
         "usage/analytics.rs should be removed once analytics is directoryized"
     );
 
     let analytics_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/analytics_routes/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics_routes/mod.rs",
     );
     assert!(
         analytics_routes.contains("mod aggregation;"),
@@ -535,13 +537,13 @@ fn admin_usage_root_stays_thin() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/usage/analytics_routes.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics_routes.rs"
         ),
         "usage/analytics_routes.rs should stay removed after directory split"
     );
 
     let summary_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/summary_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/summary_routes.rs",
     );
     assert!(
         summary_routes.contains("use super::analytics::admin_usage_provider_key_names;"),
@@ -553,7 +555,7 @@ fn admin_usage_root_stays_thin() {
     );
 
     let detail_routes = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/detail_routes.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/detail_routes.rs",
     );
     assert!(
         detail_routes.contains("use super::analytics::admin_usage_provider_key_names;"),
@@ -564,15 +566,16 @@ fn admin_usage_root_stays_thin() {
         "usage/detail_routes.rs should depend on crate-owned usage helpers directly"
     );
 
-    let replay =
-        read_workspace_file("apps/aether-gateway/src/handlers/admin/observability/usage/replay.rs");
+    let replay = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/replay.rs",
+    );
     assert!(
         replay.contains("use aether_admin::observability::usage::{"),
         "usage/replay.rs should depend on crate-owned usage helpers directly"
     );
 
     let analytics_aggregations = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/analytics/aggregations.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics/aggregations.rs",
     );
     assert!(
         analytics_aggregations
@@ -580,7 +583,7 @@ fn admin_usage_root_stays_thin() {
         "usage/analytics/aggregations.rs should keep only the local user aggregation owner"
     );
     let analytics_cache_affinity = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/analytics/cache_affinity.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics/cache_affinity.rs",
     );
     assert!(
         analytics_cache_affinity
@@ -588,7 +591,7 @@ fn admin_usage_root_stays_thin() {
         "usage/analytics/cache_affinity.rs should own cache-affinity analytics helpers"
     );
     let analytics_filters = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/usage/analytics/filters.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics/filters.rs",
     );
     assert!(
         analytics_filters.contains("pub(in super::super) async fn admin_usage_provider_key_names("),
@@ -596,13 +599,13 @@ fn admin_usage_root_stays_thin() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/usage/helpers.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/usage/helpers.rs"
         ),
         "usage/helpers.rs should stay removed after crate split"
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/usage/analytics/parse.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/usage/analytics/parse.rs"
         ),
         "usage/analytics/parse.rs should stay removed after crate split"
     );
@@ -611,7 +614,7 @@ fn admin_usage_root_stays_thin() {
 #[test]
 fn admin_monitoring_snapshots_stay_app_local() {
     let monitoring_cache_types = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/cache_types.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/cache_types.rs",
     );
     for pattern in [
         "pub(super) struct AdminMonitoringCacheSnapshot",
@@ -624,7 +627,7 @@ fn admin_monitoring_snapshots_stay_app_local() {
     }
 
     let monitoring_resilience = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience/mod.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience/mod.rs",
     );
     assert!(
         monitoring_resilience.contains("mod history;"),
@@ -644,13 +647,13 @@ fn admin_monitoring_snapshots_stay_app_local() {
     );
     assert!(
         !workspace_file_exists(
-            "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience.rs"
+            "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience.rs"
         ),
         "monitoring/resilience.rs should stay removed after directory split"
     );
 
     let resilience_snapshot = read_workspace_file(
-        "apps/aether-gateway/src/handlers/admin/observability/monitoring/resilience/snapshot.rs",
+        "apps/aether-gateway/src/api/handlers/admin/observability/monitoring/resilience/snapshot.rs",
     );
     assert!(
         resilience_snapshot.contains("AdminMonitoringResilienceSnapshot"),
@@ -665,6 +668,6 @@ fn admin_monitoring_snapshots_stay_app_local() {
     assert!(
         !data_system.contains("AdminMonitoringCacheSnapshot")
             && !data_system.contains("AdminMonitoringResilienceSnapshot"),
-        "monitoring snapshots are admin view DTOs and should not move into aether-data"
+        "monitoring snapshots are admin view DTOs and should not move into aether-data-runtime"
     );
 }

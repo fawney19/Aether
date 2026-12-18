@@ -1,2 +1,2 @@
 //! Format identity and aliases.
-pub use aether_api_metadata::id::*;
+pub use aether_ai_metadata::id::*;

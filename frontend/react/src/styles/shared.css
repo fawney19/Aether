@@ -1,0 +1,529 @@
+/* The page outlet and teleported Radix dialogs use the same semantic palette.
+   Vue uses 'muted' for fills, HeroUI for text. Map the two at their boundaries. */
+html[data-console] body {
+  --color-background: var(--canvas);
+  --color-text: var(--ink);
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--float);
+  --popover-foreground: var(--ink);
+  --muted: var(--soft);
+  --muted-foreground: var(--quiet);
+  --primary: var(--active);
+  --primary-foreground: var(--on-action);
+  --secondary: var(--soft);
+  --secondary-foreground: var(--sub);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --input: var(--stroke);
+  --border: var(--line);
+  --ring: var(--active);
+  --destructive: var(--error);
+  --destructive-foreground: var(--on-action);
+  --sans-serif: var(--font-body);
+  --serif: var(--font-title);
+  --monospace: var(--mono);
+  --radius: var(--r-control);
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--canvas);
+}
+html[data-console] :is(.console-top, .rail, .tool-pop, .mobile-nav, .react-view, .sheet-container) {
+  --muted: var(--quiet);
+  --accent: var(--action);
+  --accent-foreground: var(--on-action);
+}
+html[data-console] #gateway-tools {
+  --muted: var(--soft);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+}
+html[data-console] :is(h1, h2, h3, h4, h5, h6, button, input, select, textarea) {
+  font-family: var(--font-body);
+}
+html[data-console] .console-root :is(.console-top, .rail, .react-view) {
+  font-size: 14px;
+}
+html[data-console] .console-top {
+  font-size: 13px;
+}
+html[data-console] .app-shell__content {
+  min-width: 0;
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  height: 100dvh;
+  position: relative;
+  isolation: isolate;
+}
+html[data-console] .console-shell {
+  height: 100dvh;
+  min-height: 0;
+}
+html[data-console] .console-top {
+  z-index: 42;
+}
+html[data-console] .console-services,
+html[data-console] .console-services > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+html[data-console] #gateway-tools,
+html[data-console] #header-actions-right {
+  display: flex;
+  align-items: center;
+}
+html[data-console] #header-actions-right:empty,
+html[data-console] #breadcrumb-actions:empty {
+  display: none;
+}
+html[data-console] #gateway-notice:not(:empty) {
+  z-index: 48;
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+}
+html[data-console] .sign-out {
+  width: 100%;
+  justify-content: flex-start;
+}
+html[data-console] #gateway-page {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-console] #gateway-page > div:first-child {
+  min-width: 0;
+}
+html[data-console] :is(.bg-card, .bg-card\/50).rounded-2xl {
+  border-radius: var(--r-panel);
+  box-shadow: var(--panel-shadow);
+}
+html[data-console] :is(button, a).bg-primary {
+  color: var(--on-action);
+  background-color: var(--action);
+  box-shadow: var(--action-shadow);
+}
+html[data-console] #gateway-page button:is(.rounded-xl, .rounded-lg, .rounded-2xl).transition-all {
+  transition-duration: var(--t-select);
+  transition-timing-function: var(--ease-out);
+}
+html[data-console] :is(button, a).bg-primary:hover {
+  background-color: color-mix(in srgb, var(--action), var(--on-action) 9%);
+}
+html[data-console] :is(button, input, textarea, [role='combobox']):is(.rounded-lg, .rounded-xl) {
+  border-radius: var(--r-control);
+}
+html[data-console] .bg-destructive.text-destructive-foreground {
+  color: var(--on-action);
+}
+html[data-console] .bg-muted {
+  background-color: var(--soft);
+}
+html[data-console] .text-primary {
+  color: var(--active);
+}
+html[data-console] .console-root .tool-strip {
+  margin-left: auto;
+}
+html[data-console][data-density='compact'] #gateway-page :is(td, th) {
+  padding-block: 8px;
+}
+html[data-console][data-density='compact'] #gateway-page .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--section-gap);
+}
+@media (max-width: 680px) {
+  html[data-console] .console-top {
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  html[data-console] .console-top .tool-strip {
+    gap: 2px;
+  }
+  html[data-console] .console-top :is(.tools-icon, .console-services button) {
+    height: 32px;
+    width: 30px;
+    padding: 0;
+  }
+  html[data-console] .console-top .site-brand img {
+    max-width: 82px;
+  }
+}
+
+html[data-console] :is(.console-usage-summary, .console-purge-toggle) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: start;
+  color: var(--sub);
+  line-height: 1.6;
+  cursor: pointer;
+  strong {
+    font-size: 14px;
+    font-weight: 560;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  span:last-child {
+    white-space: nowrap;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--active);
+    outline-offset: 3px;
+  }
+}
+html[data-console] .console-usage-summary {
+  background: var(--surface);
+  border: var(--panel-border);
+  border-radius: var(--r-panel);
+  padding: 14px var(--pad);
+  box-shadow: var(--panel-shadow);
+  span:last-of-type {
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  &:hover {
+    background: var(--hover);
+  }
+}
+html[data-console] .console-purge-toggle {
+  padding-block: 4px;
+  svg {
+    color: var(--warn);
+  }
+  &:hover span:last-child {
+    color: var(--ink);
+  }
+  &[aria-expanded='true'] {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 640px) {
+  html[data-console] :is(.console-usage-summary, .console-purge-toggle) {
+    flex-wrap: wrap;
+    gap: 7px 9px;
+  }
+  html[data-console] :is(.console-usage-summary, .console-purge-toggle) span:first-of-type {
+    order: 1;
+    width: 100%;
+  }
+}
+
+html[data-console] .console-intro {
+  margin-bottom: var(--section-gap);
+}
+html[data-console]
+  [data-badge-variant]:is(
+    [data-badge-variant='default'],
+    [data-badge-variant='success'],
+    [data-badge-variant='warning'],
+    [data-badge-variant='destructive']
+  ) {
+  color: var(--badge-ink, var(--active));
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: var(--r-badge);
+  font-weight: 540;
+}
+html[data-console] [data-badge-variant='success'] {
+  --badge-ink: var(--ok);
+}
+html[data-console] [data-badge-variant='warning'] {
+  --badge-ink: var(--warn);
+}
+html[data-console] [data-badge-variant='destructive'] {
+  --badge-ink: var(--error);
+}
+html[data-console] .react-view {
+  min-width: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+html[data-console] .react-view small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+html[data-console] .metric-detail,
+html[data-console] .metric-delta,
+html[data-console] .data-alert,
+html[data-console] .task-prefix {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+html[data-console] .metric-detail {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+html[data-console] .metric-delta {
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-console] .metric-delta > :first-child {
+  color: var(--ok);
+}
+html[data-console] .metric-delta > :last-child {
+  color: var(--error);
+}
+html[data-console] .data-alert {
+  justify-content: space-between;
+  color: var(--error);
+}
+html[data-console] .metric-placeholder {
+  display: inline-block;
+  width: 2.2em;
+  height: 0.8em;
+  background: var(--soft);
+  border-radius: var(--r-control);
+}
+html[data-console] .records tr[data-can-open='true'] {
+  cursor: pointer;
+}
+html[data-console] .task-screen .task-query {
+  flex: 1;
+  min-width: 115px;
+  max-width: 280px;
+}
+html[data-console] :is(.task-screen, .personal-keys) .records small {
+  display: block;
+  font-weight: 400;
+  line-height: 1.6;
+  margin-top: 2px;
+}
+html[data-console] .task-text {
+  max-width: clamp(140px, 17vw, 340px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+html[data-console] .task-prefix {
+  gap: 12px;
+}
+html[data-console] .task-prefix svg {
+  color: var(--quiet);
+}
+html[data-console] .task-source .task-text {
+  max-width: 172px;
+}
+html[data-console] :is(.task-screen, .personal-keys) .actions-col .actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+html[data-console] :is(.task-screen, .personal-keys) .records :is(td, th).actions-col {
+  position: sticky;
+  right: 0;
+  background-color: var(--surface);
+  z-index: 1;
+}
+html[data-console] :is(.task-screen, .personal-keys) .records th.actions-col {
+  background-color: color-mix(in srgb, var(--soft) 66%, var(--surface));
+}
+html[data-console] :is(.task-screen, .personal-keys) .records tr:hover td.actions-col {
+  background-color: var(--hover);
+}
+@container workspace (max-width: 940px) {
+  html[data-console] .react-view .stat-strip[data-count='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 15px;
+  }
+  html[data-console] .react-view .stat-strip[data-count='6'] > div:nth-child(4) {
+    border-left: 0;
+  }
+}
+@container workspace (max-width: 730px) {
+  html[data-console] .react-view .stat-strip[data-count] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  html[data-console] .react-view .stat-strip[data-count] > div:nth-child(odd) {
+    border-left: 0;
+  }
+  html[data-console] .react-view .stat-strip[data-count] > div:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+  html[data-console] .react-view .stat-strip[data-count='5'] > div:last-child {
+    grid-column: span 2;
+  }
+  html[data-console] .react-view .stat-strip strong {
+    font-size: 21px;
+  }
+  html[data-console] .react-view .block-header .actions {
+    margin-left: auto;
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+  html[data-console] .react-view .block-header .actions small {
+    max-width: 172px;
+    text-align: right;
+    font-size: 11px;
+  }
+}
+
+html[data-console] .personal-keys .key-policy > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 188px;
+}
+html[data-console] .personal-keys .records .actions {
+  flex-wrap: nowrap;
+}
+html[data-console] .personal-keys .actions-col .actions {
+  gap: 0;
+}
+html[data-console] .personal-keys .actions-col button {
+  min-width: 30px;
+  width: 30px;
+}
+html[data-console] .personal-keys .actions-col button:last-child:hover {
+  color: var(--error);
+}
+html[data-console] .personal-keys .records td {
+  padding-block: 16px;
+}
+@container workspace (max-width:710px) {
+  html[data-console] .personal-keys .records :is(td, th).actions-col {
+    position: static;
+  }
+}
+
+html[data-console] .lab-entry {
+  display: block;
+  padding-top: 14px;
+  text-align: center;
+}
+html[data-console] .studio-grid,
+html[data-console] .agent-strip {
+  display: grid;
+  gap: var(--section-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+html[data-console] .agent-strip {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+html[data-console] .agent-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 12.5px;
+  padding: 16px 2px;
+  border-radius: var(--r-control);
+  color: var(--sub);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition:
+    color var(--t-select),
+    background var(--t-select);
+}
+html[data-console] .agent-choice svg {
+  transition: transform var(--t-panel) var(--ease-out);
+}
+html[data-console] .agent-choice:is(:hover, :focus-visible) svg {
+  transform: translateY(-2px);
+}
+html[data-console] .agent-choice:active svg {
+  transform: scale(0.94);
+}
+html[data-console] .agent-choice:hover {
+  background: var(--soft);
+}
+html[data-console] .agent-selection {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-tint);
+  z-index: -1;
+}
+html[data-console] .agent-choice[aria-current] {
+  color: var(--active);
+}
+html[data-console] .setup-code {
+  border-radius: var(--r-control);
+  background: var(--soft);
+  font-size: 13px;
+}
+html[data-console] .setup-code > div {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+html[data-console] .setup-code pre {
+  padding: 14px;
+  overflow: auto;
+}
+html[data-console] .studio .illustrated .next-page {
+  color: white;
+}
+@container workspace (max-width:770px) {
+  html[data-console] .agent-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html[data-console] .studio .segments {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  html[data-console] .studio .actions {
+    max-width: 100%;
+  }
+}
+
+html[data-console] .setup-link {
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+html[data-console] .setup-link .minor-link {
+  white-space: nowrap;
+}
+html[data-console] #gateway-page > div:has(.dashboard-overview),
+html[data-console] #gateway-page > div:has(> div > #announcements-section) {
+  padding-inline: 0;
+}
+html[data-console] .app-shell__content:has(#gateway-notice:not(:empty)) #gateway-notice {
+  position: relative;
+}
+html[data-console][data-reduced='true'] #gateway-page :is(button, a, input, [role='switch']) {
+  transition-duration: 0s;
+}
+
+@container workspace (max-width:610px) {
+  html[data-console] :is(.task-screen, .personal-keys) .records .actions-col {
+    position: static;
+    grid-column: 1/-1;
+    width: 100%;
+    margin-left: 0;
+    align-items: flex-end;
+  }
+  html[data-console] .records .task-prefix .task-text {
+    max-width: 100%;
+    white-space: normal;
+  }
+  html[data-console] .task-prefix > svg {
+    flex: none;
+  }
+  html[data-console] .personal-keys .records td {
+    padding-block: 0;
+  }
+  html[data-console] .personal-keys .records td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  html[data-console] .personal-keys .records .actions-col .actions {
+    gap: 8px;
+  }
+  html[data-console] .personal-keys .records .actions-col button {
+    width: 36px;
+  }
+}

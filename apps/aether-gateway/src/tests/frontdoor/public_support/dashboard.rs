@@ -192,6 +192,9 @@ async fn gateway_handles_dashboard_stats_locally_without_proxying_upstream() {
     let payload: serde_json::Value = response.json().await.expect("json body should parse");
     assert_eq!(payload["today"]["requests"], 1);
     assert_eq!(payload["today"]["tokens"], 150);
+    assert_eq!(payload["scope"], "personal");
+    assert_eq!(payload["period"]["requests"], 2);
+    assert_eq!(payload["period"]["tokens"], 300);
     assert_eq!(payload["api_keys"]["total"], 2);
     assert_eq!(payload["api_keys"]["active"], 1);
     assert_eq!(payload["stats"][3]["subValue"], json!("输入 240 / 输出 60"));
@@ -284,6 +287,12 @@ async fn gateway_dashboard_stats_user_wallet_card_uses_wallet_center_balance_bre
     let payload: serde_json::Value = response.json().await.expect("json body should parse");
     assert_eq!(payload["stats"][2]["name"], "钱包余额");
     assert_eq!(payload["stats"][2]["value"], "$110.00");
+    assert_eq!(payload["credit"]["package_balance"].as_f64(), Some(100.0));
+    assert_eq!(payload["credit"]["wallet_balance"].as_f64(), Some(10.0));
+    assert_eq!(
+        payload["credit"]["total_available_balance"].as_f64(),
+        Some(110.0)
+    );
     assert_eq!(
         payload["stats"][2]["subValue"],
         "套餐额度 $100.00 · 钱包余额 $10.00"

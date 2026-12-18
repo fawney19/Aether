@@ -32,7 +32,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { candidateTraceLabel, sortCandidateTraces, summarizeRoutingTrace, type RoutingDecisionTrace } from '../utils/routingTrace'
+import type { RoutingDecisionTrace } from '@/types/routing'
+import { candidateTraceLabel, sortCandidateTraces, summarizeRoutingTrace } from '../utils/routingTrace'
 
 const props = defineProps<{
   trace: RoutingDecisionTrace

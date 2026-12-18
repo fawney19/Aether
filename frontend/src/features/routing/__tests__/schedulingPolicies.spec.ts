@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { RoutingRule } from '@/types/routing'
 import {
   createEmptyModelPolicy,
   createEmptyRoutingGroupConfig,
@@ -11,7 +12,6 @@ import {
   setModelKeyPriorityOverridesForFormat,
   upsertModelPolicy,
   upsertModelSchedulingRule,
-  type RoutingRule,
 } from '../utils/routingPolicy'
 import {
   createSchedulingPolicy,

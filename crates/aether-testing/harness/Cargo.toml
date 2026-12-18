@@ -1,0 +1,25 @@
+[package]
+name = "aether-testing-harness"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared integration test helpers for Aether Rust services"
+
+[features]
+default = []
+gateway = ["dep:aether-gateway", "dep:aether-runtime-state"]
+postgres = ["dep:aether-data-runtime", "dep:sqlx"]
+
+[dependencies]
+aether-contracts.workspace = true
+aether-data-runtime = { workspace = true, optional = true }
+aether-gateway = { workspace = true, features = ["testkit"], optional = true }
+aether-runtime-base.workspace = true
+aether-runtime-state = { workspace = true, optional = true }
+aether-testing-loadtools.workspace = true
+aether-testing-support.workspace = true
+axum.workspace = true
+http.workspace = true
+sqlx = { workspace = true, features = ["postgres"], optional = true }
+tokio.workspace = true

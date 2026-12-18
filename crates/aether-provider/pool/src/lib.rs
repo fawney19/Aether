@@ -7,6 +7,7 @@ mod quota_refresh;
 mod service;
 
 pub mod providers;
+pub mod status;
 
 pub use capability::{ProviderPoolCapabilities, ProviderPoolCapability};
 pub use plan::{derive_oauth_plan_type, derive_plan_tier, normalize_provider_plan_tier};
@@ -47,12 +48,13 @@ pub use quota::{
 };
 pub use quota_refresh::ProviderPoolQuotaRequestSpec;
 pub use service::ProviderPoolService;
+pub use status::provider_pool_key_is_known_banned;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey;
-    use aether_pool_core::PoolSchedulingPreset;
+    use aether_provider_catalog::repository::StoredProviderCatalogKey;
+    use aether_scheduling_pool::PoolSchedulingPreset;
     use serde_json::{json, Value};
 
     fn sample_key(upstream_metadata: Option<Value>) -> StoredProviderCatalogKey {
