@@ -8,7 +8,9 @@
 
 [仅保留在服务端的清单](../../frontend/scripts/console-routes.mjs)逐项记录另外 21 个未进入旧生产包的封装，包括监控、提供商运维、部分路由管理和公开模型查询。已移除控制台未使用的封装和相应的前端模拟响应。清单核对旧封装的源文件、方法和路径，并独立保留服务端的请求体要求。即使将来的基线已经删除了这些封装，分派和 HTTP 验收仍会检查全部兼容入口。运维 `connect` 已废弃，管理员调用得到 400 和改用 `verify` 的提示，`disconnect` 仅作兼容确认。接口可路由不代表旧行为仍受支持。
 
-运维工具仍会读取 `/_gateway/metrics`。其余 20 个入口通过 [网关计数器](../../apps/aether-gateway/src/observability/console.rs) 记录调用次数。指标名为 `console_compatibility_requests_total`，部署设置了命名空间时会带上前缀。`action` 只使用固定操作名，不记录路径参数、账号和密钥。计数排除 401、403 和指标抓取本身，也会统计已废弃操作的 400。计数从进程启动时开始，第一次调用后才显示该操作。
+运维工具仍会读取 `/_gateway/metrics`。其余 20 个入口通过 [网关计数器](../../apps/aether-gateway/src/observability/console.rs) 记录调用次数。网关输出的指标名为 `aether_gateway_console_compatibility_requests_total`。`action` 只使用固定操作名，不记录路径参数、账号和密钥。计数排除 401、403 和指标抓取本身，也会统计已废弃操作的 400。计数从进程启动时开始，第一次调用后才显示该操作。
+
+网关的 Prometheus 文本指标前缀从 `aether-gateway_` 改为 `aether_gateway_`，服务标签仍为 `service="aether-gateway"`。前端和仓库内的压测工具都能识别这两种前缀，并分别匹配前台和后台数据库连接池。外部脚本若按旧前缀精确匹配，需要同步调整。
 
 下线服务端地址前，在各实例观察一个完整业务周期的增量，结合部署中的旧客户端、自动化脚本和访问记录，说明替代方案并验证迁移。单次抓取或本机没有流量都不足以证明线上无人使用。更新清单后运行 `make verify-console-full`。
 

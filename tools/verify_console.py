@@ -2899,14 +2899,14 @@ class ConsoleChecks(unittest.TestCase):
 
     def compatibility_counts(self):
         text = self.admin.get("/_gateway/metrics")
-        family = "console_compatibility_requests_total"
+        family = "aether_gateway_console_compatibility_requests_total"
         rows = [line for line in text.splitlines() if family in line and not line.startswith("#")]
         for kind in ("HELP", "TYPE"):
-            headers = [line for line in text.splitlines() if line.startswith("# " + kind + " ") and family in line]
+            headers = [line for line in text.splitlines() if line.startswith(f"# {kind} {family} ")]
             self.assertEqual(len(headers), int(bool(rows)))
         counts = {}
         for row in rows:
-            match = re.fullmatch(r'[a-zA-Z0-9_:]*' + family + r'\{action="([a-z_]+)"\} (\d+)', row)
+            match = re.fullmatch(family + r'\{action="([a-z_]+)"\} (\d+)', row)
             self.assertIsNotNone(match, "Expected one fixed action label without request parameters")
             action, value = match.groups()
             self.assertNotIn(action, counts)

@@ -16,6 +16,8 @@ fn normal_runtime_config_includes_database_lifecycle_logs() {
     let config = test_args()
         .runtime_config()
         .expect("runtime config should build");
+    assert_eq!(config.service_name, "aether-gateway");
+    assert_eq!(config.observability.metrics_namespace, "aether_gateway");
     assert_eq!(
         config.default_log_filter,
         "aether_gateway=info,aether_data_runtime=info"

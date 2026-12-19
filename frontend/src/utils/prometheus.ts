@@ -52,7 +52,9 @@ export function findMetricSamples(
 }
 
 function metricNameMatches(actual: string, expected: string): boolean {
-  return actual === expected || actual.split('_').pop() === expected || actual.endsWith(`_${expected}`)
+  // A suffix match confuses background_database_pool_* with database_pool_*.
+  // Accept the two gateway namespaces and unprefixed samples.
+  return actual === expected || actual === `aether_gateway_${expected}` || actual === `aether-gateway_${expected}`
 }
 
 function labelsMatch(

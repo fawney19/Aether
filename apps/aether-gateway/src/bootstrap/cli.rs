@@ -760,6 +760,7 @@ impl Args {
                 default_log_filter,
             ))?;
         Ok(config
+            .with_metrics_namespace("aether_gateway")
             .with_node_role(self.node_role.as_str())
             .with_instance_id(resolve_gateway_log_instance_id()))
     }
