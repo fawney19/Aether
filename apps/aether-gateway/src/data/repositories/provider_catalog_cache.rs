@@ -475,6 +475,10 @@ impl ProviderCatalogReadRepository for CachedProviderCatalogReadRepository {
         }
     }
 
+    async fn has_active_key_capability(&self, capability: &str) -> Result<bool, DataLayerError> {
+        self.inner.has_active_key_capability(capability).await
+    }
+
     async fn active_key_routing_summaries(
         &self,
         provider_ids: &[String],

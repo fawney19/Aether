@@ -2533,6 +2533,7 @@ pub fn build_admin_usage_records_response(
         .collect();
 
     Json(json!({
+        "pagination": crate::console::Pagination::offset(total as u64, limit, offset),
         "records": records,
         "total": total,
         "limit": limit,

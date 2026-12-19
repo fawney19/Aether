@@ -190,7 +190,10 @@ pub(super) async fn build_admin_usage_replay_response(
 
     let payload = match request_body {
         Some(body) if !body.is_empty() => {
-            serde_json::from_slice::<AdminUsageReplayRequest>(body).unwrap_or_default()
+            let Ok(request) = serde_json::from_slice::<AdminUsageReplayRequest>(body) else {
+                return Ok(admin_usage_bad_request_response("Invalid replay request"));
+            };
+            request
         }
         _ => AdminUsageReplayRequest::default(),
     };
@@ -227,112 +230,97 @@ pub(super) async fn build_admin_usage_replay_response(
             .into_response());
     };
 
-    let requested_endpoint_id = payload
+    let same_provider = item.provider_id.as_deref() == Some(target_provider.id.as_str());
+    let requested_endpoint = payload
         .endpoint_id
-        .clone()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
-    let target_endpoint = if let Some(endpoint_id) = requested_endpoint_id.clone() {
-        let Some(endpoint) = state
-            .read_provider_catalog_endpoints_by_ids(std::slice::from_ref(&endpoint_id))
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty());
+    let preferred_endpoint = requested_endpoint
+        .as_ref()
+        .or_else(|| item.provider_endpoint_id.as_ref().filter(|_| same_provider));
+    let mut target_endpoint = None;
+    if let Some(id) = preferred_endpoint {
+        target_endpoint = state
+            .read_provider_catalog_endpoints_by_ids(std::slice::from_ref(id))
             .await?
             .into_iter()
-            .next()
-        else {
+            .next();
+        if target_endpoint
+            .as_ref()
+            .is_some_and(|endpoint| endpoint.provider_id != target_provider.id)
+        {
+            if requested_endpoint.is_some() {
+                return Ok(admin_usage_bad_request_response(
+                    "Target endpoint does not belong to the target provider",
+                ));
+            }
+            target_endpoint = None;
+        }
+        if target_endpoint.is_none() && requested_endpoint.is_some() {
             return Ok((
                 http::StatusCode::NOT_FOUND,
-                Json(json!({ "detail": format!("Endpoint {endpoint_id} 不存在") })),
+                Json(json!({ "detail": format!("Endpoint {id} 不存在") })),
             )
                 .into_response());
-        };
-        if endpoint.provider_id != target_provider.id {
-            return Ok(admin_usage_bad_request_response(
-                "Target endpoint does not belong to the target provider",
-            ));
         }
-        endpoint
-    } else {
-        let preferred_endpoint_id = item
-            .provider_endpoint_id
-            .clone()
-            .filter(|_| item.provider_id.as_deref() == Some(target_provider.id.as_str()));
-        if let Some(endpoint_id) = preferred_endpoint_id {
-            if let Some(endpoint) = state
-                .read_provider_catalog_endpoints_by_ids(std::slice::from_ref(&endpoint_id))
-                .await?
-                .into_iter()
-                .find(|endpoint| endpoint.provider_id == target_provider.id)
-            {
-                endpoint
-            } else {
-                let mut endpoints = state
-                    .list_provider_catalog_endpoints_by_provider_ids(std::slice::from_ref(
-                        &target_provider.id,
-                    ))
-                    .await?;
-                let preferred_api_format = item
-                    .endpoint_api_format
-                    .as_deref()
-                    .or(item.api_format.as_deref())
-                    .unwrap_or_default();
-                endpoints
-                    .iter()
-                    .find(|endpoint| {
-                        endpoint.is_active && endpoint.api_format == preferred_api_format
-                    })
-                    .cloned()
-                    .or_else(|| {
-                        endpoints
-                            .iter()
-                            .find(|endpoint| endpoint.is_active)
-                            .cloned()
-                    })
-                    .or_else(|| endpoints.into_iter().next())
-                    .ok_or_else(|| {
-                        GatewayError::Internal("target provider has no endpoints".to_string())
-                    })?
-            }
-        } else {
-            let mut endpoints = state
+    }
+
+    // Resolve a missing historical endpoint and a newly selected provider
+    // with the same policy. An explicit target must never silently change.
+    let target_endpoint = match target_endpoint {
+        Some(endpoint) => endpoint,
+        None => {
+            let preferred_format = item
+                .endpoint_api_format
+                .as_deref()
+                .or(item.api_format.as_deref());
+            let endpoints = state
                 .list_provider_catalog_endpoints_by_provider_ids(std::slice::from_ref(
                     &target_provider.id,
                 ))
                 .await?;
-            let preferred_api_format = item
-                .endpoint_api_format
-                .as_deref()
-                .or(item.api_format.as_deref())
-                .unwrap_or_default();
-            endpoints
-                .iter()
-                .find(|endpoint| endpoint.is_active && endpoint.api_format == preferred_api_format)
-                .cloned()
-                .or_else(|| {
-                    endpoints
-                        .iter()
-                        .find(|endpoint| endpoint.is_active)
-                        .cloned()
-                })
-                .or_else(|| endpoints.into_iter().next())
-                .ok_or_else(|| {
-                    GatewayError::Internal("target provider has no endpoints".to_string())
-                })?
+            let Some(endpoint) = endpoints.into_iter().min_by_key(|endpoint| {
+                (
+                    !endpoint.is_active,
+                    endpoint.is_active && Some(endpoint.api_format.as_str()) != preferred_format,
+                )
+            }) else {
+                return Ok(admin_usage_bad_request_response("目标提供商尚未配置端点"));
+            };
+            endpoint
         }
     };
-
-    let same_provider = item.provider_id.as_deref() == Some(target_provider.id.as_str());
+    let target_key_id = match payload.api_key_id {
+        Some(id) => {
+            let id = id.trim().to_owned();
+            if id.is_empty()
+                || !state
+                    .read_provider_catalog_keys_by_ids(std::slice::from_ref(&id))
+                    .await?
+                    .iter()
+                    .any(|key| key.provider_id == target_provider.id)
+            {
+                return Ok(admin_usage_bad_request_response(
+                    "所选密钥不属于目标提供商或已删除",
+                ));
+            }
+            Some(id)
+        }
+        None if same_provider => item.provider_api_key_id.clone(),
+        None => None,
+    };
     let same_endpoint = item.provider_endpoint_id.as_deref() == Some(target_endpoint.id.as_str());
     let request_body =
         admin_usage_resolve_request_capture_body_for_item(state, &item, payload.body_override)
             .await?;
 
-    let url = admin_usage_curl_url(state, &target_endpoint, &item);
+    let url = usage_target_url(state, &target_endpoint, &item, &target_endpoint.api_format);
     let headers = admin_usage_curl_headers();
     Ok(build_admin_usage_replay_plan_response(
         &item,
         &target_provider,
         &target_endpoint,
-        payload.api_key_id.or(item.provider_api_key_id.clone()),
+        target_key_id,
         request_body,
         &url,
         &headers,
@@ -361,7 +349,15 @@ pub(super) fn admin_usage_curl_url(
         .as_deref()
         .or(item.api_format.as_deref())
         .unwrap_or(endpoint.api_format.as_str());
+    usage_target_url(state, endpoint, item, api_format)
+}
 
+fn usage_target_url(
+    state: &AdminAppState<'_>,
+    endpoint: &StoredProviderCatalogEndpoint,
+    item: &StoredRequestUsageAudit,
+    api_format: &str,
+) -> String {
     if let Some(custom_path) = endpoint
         .custom_path
         .as_deref()
@@ -384,6 +380,7 @@ pub(super) fn admin_usage_curl_url(
                 None,
             )
             .unwrap_or_else(|| endpoint.base_url.clone()),
+        "openai:responses" => state.build_openai_responses_url(&endpoint.base_url, None),
         value if value.starts_with("openai:") => {
             state.build_openai_chat_url(&endpoint.base_url, None)
         }

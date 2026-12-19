@@ -16,20 +16,28 @@ pub(super) fn parse_admin_monitoring_keyword_filter(query: Option<&str>) -> Opti
         .filter(|value| !value.is_empty())
 }
 
+// Split raw segments before decoding. A slash in a model name is data, and
+// plus signs in an email address must not be decoded as form spaces.
+fn cache_path_segment(raw: &str) -> Option<String> {
+    let value = percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()?;
+    let value = value.trim();
+    if value.is_empty() || value.chars().any(char::is_control) {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
 fn admin_monitoring_cache_path_identifier_from_path(
     request_path: &str,
     prefix: &str,
 ) -> Option<String> {
-    let value = request_path
-        .strip_prefix(prefix)?
-        .trim()
-        .trim_matches('/')
-        .to_string();
-    if value.is_empty() || value.contains('/') {
-        None
-    } else {
-        Some(value)
+    let segment = request_path.strip_prefix(prefix)?.trim_matches('/');
+    if segment.contains('/') {
+        return None;
     }
+    cache_path_segment(segment)
 }
 
 pub(super) fn admin_monitoring_cache_affinity_user_identifier_from_path(
@@ -85,8 +93,8 @@ pub(super) fn admin_monitoring_cache_model_mapping_provider_params_from_path(
         return None;
     }
     Some((
-        segments[0].trim().to_string(),
-        segments[1].trim().to_string(),
+        cache_path_segment(segments[0])?,
+        cache_path_segment(segments[1])?,
     ))
 }
 
@@ -102,10 +110,10 @@ pub(super) fn admin_monitoring_cache_affinity_delete_params_from_path(
         return None;
     }
     Some((
-        segments[0].trim().to_string(),
-        segments[1].trim().to_string(),
-        segments[2].trim().to_string(),
-        segments[3].trim().to_string(),
+        cache_path_segment(segments[0])?,
+        cache_path_segment(segments[1])?,
+        cache_path_segment(segments[2])?,
+        cache_path_segment(segments[3])?,
     ))
 }
 

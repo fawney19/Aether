@@ -242,6 +242,16 @@ pub(super) fn classify_admin_model_provider_family_route(
             false,
         ))
     } else if method == http::Method::POST
+        && normalized_path == "/api/admin/provider-models/batch-delete"
+    {
+        Some(classified(
+            "admin_proxy",
+            "provider_models_manage",
+            "batch_delete_provider_models",
+            "admin:providers",
+            false,
+        ))
+    } else if method == http::Method::POST
         && normalized_path.starts_with("/api/admin/providers/")
         && normalized_path.ends_with("/models/batch")
     {

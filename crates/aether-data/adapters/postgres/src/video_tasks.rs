@@ -3,9 +3,9 @@ use futures_util::{stream::TryStream, TryStreamExt};
 use sqlx::{postgres::PgRow, PgPool, Postgres, QueryBuilder, Row};
 
 use aether_data_contracts::repository::video_tasks::{
-    StoredVideoTask, UpsertVideoTask, VideoTaskLookupKey, VideoTaskModelCount,
-    VideoTaskQueryFilter, VideoTaskReadRepository, VideoTaskStatus, VideoTaskStatusCount,
-    VideoTaskWriteRepository,
+    PersonalVideoTaskSummary, StoredVideoTask, UpsertVideoTask, VideoTaskLookupKey,
+    VideoTaskModelCount, VideoTaskQueryFilter, VideoTaskReadRepository, VideoTaskStatus,
+    VideoTaskStatusCount, VideoTaskWriteRepository,
 };
 use aether_data_contracts::DataLayerError;
 
@@ -567,27 +567,14 @@ impl SqlxVideoTaskRepository {
         offset: usize,
         limit: usize,
     ) -> Result<Vec<StoredVideoTask>, DataLayerError> {
-        if limit == 0 {
-            return Ok(Vec::new());
-        }
-
-        let offset = i64::try_from(offset)
-            .map_err(|_| DataLayerError::UnexpectedValue(format!("invalid offset: {offset}")))?;
-        let limit = i64::try_from(limit)
-            .map_err(|_| DataLayerError::UnexpectedValue(format!("invalid limit: {limit}")))?;
-
-        let mut builder = QueryBuilder::<Postgres>::new("SELECT\n");
-        builder.push(select_video_task_full_columns());
-        builder.push("\nFROM video_tasks");
-        push_video_task_filter(&mut builder, filter, None);
-        builder.push("\nORDER BY created_at DESC, updated_at DESC");
-        builder.push("\nOFFSET ");
-        builder.push_bind(offset);
-        builder.push("\nLIMIT ");
-        builder.push_bind(limit);
-
-        let query = builder.build();
-        collect_query_rows(query.fetch(&self.pool), map_video_task_row).await
+        self.query_page(
+            filter,
+            offset,
+            limit,
+            &select_video_task_full_columns(),
+            map_video_task_row,
+        )
+        .await
     }
 
     pub async fn list_page_summary(
@@ -596,6 +583,24 @@ impl SqlxVideoTaskRepository {
         offset: usize,
         limit: usize,
     ) -> Result<Vec<StoredVideoTask>, DataLayerError> {
+        self.query_page(
+            filter,
+            offset,
+            limit,
+            select_video_task_page_summary_columns(),
+            map_video_task_row,
+        )
+        .await
+    }
+
+    async fn query_page<T>(
+        &self,
+        filter: &VideoTaskQueryFilter,
+        offset: usize,
+        limit: usize,
+        columns: &str,
+        map: fn(&PgRow) -> Result<T, DataLayerError>,
+    ) -> Result<Vec<T>, DataLayerError> {
         if limit == 0 {
             return Ok(Vec::new());
         }
@@ -606,17 +611,17 @@ impl SqlxVideoTaskRepository {
             .map_err(|_| DataLayerError::UnexpectedValue(format!("invalid limit: {limit}")))?;
 
         let mut builder = QueryBuilder::<Postgres>::new("SELECT\n");
-        builder.push(select_video_task_page_summary_columns());
+        builder.push(columns);
         builder.push("\nFROM video_tasks");
         push_video_task_filter(&mut builder, filter, None);
-        builder.push("\nORDER BY created_at DESC, updated_at DESC");
+        builder.push("\nORDER BY created_at DESC, updated_at DESC, id DESC");
         builder.push("\nOFFSET ");
         builder.push_bind(offset);
         builder.push("\nLIMIT ");
         builder.push_bind(limit);
 
         let query = builder.build();
-        collect_query_rows(query.fetch(&self.pool), map_video_task_row).await
+        collect_query_rows(query.fetch(&self.pool), map).await
     }
 
     pub async fn count(&self, filter: &VideoTaskQueryFilter) -> Result<u64, DataLayerError> {
@@ -789,7 +794,7 @@ impl SqlxVideoTaskRepository {
             .bind(task.resolution)
             .bind(task.aspect_ratio)
             .bind(task.size)
-            .bind(map_status_for_database(task.status))
+            .bind(task.status.as_str())
             .bind(i32::from(task.progress_percent))
             .bind(task.progress_message)
             .bind(i32::try_from(task.retry_count).map_err(|_| {
@@ -864,7 +869,7 @@ impl SqlxVideoTaskRepository {
             .bind(task.resolution)
             .bind(task.aspect_ratio)
             .bind(task.size)
-            .bind(map_status_for_database(task.status))
+            .bind(task.status.as_str())
             .bind(i32::from(task.progress_percent))
             .bind(task.progress_message)
             .bind(i32::try_from(task.retry_count).map_err(|_| {
@@ -978,6 +983,32 @@ impl VideoTaskReadRepository for SqlxVideoTaskRepository {
         Self::list_page_summary(self, filter, offset, limit).await
     }
 
+    async fn list_personal_page(
+        &self,
+        filter: &VideoTaskQueryFilter,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<PersonalVideoTaskSummary>, DataLayerError> {
+        if filter.user_id.is_none() {
+            return Err(DataLayerError::UnexpectedValue(
+                "personal tasks require an owner".into(),
+            ));
+        }
+        self.query_page(
+            filter,
+            offset,
+            limit,
+            r#"
+            id, model, status, progress_percent, duration_seconds, resolution, aspect_ratio,
+            CAST(EXTRACT(EPOCH FROM created_at) AS BIGINT) AS created_at_unix_secs,
+            CAST(EXTRACT(EPOCH FROM updated_at) AS BIGINT) AS updated_at_unix_secs,
+            CAST(EXTRACT(EPOCH FROM completed_at) AS BIGINT) AS completed_at_unix_secs
+        "#,
+            map_personal_video_task_row,
+        )
+        .await
+    }
+
     async fn count(&self, filter: &VideoTaskQueryFilter) -> Result<u64, DataLayerError> {
         Self::count(self, filter).await
     }
@@ -1074,7 +1105,7 @@ fn push_video_task_filter<'args>(
     }
     if let Some(status) = filter.status {
         push_sql_clause(builder, &mut has_where, "status = ");
-        builder.push_bind(map_status_for_database(status));
+        builder.push_bind(status.as_str());
     }
     if let Some(model_substring) = filter.model_substring.as_deref() {
         push_sql_clause(builder, &mut has_where, "model ILIKE ");
@@ -1099,20 +1130,6 @@ fn escape_like_pattern(value: &str) -> String {
         .replace('_', "\\_")
 }
 
-fn map_status_for_database(status: VideoTaskStatus) -> &'static str {
-    match status {
-        VideoTaskStatus::Pending => "pending",
-        VideoTaskStatus::Submitted => "submitted",
-        VideoTaskStatus::Queued => "queued",
-        VideoTaskStatus::Processing => "processing",
-        VideoTaskStatus::Completed => "completed",
-        VideoTaskStatus::Failed => "failed",
-        VideoTaskStatus::Cancelled => "cancelled",
-        VideoTaskStatus::Expired => "expired",
-        VideoTaskStatus::Deleted => "deleted",
-    }
-}
-
 async fn collect_query_rows<T, S>(
     mut rows: S,
     map_row: fn(&PgRow) -> Result<T, DataLayerError>,
@@ -1125,6 +1142,46 @@ where
         items.push(map_row(&row)?);
     }
     Ok(items)
+}
+
+fn map_personal_video_task_row(row: &PgRow) -> Result<PersonalVideoTaskSummary, DataLayerError> {
+    let invalid_number = |_: std::num::TryFromIntError| {
+        DataLayerError::UnexpectedValue("invalid numeric value in personal task".into())
+    };
+    Ok(PersonalVideoTaskSummary {
+        id: row.try_get("id").map_postgres_err()?,
+        model: row.try_get("model").map_postgres_err()?,
+        status: VideoTaskStatus::from_database(row.try_get("status").map_postgres_err()?)?,
+        progress_percent: row
+            .try_get::<i32, _>("progress_percent")
+            .map_postgres_err()?
+            .try_into()
+            .map_err(invalid_number)?,
+        duration_seconds: row
+            .try_get::<Option<i32>, _>("duration_seconds")
+            .map_postgres_err()?
+            .map(u32::try_from)
+            .transpose()
+            .map_err(invalid_number)?,
+        resolution: row.try_get("resolution").map_postgres_err()?,
+        aspect_ratio: row.try_get("aspect_ratio").map_postgres_err()?,
+        created_at_unix_secs: row
+            .try_get::<i64, _>("created_at_unix_secs")
+            .map_postgres_err()?
+            .try_into()
+            .map_err(invalid_number)?,
+        updated_at_unix_secs: row
+            .try_get::<i64, _>("updated_at_unix_secs")
+            .map_postgres_err()?
+            .try_into()
+            .map_err(invalid_number)?,
+        completed_at_unix_secs: row
+            .try_get::<Option<i64>, _>("completed_at_unix_secs")
+            .map_postgres_err()?
+            .map(u64::try_from)
+            .transpose()
+            .map_err(invalid_number)?,
+    })
 }
 
 fn map_video_task_row(row: &PgRow) -> Result<StoredVideoTask, DataLayerError> {
@@ -1277,13 +1334,15 @@ mod tests {
             .await
             .expect("isolated task table should be created");
         let repository = SqlxVideoTaskRepository::new(pool);
+        let owner = uuid::Uuid::new_v4().to_string();
+        let mut task_ids = Vec::new();
         for api_format in ["openai:video", "gemini:video"] {
             let task_id = uuid::Uuid::new_v4().to_string();
             let original = UpsertVideoTask {
                 id: task_id.clone(),
                 short_id: Some(uuid::Uuid::new_v4().simple().to_string()[..16].to_string()),
                 request_id: format!("request-{task_id}"),
-                user_id: None,
+                user_id: Some(owner.clone()),
                 api_key_id: None,
                 username: Some("alice".to_string()),
                 api_key_name: Some("video-client".to_string()),
@@ -1372,7 +1431,39 @@ mod tests {
             assert_eq!(reloaded.size, original.size);
             assert_eq!(reloaded.username, original.username);
             assert!(reloaded.request_metadata.is_none());
+            task_ids.push(stored.id);
         }
+
+        // Both tasks were created and completed at identical timestamps.
+        // The summary and full read must agree on page boundaries.
+        let filter = VideoTaskQueryFilter {
+            user_id: Some(owner),
+            status: Some(VideoTaskStatus::Completed),
+            model_substring: Some("VIDEO".to_owned()),
+            ..Default::default()
+        };
+        task_ids.sort_unstable_by(|left, right| right.cmp(left));
+        let full = repository.list_page(&filter, 0, 2).await.unwrap();
+        assert_eq!(full.len(), task_ids.len());
+        for (index, id) in task_ids.iter().enumerate() {
+            let page = repository
+                .list_personal_page(&filter, index, 1)
+                .await
+                .unwrap();
+            assert_eq!(page.len(), 1);
+            assert_eq!(&full[index].id, id);
+            assert_eq!(&page[0].id, id);
+            assert_eq!(page[0], super::PersonalVideoTaskSummary::from(&full[index]));
+        }
+        let other = VideoTaskQueryFilter {
+            user_id: Some(uuid::Uuid::new_v4().to_string()),
+            ..filter
+        };
+        assert!(repository
+            .list_personal_page(&other, 0, 2)
+            .await
+            .unwrap()
+            .is_empty());
         repository.pool().close().await;
     }
 

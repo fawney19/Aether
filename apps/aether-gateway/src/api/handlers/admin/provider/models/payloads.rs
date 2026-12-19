@@ -2,7 +2,6 @@ use crate::api::handlers::admin::provider::shared::model_test_capabilities::{
     admin_provider_model_supports_image_generation, admin_provider_model_test_capabilities_payload,
 };
 use crate::api::handlers::admin::request::AdminAppState;
-use crate::GatewayError;
 use aether_admin::provider::models as admin_provider_models_pure;
 use aether_data_contracts::repository::global_models::{
     AdminProviderModelListQuery, StoredAdminProviderModel,
@@ -130,15 +129,4 @@ pub(super) async fn build_admin_provider_model_payload(
         &model,
         now_unix_secs,
     ))
-}
-
-pub(super) async fn admin_provider_model_name_exists(
-    state: &AdminAppState<'_>,
-    provider_id: &str,
-    provider_model_name: &str,
-    exclude_model_id: Option<&str>,
-) -> Result<bool, GatewayError> {
-    state
-        .admin_provider_model_name_exists(provider_id, provider_model_name, exclude_model_id)
-        .await
 }

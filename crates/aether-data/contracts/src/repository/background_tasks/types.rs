@@ -152,6 +152,52 @@ impl StoredBackgroundTaskRun {
     }
 }
 
+/// An overview never carries task diagnostics, owner names or free-form messages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackgroundTaskListItem {
+    pub id: String,
+    pub task_key: String,
+    pub kind: BackgroundTaskKind,
+    pub trigger: String,
+    pub status: BackgroundTaskStatus,
+    pub attempt: u32,
+    pub max_attempts: u32,
+    pub progress_percent: u16,
+    pub cancel_requested: bool,
+    pub created_by: Option<String>,
+    pub created_at_unix_secs: u64,
+    pub started_at_unix_secs: Option<u64>,
+    pub finished_at_unix_secs: Option<u64>,
+    pub updated_at_unix_secs: u64,
+    pub has_payload: bool,
+    pub has_result: bool,
+    pub has_error: bool,
+}
+
+impl From<&StoredBackgroundTaskRun> for BackgroundTaskListItem {
+    fn from(run: &StoredBackgroundTaskRun) -> Self {
+        Self {
+            id: run.id.clone(),
+            task_key: run.task_key.clone(),
+            kind: run.kind,
+            trigger: run.trigger.clone(),
+            status: run.status,
+            attempt: run.attempt,
+            max_attempts: run.max_attempts,
+            progress_percent: run.progress_percent,
+            cancel_requested: run.cancel_requested,
+            created_by: sanitize_background_task_actor(run.created_by.clone()),
+            created_at_unix_secs: run.created_at_unix_secs,
+            started_at_unix_secs: run.started_at_unix_secs,
+            finished_at_unix_secs: run.finished_at_unix_secs,
+            updated_at_unix_secs: run.updated_at_unix_secs,
+            has_payload: run.payload_json.is_some(),
+            has_result: run.result_json.is_some(),
+            has_error: run.status == BackgroundTaskStatus::Failed && run.error_message.is_some(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct UpsertBackgroundTaskRun {
     pub id: String,
@@ -500,12 +546,29 @@ pub struct StoredBackgroundTaskRunPage {
     pub total: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BackgroundTaskListPage {
+    pub items: Vec<BackgroundTaskListItem>,
+    pub total: usize,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BackgroundTaskSummary {
     pub total: u64,
     pub running_count: u64,
     pub by_status: BTreeMap<String, u64>,
     pub by_kind: BTreeMap<String, u64>,
+}
+
+impl BackgroundTaskSummary {
+    pub fn add_group(&mut self, status: &str, kind: &str, count: u64) {
+        self.total += count;
+        if status == BackgroundTaskStatus::Running.as_database() {
+            self.running_count += count;
+        }
+        *self.by_status.entry(status.to_owned()).or_default() += count;
+        *self.by_kind.entry(kind.to_owned()).or_default() += count;
+    }
 }
 
 #[async_trait]
@@ -520,11 +583,17 @@ pub trait BackgroundTaskReadRepository: Send + Sync {
         query: &BackgroundTaskListQuery,
     ) -> Result<StoredBackgroundTaskRunPage, crate::DataLayerError>;
 
+    async fn list_run_summaries(
+        &self,
+        query: &BackgroundTaskListQuery,
+    ) -> Result<BackgroundTaskListPage, crate::DataLayerError>;
+
     async fn list_events(
         &self,
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<Vec<StoredBackgroundTaskEvent>, crate::DataLayerError>;
 
     async fn summarize_runs(&self) -> Result<BackgroundTaskSummary, crate::DataLayerError>;

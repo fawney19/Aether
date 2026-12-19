@@ -599,8 +599,13 @@ pub fn build_admin_pool_batch_action_plan(
     })
 }
 
-pub fn build_admin_pool_batch_action_result_payload(affected: usize, action_label: &str) -> Value {
+pub fn build_admin_pool_batch_action_result_payload(
+    requested: usize,
+    affected: usize,
+    action_label: &str,
+) -> Value {
     json!({
+        "batch": crate::console::BatchSummary::for_inputs(requested, affected, 0),
         "affected": affected,
         "message": format!("{affected} keys {action_label}"),
     })
@@ -1267,6 +1272,7 @@ pub fn build_admin_pool_batch_import_result_payload(
     errors: Vec<Value>,
 ) -> Value {
     json!({
+        "batch": crate::console::BatchSummary::new(imported, errors.len(), skipped),
         "imported": imported,
         "skipped": skipped,
         "errors": errors,

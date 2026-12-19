@@ -1,8 +1,9 @@
 use super::actions::admin_provider_ops_local_action_response;
 use crate::api::handlers::admin::request::AdminAppState;
 use crate::background::task_runtime::{spawn_fire_and_forget, TASK_KEY_PROVIDER_BALANCE_REFRESH};
+use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use tokio::sync::{Mutex, Semaphore};
 use tracing::{debug, warn};
@@ -17,6 +18,13 @@ static ADMIN_PROVIDER_OPS_BALANCE_REFRESH_SEMAPHORE: std::sync::LazyLock<Semapho
     std::sync::LazyLock::new(|| Semaphore::new(ADMIN_PROVIDER_OPS_BALANCE_REFRESH_CONCURRENCY));
 static ADMIN_PROVIDER_OPS_REFRESHING_PROVIDERS: std::sync::LazyLock<Mutex<HashSet<String>>> =
     std::sync::LazyLock::new(|| Mutex::new(HashSet::new()));
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum BalanceRefresh {
+    Background,
+    OnMiss,
+    SynchronousOnMiss,
+}
 
 #[derive(Debug)]
 pub(super) enum AdminProviderOpsBalanceCacheLookup {
@@ -33,7 +41,7 @@ pub(super) fn admin_provider_ops_batch_balance_concurrency() -> usize {
         .unwrap_or(3)
 }
 
-pub(super) fn admin_provider_ops_pending_balance_response(message: &str) -> Value {
+fn admin_provider_ops_pending_balance_response(message: &str) -> Value {
     json!({
         "status": "pending",
         "action_type": "query_balance",
@@ -46,7 +54,7 @@ pub(super) fn admin_provider_ops_pending_balance_response(message: &str) -> Valu
     })
 }
 
-pub(super) async fn read_admin_provider_ops_balance_cache(
+async fn read_admin_provider_ops_balance_cache(
     state: &AdminAppState<'_>,
     provider_id: &str,
 ) -> AdminProviderOpsBalanceCacheLookup {
@@ -58,6 +66,41 @@ pub(super) async fn read_admin_provider_ops_balance_cache(
             return AdminProviderOpsBalanceCacheLookup::Unavailable;
         }
     };
+    decode_balance_cache(provider_id, raw)
+}
+
+// Preserve id ↔ value ordering within every MGET. A failed batch is retried
+// via the original single-key path with the normal concurrency bound.
+pub(super) async fn read_balance_batch(
+    state: &AdminAppState<'_>,
+    configured_ids: &[&str],
+) -> HashMap<String, AdminProviderOpsBalanceCacheLookup> {
+    const BATCH_SIZE: usize = 128;
+    let mut entries = HashMap::with_capacity(configured_ids.len());
+    for batch in configured_ids.chunks(BATCH_SIZE) {
+        let keys = batch
+            .iter()
+            .map(|id| format!("{ADMIN_PROVIDER_OPS_BALANCE_CACHE_PREFIX}{id}"))
+            .collect::<Vec<_>>();
+        match state.runtime_state().kv_get_many(&keys).await {
+            Ok(values) if values.len() == batch.len() => {
+                for (id, raw) in batch.iter().zip(values) {
+                    entries.insert((*id).to_string(), decode_balance_cache(id, raw));
+                }
+            }
+            _ => warn!(
+                size = batch.len(),
+                "provider balance batch read failed, using individual cache keys"
+            ),
+        }
+    }
+    entries
+}
+
+fn decode_balance_cache(
+    provider_id: &str,
+    raw: Option<String>,
+) -> AdminProviderOpsBalanceCacheLookup {
     let Some(raw) = raw else {
         return AdminProviderOpsBalanceCacheLookup::Miss;
     };
@@ -120,10 +163,49 @@ pub(super) async fn clear_admin_provider_ops_balance_cache(
     }
 }
 
-pub(super) async fn spawn_admin_provider_ops_balance_refresh(
+/// Single and batch reads share the same cache policy. Explicit refresh
+/// requests and custom actions bypass this path.
+pub(super) async fn configured_provider_balance(
     state: &AdminAppState<'_>,
-    provider_id: &str,
-) {
+    provider: &StoredProviderCatalogProvider,
+    refresh: BalanceRefresh,
+    prefetched: Option<AdminProviderOpsBalanceCacheLookup>,
+) -> Value {
+    let provider_id = &provider.id;
+    let lookup = match prefetched {
+        Some(entry) => entry,
+        None => read_admin_provider_ops_balance_cache(state, provider_id).await,
+    };
+    match lookup {
+        AdminProviderOpsBalanceCacheLookup::Hit(cached) => {
+            if refresh == BalanceRefresh::Background {
+                spawn_admin_provider_ops_balance_refresh(state, provider_id).await;
+            }
+            return cached;
+        }
+        AdminProviderOpsBalanceCacheLookup::Miss
+            if refresh != BalanceRefresh::SynchronousOnMiss
+                && !state.runtime_state().is_memory() =>
+        {
+            spawn_admin_provider_ops_balance_refresh(state, provider_id).await;
+            return admin_provider_ops_pending_balance_response("余额数据加载中，请稍后刷新");
+        }
+        AdminProviderOpsBalanceCacheLookup::Miss
+        | AdminProviderOpsBalanceCacheLookup::Unavailable => {}
+    }
+    let payload = admin_provider_ops_local_action_response(
+        state,
+        provider_id,
+        Some(provider),
+        "query_balance",
+        None,
+    )
+    .await;
+    store_admin_provider_ops_balance_cache(state, provider_id, &payload).await;
+    payload
+}
+
+async fn spawn_admin_provider_ops_balance_refresh(state: &AdminAppState<'_>, provider_id: &str) {
     let refresh_key = admin_provider_ops_balance_refresh_key(state, provider_id);
     let mut guard = ADMIN_PROVIDER_OPS_REFRESHING_PROVIDERS.lock().await;
     if !guard.insert(refresh_key.clone()) {
@@ -176,33 +258,10 @@ pub(super) async fn spawn_admin_provider_ops_balance_refresh(
                 return;
             }
         };
-        let provider = providers.first();
-        let endpoints = if provider.is_some() {
-            match admin_state
-                .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-                .await
-            {
-                Ok(endpoints) => endpoints,
-                Err(err) => {
-                    warn!(
-                        provider_id = %provider_id,
-                        error = ?err,
-                        "failed to load endpoints for balance refresh"
-                    );
-                    drop(permit);
-                    finish_refresh_provider(&refresh_key).await;
-                    return;
-                }
-            }
-        } else {
-            Vec::new()
-        };
-
         let payload = admin_provider_ops_local_action_response(
             &admin_state,
             &provider_id,
-            provider,
-            &endpoints,
+            providers.first(),
             "query_balance",
             None,
         )

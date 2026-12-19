@@ -4,6 +4,7 @@ use super::analytics::admin_usage_api_key_names;
 use super::analytics::admin_usage_provider_key_names;
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::query_param_value;
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::usage_attempts::{
     attempt_flags_for_item, attempt_status_filter, resolve_attempt_flags_by_usage_id,
     UsageAttemptFlags,
@@ -397,6 +398,7 @@ fn build_admin_usage_records_response_with_attempt_flags(
         "limit": limit,
         "offset": offset,
         "total_is_estimated": total_is_estimated,
+        "pagination": Pagination::offset(total as u64, limit, offset).estimated(total_is_estimated),
     }))
     .into_response()
 }

@@ -7,6 +7,7 @@ use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::{
     attach_admin_audit_response, query_param_value, unix_secs_to_rfc3339,
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_runtime::repository::wallet::stored_timestamp_unix_secs;
 use axum::{
@@ -205,6 +206,7 @@ async fn build_admin_redeem_code_batches_response(
     Ok(Json(json!({
         "items": items.iter().map(build_batch_payload).collect::<Vec<_>>(),
         "total": total,
+        "pagination": Pagination::offset(total, limit, offset),
         "limit": limit,
         "offset": offset,
     }))
@@ -343,6 +345,7 @@ async fn build_admin_redeem_codes_response(
                 "batch": build_batch_payload(&batch),
                 "items": page.items.iter().map(build_code_payload).collect::<Vec<_>>(),
                 "total": page.total,
+                "pagination": Pagination::offset(page.total, limit, offset),
                 "limit": limit,
                 "offset": offset,
             }))

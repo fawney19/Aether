@@ -271,6 +271,14 @@ impl<'a> AdminAppState<'a> {
         )
     }
 
+    pub(crate) fn build_openai_responses_url(
+        &self,
+        upstream_base_url: &str,
+        query: Option<&str>,
+    ) -> String {
+        crate::provider_transport::url::build_openai_responses_url(upstream_base_url, query, false)
+    }
+
     pub(crate) fn build_openai_chat_url(
         &self,
         upstream_base_url: &str,

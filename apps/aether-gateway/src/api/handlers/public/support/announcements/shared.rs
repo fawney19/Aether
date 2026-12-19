@@ -17,13 +17,7 @@ pub(super) fn announcement_is_public_at(
     announcement: &StoredAnnouncement,
     now_unix_secs: u64,
 ) -> bool {
-    announcement.is_active
-        && announcement
-            .start_time_unix_secs
-            .is_none_or(|value| value <= now_unix_secs)
-        && announcement
-            .end_time_unix_secs
-            .is_none_or(|value| value >= now_unix_secs)
+    announcement.is_active_at(now_unix_secs)
 }
 
 pub(super) fn parse_public_announcements_query(

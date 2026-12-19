@@ -113,6 +113,10 @@ impl ProviderCatalogReadRepository for SummaryNullingProviderCatalogReadReposito
         self.inner.list_keys_by_provider_ids(provider_ids).await
     }
 
+    async fn has_active_key_capability(&self, capability: &str) -> Result<bool, DataLayerError> {
+        self.inner.has_active_key_capability(capability).await
+    }
+
     async fn list_key_summaries_by_provider_ids(
         &self,
         provider_ids: &[String],

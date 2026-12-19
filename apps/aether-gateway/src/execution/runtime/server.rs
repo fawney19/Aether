@@ -414,17 +414,22 @@ async fn bind_secure_execution_runtime_socket(
 }
 
 #[cfg(unix)]
+fn execution_socket_creation_lock() -> io::Result<std::sync::MutexGuard<'static, ()>> {
+    static BIND_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    BIND_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| io::Error::other("execution runtime socket bind lock poisoned"))
+}
+
+#[cfg(unix)]
 fn bind_execution_runtime_listener(socket_path: &Path) -> io::Result<tokio::net::UnixListener> {
     // Unix bind derives the socket mode from the process umask. Darwin does
     // not support fchmod on a Unix-socket fd, so make the inode private at
     // creation time instead of briefly publishing a world-accessible socket.
     // Serialize the temporary process-wide umask change with other binds made
     // by this component and restore it before returning.
-    static BIND_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    let _lock = BIND_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .map_err(|_| io::Error::other("execution runtime socket bind lock poisoned"))?;
+    let _lock = execution_socket_creation_lock()?;
     let previous_umask = unsafe { libc::umask(0o177) };
     let result = tokio::net::UnixListener::bind(socket_path);
     unsafe {
@@ -463,7 +468,12 @@ fn prepare_execution_runtime_socket_path(requested_path: &Path) -> io::Result<Pa
     validate_requested_execution_runtime_parent_components(requested_parent)?;
     let mut directory_builder = std::fs::DirBuilder::new();
     directory_builder.recursive(true).mode(0o700);
-    directory_builder.create(requested_parent)?;
+    // A concurrent socket bind temporarily masks owner execute permissions.
+    // Creating a directory under that mask would leave an unusable 0600 parent.
+    {
+        let _lock = execution_socket_creation_lock()?;
+        directory_builder.create(requested_parent)?;
+    }
     validate_requested_execution_runtime_parent_components(requested_parent)?;
 
     let parent = std::fs::canonicalize(requested_parent)?;

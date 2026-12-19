@@ -30,14 +30,6 @@ pub(super) async fn maybe_handle(
     let Some(key_id) = admin_update_key_id(request_context.path()) else {
         return Ok(Some(not_found_response("Key 不存在")));
     };
-    let Some(_existing_key) = state
-        .read_provider_catalog_keys_by_ids(std::slice::from_ref(&key_id))
-        .await?
-        .into_iter()
-        .next()
-    else {
-        return Ok(Some(not_found_response(format!("Key {key_id} 不存在"))));
-    };
     if !state.delete_provider_catalog_key(&key_id).await? {
         return Ok(Some(not_found_response(format!("Key {key_id} 不存在"))));
     }

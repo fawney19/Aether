@@ -127,6 +127,8 @@ pub(crate) fn build_auth_json_response(
     set_cookie: Option<String>,
 ) -> Response<Body> {
     let has_set_cookie = set_cookie.is_some();
+    // Payment callbacks use this builder too. Only the console dispatch layer
+    // may extend this payload with the console error envelope.
     let mut response = (status, Json(payload)).into_response();
     if let Some(set_cookie) = set_cookie {
         if let Ok(value) = axum::http::HeaderValue::from_str(&set_cookie) {
@@ -334,60 +336,27 @@ pub(crate) fn extract_cookie_value(headers: &http::HeaderMap, cookie_name: &str)
     found
 }
 
+pub(super) use crate::identity::session::auth_user_agent;
+
 pub(crate) fn extract_client_device_id(
     request_context: &GatewayPublicRequestContext,
     headers: &http::HeaderMap,
 ) -> Result<String, Response<Body>> {
-    let header_value = crate::api::headers::header_value_str(headers, "x-client-device-id");
-    let query_value = request_context
-        .request_query_string
-        .as_deref()
-        .and_then(|query| {
-            url::form_urlencoded::parse(query.as_bytes())
-                .find(|(key, _)| key == "client_device_id")
-                .map(|(_, value)| value.into_owned())
-        });
-    let candidate = header_value.or(query_value).unwrap_or_default();
-    let candidate = candidate.trim();
-    if candidate.is_empty()
-        || candidate.len() > 128
-        || !candidate
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
-    {
-        return Err(build_auth_error_response(
-            http::StatusCode::BAD_REQUEST,
-            "缺少或无效的设备标识",
-            false,
-        ));
-    }
-    Ok(candidate.to_string())
+    crate::identity::session::client_device_id(
+        headers,
+        request_context.request_query_string.as_deref(),
+    )
+    .ok_or_else(invalid_device_response)
 }
 
 pub(crate) fn extract_client_device_id_header(
     headers: &http::HeaderMap,
 ) -> Result<String, Response<Body>> {
-    let candidate =
-        crate::api::headers::header_value_str(headers, "x-client-device-id").unwrap_or_default();
-    let candidate = candidate.trim();
-    if candidate.is_empty()
-        || candidate.len() > 128
-        || !candidate
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
-    {
-        return Err(build_auth_error_response(
-            http::StatusCode::BAD_REQUEST,
-            "缺少或无效的设备标识",
-            false,
-        ));
-    }
-    Ok(candidate.to_string())
+    crate::identity::session::client_device_id(headers, None).ok_or_else(invalid_device_response)
 }
 
-pub(super) fn auth_user_agent(headers: &http::HeaderMap) -> Option<String> {
-    crate::api::headers::header_value_str(headers, http::header::USER_AGENT.as_str())
-        .map(|value| value.chars().take(1000).collect())
+pub(super) fn invalid_device_response() -> Response<Body> {
+    build_auth_error_response(http::StatusCode::BAD_REQUEST, "缺少或无效的设备标识", false)
 }
 
 pub(super) fn normalize_auth_login_identifier(value: &str) -> String {

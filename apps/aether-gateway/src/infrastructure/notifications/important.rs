@@ -10,7 +10,6 @@ use crate::infrastructure::notifications::server_chan::{
     read_server_chan_push_config, send_server_chan_push, ServerChanPushConfig,
 };
 use crate::{AppState, GatewayError};
-use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tracing::warn;
@@ -96,12 +95,42 @@ pub(crate) struct ImportantNotificationDeliveryReport {
     pub(crate) channels: Vec<ImportantNotificationChannelReport>,
 }
 
-#[derive(Debug, Deserialize)]
-struct ImportantNotificationTestRequest {
-    #[serde(default)]
-    channel: Option<String>,
-    #[serde(default)]
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ImportantNotificationTestRequest {
+    #[serde(default, deserialize_with = "deserialize_test_channel")]
+    channel: Option<ImportantNotificationChannelFilter>,
     item_key: Option<String>,
+}
+
+impl ImportantNotificationTestRequest {
+    pub(crate) fn parse(body: Option<&[u8]>) -> Result<Self, &'static str> {
+        const INVALID: &str = "通知测试请求格式或通道不正确";
+        let Some(body) = body.filter(|body| !body.is_empty()) else {
+            return Ok(Self::default());
+        };
+        // Serde also accepts positional arrays for structs. Only a JSON object
+        // can deliberately omit the channel to use the configured default.
+        if !body.trim_ascii_start().starts_with(b"{") {
+            return Err(INVALID);
+        }
+        serde_json::from_slice(body).map_err(|_| INVALID)
+    }
+}
+
+fn deserialize_test_channel<'de, D>(
+    deserializer: D,
+) -> Result<Option<ImportantNotificationChannelFilter>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = String::deserialize(deserializer)?;
+    if value.trim().eq_ignore_ascii_case("global") {
+        return Ok(None);
+    }
+    parse_channel_filter(&value)
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom("invalid notification channel"))
 }
 
 pub(crate) async fn important_notification_module_enabled(
@@ -346,21 +375,8 @@ async fn dispatch_important_notification(
 
 pub(crate) async fn build_important_notification_test_payload(
     state: &AdminAppState<'_>,
-    request_body: Option<&Bytes>,
+    request: ImportantNotificationTestRequest,
 ) -> Result<Value, GatewayError> {
-    let request = match request_body.filter(|body| !body.is_empty()) {
-        Some(body) => serde_json::from_slice::<ImportantNotificationTestRequest>(body).unwrap_or(
-            ImportantNotificationTestRequest {
-                channel: None,
-                item_key: None,
-            },
-        ),
-        None => ImportantNotificationTestRequest {
-            channel: None,
-            item_key: None,
-        },
-    };
-    let filter = request.channel.as_deref().and_then(parse_channel_filter);
     let item_key = request
         .item_key
         .as_deref()
@@ -383,7 +399,7 @@ pub(crate) async fn build_important_notification_test_payload(
             text_body: "这是一条来自 Aether 的通知服务测试。".to_string(),
         },
         &variables,
-        filter,
+        request.channel,
         true,
     )
     .await?;

@@ -715,19 +715,18 @@ async fn complete_oauth_bind(
     let Some(session_id) = stored.bind_session_id.as_deref() else {
         return redirect_oauth_error(Some(frontend_callback_url), "invalid_state");
     };
-    let user = match state.find_user_auth_by_id(user_id).await {
-        Ok(Some(user)) if user.is_active && !user.is_deleted => user,
-        _ => return redirect_oauth_error(Some(frontend_callback_url), "invalid_state"),
-    };
-    let session = match state.find_user_session(user_id, session_id).await {
-        Ok(Some(session)) => session,
+    let (user, session) = match state.find_user_auth_session(user_id, session_id).await {
+        Ok(Some((user, Some(session)))) if user.is_active && !user.is_deleted => (user, session),
         _ => return redirect_oauth_error(Some(frontend_callback_url), "invalid_state"),
     };
     let now = chrono::Utc::now();
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-        || session.client_device_id != stored.client_device_id
+    if crate::identity::session::check_binding(
+        &session,
+        user.security_version,
+        &stored.client_device_id,
+        now,
+    )
+    .is_err()
     {
         return redirect_oauth_error(Some(frontend_callback_url), "invalid_state");
     }

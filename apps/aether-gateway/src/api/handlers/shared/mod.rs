@@ -2,6 +2,7 @@ mod admin_proxy;
 mod api_keys;
 mod auth_api_key_secret;
 mod catalog;
+pub(crate) mod console;
 mod email_templates;
 mod external_models;
 pub(crate) mod health_monitor;

@@ -338,7 +338,7 @@ pub(in super::super) async fn build_admin_set_default_user_group_response(
     }
     let effective_group_id = read_default_user_group_id(state).await?;
     if let Some(group_id) = effective_group_id.as_deref() {
-        state.add_all_users_to_group(group_id).await?;
+        state.assign_ungrouped_users(group_id).await?;
     }
     Ok(attach_admin_audit_response(
         Json(json!({ "default_group_id": effective_group_id })).into_response(),

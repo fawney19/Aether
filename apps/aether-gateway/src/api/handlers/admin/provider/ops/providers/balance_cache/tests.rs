@@ -4,6 +4,45 @@ use super::{
 };
 use serde_json::json;
 
+#[tokio::test]
+async fn batch_cache_handles_chunk_boundaries_missing_and_malformed_values() {
+    use super::{read_balance_batch, AdminAppState, AdminProviderOpsBalanceCacheLookup as Lookup};
+    let app = crate::AppState::new().expect("gateway state");
+    let state = AdminAppState::new(&app);
+    let ids = (0..260)
+        .map(|i| format!("provider-{i}"))
+        .collect::<Vec<_>>();
+    for (i, id) in ids.iter().enumerate() {
+        if i == 127 {
+            continue;
+        }
+        let value = if i == 128 {
+            "invalid".to_string()
+        } else {
+            json!({"status": "success", "index": i}).to_string()
+        };
+        state
+            .runtime_state()
+            .kv_set(
+                &format!("{}{id}", super::ADMIN_PROVIDER_OPS_BALANCE_CACHE_PREFIX),
+                value,
+                Some(std::time::Duration::from_secs(60)),
+            )
+            .await
+            .expect("seed cached balance");
+    }
+    let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
+    let results = read_balance_batch(&state, &refs).await;
+    assert_eq!(results.len(), ids.len());
+    for (i, id) in ids.iter().enumerate() {
+        match &results[id] {
+            Lookup::Miss => assert!(matches!(i, 127 | 128)),
+            Lookup::Hit(value) => assert_eq!(value["index"], i),
+            Lookup::Unavailable => panic!("local cache unexpectedly unavailable"),
+        }
+    }
+}
+
 #[test]
 fn pending_balance_response_uses_pending_status() {
     let payload = admin_provider_ops_pending_balance_response("余额数据加载中，请稍后刷新");

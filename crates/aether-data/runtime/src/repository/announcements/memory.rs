@@ -7,9 +7,10 @@ use uuid::Uuid;
 
 use crate::DataLayerError;
 use aether_data_contracts::repository::announcements::{
-    AnnouncementListQuery, AnnouncementReadRepository, AnnouncementWriteRepository,
-    CreateAnnouncementRecord, StoredAnnouncement, StoredAnnouncementPage, StoredUserAnnouncement,
-    StoredUserAnnouncementPage, UpdateAnnouncementRecord, UserAnnouncementListQuery,
+    AnnouncementListQuery, AnnouncementReadRepository, AnnouncementStatus,
+    AnnouncementWriteRepository, CreateAnnouncementRecord, StoredAnnouncement,
+    StoredAnnouncementPage, StoredUserAnnouncement, StoredUserAnnouncementPage,
+    UpdateAnnouncementRecord, UserAnnouncementListQuery,
 };
 
 #[derive(Debug, Default)]
@@ -124,13 +125,7 @@ impl AnnouncementReadRepository for InMemoryAnnouncementReadRepository {
         let mut items = announcements
             .iter()
             .filter_map(|announcement| {
-                let published = announcement.is_active
-                    && announcement
-                        .start_time_unix_secs
-                        .is_none_or(|value| value <= query.now_unix_secs)
-                    && announcement
-                        .end_time_unix_secs
-                        .is_none_or(|value| value >= query.now_unix_secs);
+                let published = announcement.is_active_at(query.now_unix_secs);
                 if !published && (!query.include_unpublished || query.unread_only) {
                     return None;
                 }
@@ -171,38 +166,18 @@ impl AnnouncementReadRepository for InMemoryAnnouncementReadRepository {
         user_id: &str,
         now_unix_secs: u64,
     ) -> Result<u64, DataLayerError> {
-        let announcements = self
-            .announcements
-            .read()
-            .expect("announcement repository lock");
-        let reads = self
-            .announcement_reads
-            .read()
-            .expect("announcement reads repository lock");
-
-        let total = announcements
-            .iter()
-            .filter(|announcement| {
-                announcement.is_active
-                    && announcement
-                        .start_time_unix_secs
-                        .is_none_or(|value| value <= now_unix_secs)
-                    && announcement
-                        .end_time_unix_secs
-                        .is_none_or(|value| value >= now_unix_secs)
-                    && !reads.contains(&(user_id.to_string(), announcement.id.clone()))
-            })
-            .count() as u64;
-
-        Ok(total)
+        Ok(self
+            .unread_announcement_status(user_id, now_unix_secs, 0)
+            .await?
+            .unread_count)
     }
 
-    async fn list_required_unread_active_announcements(
+    async fn unread_announcement_status(
         &self,
         user_id: &str,
         now_unix_secs: u64,
         limit: usize,
-    ) -> Result<Vec<StoredAnnouncement>, DataLayerError> {
+    ) -> Result<AnnouncementStatus, DataLayerError> {
         let announcements = self
             .announcements
             .read()
@@ -211,23 +186,21 @@ impl AnnouncementReadRepository for InMemoryAnnouncementReadRepository {
             .announcement_reads
             .read()
             .expect("announcement reads repository lock");
-
-        let mut items = announcements
+        let mut unread_count = 0;
+        let mut required = Vec::new();
+        for item in announcements
             .iter()
-            .filter(|announcement| {
-                announcement.requires_ack
-                    && announcement.is_active
-                    && announcement
-                        .start_time_unix_secs
-                        .is_none_or(|value| value <= now_unix_secs)
-                    && announcement
-                        .end_time_unix_secs
-                        .is_none_or(|value| value >= now_unix_secs)
-                    && !reads.contains(&(user_id.to_string(), announcement.id.clone()))
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        items.sort_by(|left, right| {
+            .filter(|a| a.is_active_at(now_unix_secs))
+        {
+            if reads.contains(&(user_id.to_owned(), item.id.clone())) {
+                continue;
+            }
+            unread_count += 1;
+            if limit > 0 && item.requires_ack {
+                required.push(item);
+            }
+        }
+        required.sort_unstable_by(|left, right| {
             right
                 .is_pinned
                 .cmp(&left.is_pinned)
@@ -235,8 +208,10 @@ impl AnnouncementReadRepository for InMemoryAnnouncementReadRepository {
                 .then_with(|| right.created_at_unix_ms.cmp(&left.created_at_unix_ms))
                 .then_with(|| left.id.cmp(&right.id))
         });
-        items.truncate(limit);
-        Ok(items)
+        Ok(AnnouncementStatus {
+            unread_count,
+            required: required.into_iter().take(limit).cloned().collect(),
+        })
     }
 }
 
@@ -333,6 +308,31 @@ impl AnnouncementWriteRepository for InMemoryAnnouncementReadRepository {
                 .retain(|(_, read_announcement_id)| read_announcement_id != announcement_id);
         }
         Ok(deleted)
+    }
+
+    async fn mark_active_announcements_read(
+        &self,
+        user_id: &str,
+        now_unix_secs: u64,
+    ) -> Result<u64, DataLayerError> {
+        let announcements = self
+            .announcements
+            .read()
+            .expect("announcement repository lock");
+        let mut reads = self
+            .announcement_reads
+            .write()
+            .expect("announcement reads repository lock");
+        let mut added = 0;
+        for item in announcements
+            .iter()
+            .filter(|a| a.is_active_at(now_unix_secs))
+        {
+            if reads.insert((user_id.to_owned(), item.id.clone())) {
+                added += 1;
+            }
+        }
+        Ok(added)
     }
 
     async fn mark_announcement_as_read(
@@ -451,6 +451,39 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((after_read.total, after_read.unread_count), (1, 1));
+        let status = repository
+            .unread_announcement_status("other", now as u64, 1)
+            .await
+            .unwrap();
+        assert_eq!(status.unread_count, 3);
+        assert!(status.required.len() <= 1);
+        assert_eq!(
+            repository
+                .mark_active_announcements_read("reader", now as u64)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            repository
+                .mark_active_announcements_read("reader", now as u64)
+                .await
+                .unwrap(),
+            0
+        );
+        let cleared = repository
+            .unread_announcement_status("reader", now as u64, 20)
+            .await
+            .unwrap();
+        assert_eq!(cleared.unread_count, 0);
+        assert!(cleared.required.is_empty());
+        assert_eq!(
+            repository
+                .count_unread_active_announcements("other", now as u64)
+                .await
+                .unwrap(),
+            3
+        );
         query.limit = 101;
         assert!(repository
             .list_user_announcements("reader", &query)

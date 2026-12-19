@@ -1,5 +1,5 @@
 use super::api::{public_projection, AdminAttemptMetrics, AdminHealthObject, HealthRequest};
-use super::policy::{overall_status, HealthPolicy, HealthRatio, HealthStatus};
+use super::policy::{HealthCounts, HealthPolicy, HealthRatio, HealthStatus};
 use super::publication::HealthPublication;
 use aether_data_contracts::repository::usage::{
     HealthObservationMetrics, HealthObservationObjectKind,
@@ -17,10 +17,16 @@ fn health_policy_distinguishes_unknown_and_insufficient_samples() {
     assert_eq!(policy.status(96, 4, 0), HealthStatus::Degraded);
     assert_eq!(policy.status(90, 10, 0), HealthStatus::Unavailable);
     assert_eq!(HealthRatio::new(0, 0).value, None);
-    assert_eq!(
-        overall_status([HealthStatus::Healthy, HealthStatus::Unknown].into_iter()),
-        HealthStatus::Unknown
-    );
+    let mut counts = HealthCounts::default();
+    assert_eq!(counts.overall_status(), HealthStatus::Unknown);
+    counts.record(HealthStatus::Healthy);
+    assert_eq!(counts.overall_status(), HealthStatus::Healthy);
+    counts.record(HealthStatus::Unknown);
+    assert_eq!(counts.overall_status(), HealthStatus::Unknown);
+    counts.record(HealthStatus::Degraded);
+    assert_eq!(counts.overall_status(), HealthStatus::Degraded);
+    counts.record(HealthStatus::Unavailable);
+    assert_eq!(counts.overall_status(), HealthStatus::Unavailable);
 }
 
 #[test]
@@ -29,6 +35,19 @@ fn health_query_rejects_ambiguous_and_internal_public_filters() {
     assert!(HealthRequest::parse(Some("kind=provider"), true, 30_000_000).is_err());
     assert!(HealthRequest::parse(Some("window=6h&window=24h"), false, 30_000_000).is_err());
     assert!(HealthRequest::parse(Some("limit=101"), false, 30_000_000).is_err());
+    assert!(HealthRequest::parse(Some("include_summary=x"), true, 30_000_000).is_err());
+    assert!(HealthRequest::parse(
+        Some("include_summary=1&include_summary=0"),
+        true,
+        30_000_000
+    )
+    .is_err());
+    assert_eq!(
+        HealthRequest::parse(Some("include_summary=true"), true, 30_000_000)
+            .unwrap()
+            .include_summary,
+        Some(true)
+    );
     let query = HealthRequest::parse(
         Some("kind=model&window=1h&limit=50&offset=25"),
         true,

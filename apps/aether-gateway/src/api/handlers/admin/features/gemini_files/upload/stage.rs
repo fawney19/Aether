@@ -28,7 +28,7 @@ struct AdminGeminiFilesUploadExecutionSuccess {
 
 pub(super) async fn admin_gemini_files_upload_across_keys(
     state: &AdminAppState<'_>,
-    execution_runtime_base_url: &str,
+    submitted: usize,
     trace_id: &str,
     upload: &AdminGeminiFilesUploadRequest,
     requested_key_ids: &[String],
@@ -59,7 +59,7 @@ pub(super) async fn admin_gemini_files_upload_across_keys(
         },
     );
 
-    let mut results = Vec::new();
+    let mut results = Vec::with_capacity(requested_key_ids.len());
     let mut success_count = 0usize;
     let mut fail_count = 0usize;
 
@@ -79,7 +79,6 @@ pub(super) async fn admin_gemini_files_upload_across_keys(
         let key_name = Some(key.name.clone());
         let outcome = admin_gemini_files_upload_single_key(
             state,
-            execution_runtime_base_url,
             trace_id,
             upload,
             key,
@@ -118,12 +117,12 @@ pub(super) async fn admin_gemini_files_upload_across_keys(
         "results": results,
         "success_count": success_count,
         "fail_count": fail_count,
+        "batch": aether_admin::console::BatchSummary::for_inputs(submitted, success_count, fail_count),
     }))
 }
 
 async fn admin_gemini_files_upload_single_key(
     state: &AdminAppState<'_>,
-    _execution_runtime_base_url: &str,
     trace_id: &str,
     upload: &AdminGeminiFilesUploadRequest,
     key: &StoredProviderCatalogKey,

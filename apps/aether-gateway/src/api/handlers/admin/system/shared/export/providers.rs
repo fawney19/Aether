@@ -66,11 +66,14 @@ pub(crate) async fn build_admin_system_export_providers_payload(
     }
 
     let mut provider_models_by_provider = BTreeMap::<String, Vec<_>>::new();
-    for provider in &providers {
-        let models = state
-            .list_all_admin_provider_models_for_system_transfer(&provider.id)
-            .await?;
-        provider_models_by_provider.insert(provider.id.clone(), models);
+    for model in state
+        .list_admin_provider_models_by_provider_ids(&provider_ids)
+        .await?
+    {
+        provider_models_by_provider
+            .entry(model.provider_id.clone())
+            .or_default()
+            .push(model);
     }
 
     providers

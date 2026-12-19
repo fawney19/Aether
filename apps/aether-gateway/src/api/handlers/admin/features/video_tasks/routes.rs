@@ -4,6 +4,7 @@ use crate::api::handlers::admin::request::{
 use crate::api::handlers::admin::shared::{
     attach_admin_audit_response, build_proxy_error_response, query_param_value,
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_contracts::repository::video_tasks::{VideoTaskQueryFilter, VideoTaskStatus};
 use axum::{
@@ -16,7 +17,7 @@ use serde_json::json;
 
 use super::builders::{
     admin_video_task_detail_id_from_path, admin_video_task_error_projection,
-    admin_video_task_nested_id_from_path, admin_video_task_status_name, admin_video_task_timestamp,
+    admin_video_task_nested_id_from_path, admin_video_task_timestamp,
     build_admin_video_task_list_item, build_admin_video_task_provider_names,
     current_admin_video_task_unix_secs,
 };
@@ -75,6 +76,7 @@ pub(super) async fn maybe_build_local_admin_video_tasks_response(
                 "total": response.total,
                 "page": response.page,
                 "page_size": response.page_size,
+                "pagination": Pagination::page(response.total, response.page, response.page_size),
                 "pages": response.pages,
             }))
             .into_response(),
@@ -133,7 +135,7 @@ pub(super) async fn maybe_build_local_admin_video_tasks_response(
                         Json(json!({
                             "detail": format!(
                                 "Cannot cancel task with status: {}",
-                                admin_video_task_status_name(status),
+                                status.as_str(),
                             ),
                         })),
                     )
@@ -242,10 +244,7 @@ pub(super) async fn maybe_build_local_admin_video_tasks_response(
             payload.insert("resolution".to_string(), json!(task.resolution));
             payload.insert("aspect_ratio".to_string(), json!(task.aspect_ratio));
             payload.insert("size".to_string(), json!(task.size));
-            payload.insert(
-                "status".to_string(),
-                json!(admin_video_task_status_name(task.status)),
-            );
+            payload.insert("status".to_string(), json!(task.status.as_str()));
             payload.insert("progress_percent".to_string(), json!(task.progress_percent));
             payload.insert("progress_message".to_string(), json!(task.progress_message));
             payload.insert("video_url".to_string(), json!(task.video_url));
@@ -311,22 +310,7 @@ pub(super) async fn maybe_build_local_admin_video_tasks_response(
                     .into_response(),
             ));
         };
-        if task
-            .video_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .is_none()
-        {
-            return Ok(Some(
-                (
-                    http::StatusCode::NOT_FOUND,
-                    Json(json!({ "detail": "Video not available" })),
-                )
-                    .into_response(),
-            ));
-        }
-        let Some(source) = state.read_video_task_video_source(task_id).await? else {
+        let Some(source) = state.video_task_video_source_from_task(&task).await? else {
             return Ok(Some(
                 (
                     http::StatusCode::NOT_FOUND,

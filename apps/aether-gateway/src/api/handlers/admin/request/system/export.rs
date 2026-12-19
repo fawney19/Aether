@@ -54,6 +54,10 @@ impl SystemExportMode {
             .then(|| ADMIN_SYSTEM_EXPORT_CREDENTIALS_NOT_EXPORTED.to_string())
     }
 
+    fn includes_user_role(self, role: &str) -> bool {
+        !super::system_transfer_protects_user(role, self == Self::RecoveryBackup)
+    }
+
     fn users_export_version(self) -> &'static str {
         if self.credentials_are_exported() {
             ADMIN_SYSTEM_USERS_RECOVERY_EXPORT_VERSION
@@ -477,7 +481,8 @@ impl<'a> AdminAppState<'a> {
         &self,
         mode: SystemExportMode,
     ) -> Result<serde_json::Value, GatewayError> {
-        let users = self.list_non_admin_export_users().await?;
+        let mut users = self.list_non_admin_export_users().await?;
+        users.retain(|user| mode.includes_user_role(&user.role));
         let user_ids = users.iter().map(|user| user.id.clone()).collect::<Vec<_>>();
         let user_usage_totals = self
             .app
@@ -502,7 +507,28 @@ impl<'a> AdminAppState<'a> {
         let standalone_wallets = self
             .list_wallet_snapshots_by_api_key_ids(&standalone_api_key_ids)
             .await?;
-        let usage_aggregates = self.export_admin_system_usage_aggregates().await?;
+        let mut usage_aggregates = self.export_admin_system_usage_aggregates().await?;
+        if mode == SystemExportMode::InteractiveDownload {
+            // Keep site totals. Per-account rows without a corresponding user
+            // or key cannot be mapped by the interactive importer.
+            if !usage_aggregates.stats_user_daily.is_empty() {
+                let included = user_ids.iter().collect::<BTreeSet<_>>();
+                usage_aggregates
+                    .stats_user_daily
+                    .retain(|row| included.contains(&row.user_id));
+            }
+            if !usage_aggregates.stats_daily_api_key.is_empty() {
+                let included = user_api_keys
+                    .iter()
+                    .filter(|key| !key.is_standalone)
+                    .map(|key| &key.api_key_id)
+                    .chain(&standalone_api_key_ids)
+                    .collect::<BTreeSet<_>>();
+                usage_aggregates
+                    .stats_daily_api_key
+                    .retain(|row| included.contains(&row.api_key_id));
+            }
+        }
 
         let mut recovery_api_key_plaintext_by_id = BTreeMap::<String, String>::new();
         if mode.credentials_are_exported() {

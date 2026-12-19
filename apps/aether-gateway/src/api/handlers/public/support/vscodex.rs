@@ -423,8 +423,12 @@ pub(super) async fn handle_users_me_vscodex_request(
     send_vscodex_sidecar_request(request, &auth.user.id, route_kind).await
 }
 
+pub(super) fn vscodex_enabled() -> bool {
+    module_available_from_env(VSCODEX_ENABLED_ENV, false)
+}
+
 fn load_vscodex_sidecar_config() -> Result<Option<VscodexSidecarConfig>, String> {
-    if !module_available_from_env(VSCODEX_ENABLED_ENV, false) {
+    if !vscodex_enabled() {
         return Ok(None);
     }
 

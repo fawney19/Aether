@@ -23,6 +23,22 @@ fn export_modes_keep_interactive_and_recovery_credentials_separate() {
 }
 
 #[test]
+fn system_export_only_includes_roles_that_can_be_restored() {
+    for mode in [
+        SystemExportMode::InteractiveDownload,
+        SystemExportMode::RollbackCheckpoint,
+        SystemExportMode::RecoveryBackup,
+    ] {
+        assert!(mode.includes_user_role("user"));
+        assert!(!mode.includes_user_role("admin"));
+        assert_eq!(
+            mode.includes_user_role(" Audit_Admin "),
+            mode == SystemExportMode::RecoveryBackup
+        );
+    }
+}
+
+#[test]
 fn interactive_system_export_omits_credential_companion_fields() {
     for key in [
         "backup_s3_access_key_id",
@@ -108,6 +124,20 @@ async fn system_transfer_model_queries_read_every_page() {
         .await
         .expect("all provider-model pages should load");
 
+    let export = state
+        .list_admin_provider_models_by_provider_ids(&[
+            "provider-1".to_string(),
+            "no-models".to_string(),
+            "provider-1".to_string(),
+        ])
+        .await
+        .expect("export reads all models in one snapshot");
+    assert_eq!(export, provider_models);
+    assert!(state
+        .list_admin_provider_models_by_provider_ids(&["no-models".to_string()])
+        .await
+        .expect("a provider with no models can be exported")
+        .is_empty());
     assert_eq!(global_models.len(), 3);
     assert_eq!(provider_models.len(), 3);
     assert_eq!(

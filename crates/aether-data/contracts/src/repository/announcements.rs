@@ -19,6 +19,12 @@ pub struct StoredAnnouncement {
 }
 
 impl StoredAnnouncement {
+    pub fn is_active_at(&self, now: u64) -> bool {
+        self.is_active
+            && self.start_time_unix_secs.is_none_or(|start| start <= now)
+            && self.end_time_unix_secs.is_none_or(|end| end >= now)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: String,
@@ -139,6 +145,13 @@ fn parse_timestamp(value: i64, field: &str) -> Result<u64, crate::DataLayerError
     })
 }
 
+/// Total unread and the most urgent acknowledgements from the same snapshot.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct AnnouncementStatus {
+    pub unread_count: u64,
+    pub required: Vec<StoredAnnouncement>,
+}
+
 #[async_trait]
 pub trait AnnouncementReadRepository: Send + Sync {
     async fn find_by_id(
@@ -164,12 +177,12 @@ pub trait AnnouncementReadRepository: Send + Sync {
         now_unix_secs: u64,
     ) -> Result<u64, crate::DataLayerError>;
 
-    async fn list_required_unread_active_announcements(
+    async fn unread_announcement_status(
         &self,
         user_id: &str,
         now_unix_secs: u64,
         limit: usize,
-    ) -> Result<Vec<StoredAnnouncement>, crate::DataLayerError>;
+    ) -> Result<AnnouncementStatus, crate::DataLayerError>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -279,6 +292,13 @@ pub trait AnnouncementWriteRepository: Send + Sync {
         &self,
         announcement_id: &str,
     ) -> Result<bool, crate::DataLayerError>;
+
+    /// Mark visible announcements atomically. Returns the number newly marked.
+    async fn mark_active_announcements_read(
+        &self,
+        user_id: &str,
+        now_unix_secs: u64,
+    ) -> Result<u64, crate::DataLayerError>;
 
     async fn mark_announcement_as_read(
         &self,

@@ -40,20 +40,7 @@ pub(in super::super) async fn build_admin_monitoring_model_mapping_delete_model_
         format!("global_model:resolve:{model_name}"),
         format!("global_model:name:{model_name}"),
     ];
-    let mut existing_keys = Vec::new();
-    for key in candidate_keys {
-        let matches = list_admin_monitoring_namespaced_keys(state, key.as_str()).await?;
-        existing_keys.extend(matches);
-    }
-    existing_keys.sort();
-    existing_keys.dedup();
-
-    let deleted_count = delete_admin_monitoring_namespaced_keys(state, &existing_keys).await?;
-    let deleted_keys = if deleted_count == 0 {
-        Vec::new()
-    } else {
-        existing_keys
-    };
+    let deleted_keys = delete_mapping_keys(state, candidate_keys).await?;
 
     Ok(
         build_admin_monitoring_model_mapping_delete_model_success_response(
@@ -80,21 +67,29 @@ pub(in super::super) async fn build_admin_monitoring_model_mapping_delete_provid
         format!("model:provider_global:{provider_id}:{global_model_id}"),
         format!("model:provider_global:hits:{provider_id}:{global_model_id}"),
     ];
-    let mut existing_keys = Vec::new();
-    for key in candidate_keys {
-        let matches = list_admin_monitoring_namespaced_keys(state, key.as_str()).await?;
-        existing_keys.extend(matches);
-    }
-    existing_keys.sort();
-    existing_keys.dedup();
-
-    let _ = delete_admin_monitoring_namespaced_keys(state, &existing_keys).await?;
+    let deleted_keys = delete_mapping_keys(state, candidate_keys).await?;
 
     Ok(
         build_admin_monitoring_model_mapping_delete_provider_success_response(
             provider_id,
             global_model_id,
-            existing_keys,
+            deleted_keys,
         ),
     )
+}
+
+// These are exact keys, not scan patterns. Preserve the list of keys actually
+// removed and the response order for callers, including on a repeated delete.
+async fn delete_mapping_keys(
+    state: &AdminAppState<'_>,
+    keys: [String; 2],
+) -> Result<Vec<String>, GatewayError> {
+    let mut removed = Vec::new();
+    for key in keys {
+        if delete_admin_monitoring_namespaced_keys(state, std::slice::from_ref(&key)).await? > 0 {
+            removed.push(key);
+        }
+    }
+    removed.sort();
+    Ok(removed)
 }

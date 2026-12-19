@@ -7,7 +7,6 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use serde_json::json;
 use std::collections::BTreeSet;
 
 pub(super) async fn maybe_handle(
@@ -36,54 +35,24 @@ pub(super) async fn maybe_handle(
     if payload.ids.len() > 100 {
         return Ok(Some(bad_request_response("ids 最多 100 个")));
     }
-    if payload.ids.is_empty() {
-        return Ok(Some(
-            Json(json!({
-                "success_count": 0,
-                "failed_count": 0,
-                "failed": []
-            }))
-            .into_response(),
-        ));
-    }
-
-    let found_keys = state
-        .read_provider_catalog_keys_by_ids(&payload.ids)
-        .await?;
-    let found_ids = found_keys
-        .iter()
-        .map(|key| key.id.clone())
-        .collect::<BTreeSet<_>>();
-    let mut failed = payload
+    let mut seen = BTreeSet::new();
+    let ids = payload
         .ids
         .iter()
-        .filter(|key_id| !found_ids.contains(*key_id))
-        .map(|key_id| json!({ "id": key_id, "error": "not found" }))
+        .filter(|id| !id.trim().is_empty() && seen.insert(id.as_str()))
+        .cloned()
         .collect::<Vec<_>>();
-
-    let mut success_count = 0usize;
-    for key_id in found_ids {
-        if state.delete_provider_catalog_key(&key_id).await? {
-            success_count += 1;
-        } else {
-            failed.push(json!({ "id": key_id, "error": "not found" }));
-        }
-    }
-
+    let deleted = state.delete_provider_catalog_keys(&ids, None).await?;
     Ok(Some(
-        Json(json!({
-            "success_count": success_count,
-            "failed_count": failed.len(),
-            "failed": failed,
-        }))
+        Json(crate::api::handlers::shared::console::deletion_result(
+            payload.ids.len(),
+            &payload.ids,
+            &deleted,
+        ))
         .into_response(),
     ))
 }
 
 fn bad_request_response(detail: impl Into<String>) -> Response<Body> {
-    (
-        http::StatusCode::BAD_REQUEST,
-        Json(json!({ "detail": detail.into() })),
-    )
-        .into_response()
+    crate::api::handlers::shared::console::error_response(http::StatusCode::BAD_REQUEST, detail)
 }

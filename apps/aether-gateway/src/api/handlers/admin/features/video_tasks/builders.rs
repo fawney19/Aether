@@ -1,26 +1,12 @@
 use crate::api::handlers::admin::request::AdminAppState;
 use crate::GatewayError;
-use aether_data_contracts::repository::video_tasks::{StoredVideoTask, VideoTaskStatus};
+use aether_data_contracts::repository::video_tasks::StoredVideoTask;
 use axum::http;
 use chrono::{SecondsFormat, Utc};
 use serde_json::json;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-pub(super) fn admin_video_task_status_name(status: VideoTaskStatus) -> &'static str {
-    match status {
-        VideoTaskStatus::Pending => "pending",
-        VideoTaskStatus::Submitted => "submitted",
-        VideoTaskStatus::Queued => "queued",
-        VideoTaskStatus::Processing => "processing",
-        VideoTaskStatus::Completed => "completed",
-        VideoTaskStatus::Failed => "failed",
-        VideoTaskStatus::Cancelled => "cancelled",
-        VideoTaskStatus::Expired => "expired",
-        VideoTaskStatus::Deleted => "deleted",
-    }
-}
 
 pub(super) fn admin_video_task_error_projection(task: &StoredVideoTask) -> Option<String> {
     if task.error_message.as_deref().is_none_or(str::is_empty)
@@ -95,7 +81,7 @@ pub(super) fn build_admin_video_task_list_item(
         "username": task.username.clone().unwrap_or_else(|| "Unknown".to_string()),
         "model": task.model,
         "prompt": truncate_admin_video_task_prompt(task.prompt.as_deref()),
-        "status": admin_video_task_status_name(task.status),
+        "status": task.status.as_str(),
         "progress_percent": task.progress_percent,
         "progress_message": task.progress_message,
         "provider_id": task.provider_id,

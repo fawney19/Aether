@@ -1,8 +1,4 @@
-use std::collections::HashMap;
-
-use aether_data_contracts::repository::provider_catalog::{
-    StoredProviderCatalogEndpoint, StoredProviderCatalogProvider,
-};
+use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
 use futures_util::stream::{self, StreamExt};
 use tracing::{debug, warn};
 
@@ -63,33 +59,16 @@ pub(crate) async fn perform_provider_checkin_once(
         });
     }
 
-    let provider_ids = providers
-        .iter()
-        .map(|provider| provider.id.clone())
-        .collect::<Vec<_>>();
-    let mut endpoints_by_provider = HashMap::<String, Vec<StoredProviderCatalogEndpoint>>::new();
-    for endpoint in state
-        .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-        .await?
-    {
-        endpoints_by_provider
-            .entry(endpoint.provider_id.clone())
-            .or_default()
-            .push(endpoint);
-    }
-
-    let mut results = stream::iter(providers.into_iter().map(|provider| {
-        let state = state.clone();
-        let provider_id = provider.id.clone();
-        let endpoints = endpoints_by_provider
-            .remove(&provider_id)
-            .unwrap_or_default();
-        async move { run_provider_checkin_for_provider(&state, provider, endpoints).await }
-    }))
+    let attempted = providers.len();
+    let mut results = stream::iter(
+        providers
+            .into_iter()
+            .map(|provider| run_provider_checkin_for_provider(state, provider)),
+    )
     .buffer_unordered(PROVIDER_CHECKIN_CONCURRENCY);
 
     let mut summary = ProviderCheckinRunSummary {
-        attempted: provider_ids.len(),
+        attempted,
         succeeded: 0,
         failed: 0,
         skipped: 0,
@@ -132,7 +111,6 @@ fn provider_has_ops_config(provider: &StoredProviderCatalogProvider) -> bool {
 async fn run_provider_checkin_for_provider(
     state: &AppState,
     provider: StoredProviderCatalogProvider,
-    endpoints: Vec<StoredProviderCatalogEndpoint>,
 ) -> ProviderCheckinOutcome {
     let provider_id = provider.id.clone();
     let admin_state = AdminAppState::new(state);
@@ -140,7 +118,6 @@ async fn run_provider_checkin_for_provider(
         &admin_state,
         &provider_id,
         Some(&provider),
-        &endpoints,
         "query_balance",
         None,
     )

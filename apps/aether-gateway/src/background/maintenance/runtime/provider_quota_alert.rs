@@ -1,8 +1,4 @@
-use std::collections::HashMap;
-
-use aether_data_contracts::repository::provider_catalog::{
-    StoredProviderCatalogEndpoint, StoredProviderCatalogProvider,
-};
+use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
 use futures_util::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -97,30 +93,11 @@ pub(crate) async fn perform_provider_quota_alert_once(
         });
     }
 
-    let provider_ids = targets
-        .iter()
-        .map(|target| target.provider.id.clone())
-        .collect::<Vec<_>>();
-    let mut endpoints_by_provider = HashMap::<String, Vec<StoredProviderCatalogEndpoint>>::new();
-    for endpoint in state
-        .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-        .await?
-    {
-        endpoints_by_provider
-            .entry(endpoint.provider_id.clone())
-            .or_default()
-            .push(endpoint);
-    }
-
-    let mut results = stream::iter(targets.into_iter().map(|target| {
-        let state = state.clone();
-        let provider_id = target.provider.id.clone();
-        let endpoints = endpoints_by_provider
-            .get(&provider_id)
-            .cloned()
-            .unwrap_or_default();
-        async move { run_provider_quota_alert_for_provider(&state, target, endpoints).await }
-    }))
+    let mut results = stream::iter(
+        targets
+            .into_iter()
+            .map(|target| run_provider_quota_alert_for_provider(state, target)),
+    )
     .buffer_unordered(PROVIDER_QUOTA_ALERT_CONCURRENCY);
 
     let mut summary = ProviderQuotaAlertRunSummary {
@@ -179,7 +156,6 @@ async fn select_provider_quota_alert_targets(
 async fn run_provider_quota_alert_for_provider(
     state: &AppState,
     target: ProviderQuotaAlertTarget,
-    endpoints: Vec<StoredProviderCatalogEndpoint>,
 ) -> ProviderQuotaAlertStatus {
     let provider_id = target.provider.id.clone();
     let admin_state = AdminAppState::new(state);
@@ -187,7 +163,6 @@ async fn run_provider_quota_alert_for_provider(
         &admin_state,
         &provider_id,
         Some(&target.provider),
-        &endpoints,
         "query_balance",
         None,
     )

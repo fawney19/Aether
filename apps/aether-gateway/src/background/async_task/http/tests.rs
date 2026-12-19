@@ -94,6 +94,28 @@ async fn video_target_resolution_accepts_public_ip_literals() {
     }
 }
 
+#[tokio::test]
+async fn video_preview_streams_the_body_with_private_metadata() {
+    let upstream = axum::http::Response::builder()
+        .status(200)
+        .header("content-type", "video/mp4")
+        .header("content-length", "7")
+        .header("content-location", "https://media.example.org/asset.mp4")
+        .header("cache-control", "public")
+        .body("example")
+        .unwrap();
+    let response = super::video_stream_response("task", upstream.into(), "task.mp4").unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::OK);
+    assert_eq!(response.headers()["cache-control"], "private, no-store");
+    assert_eq!(response.headers()["content-type"], "video/mp4");
+    assert!(!response.headers().contains_key("content-length"));
+    assert!(!response.headers().contains_key("content-location"));
+    let body = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .unwrap();
+    assert_eq!(body.as_ref(), b"example");
+}
+
 #[test]
 fn video_response_metadata_rejects_active_content_and_sanitizes_filename() {
     assert!(safe_video_content_type("video/mp4").is_some());

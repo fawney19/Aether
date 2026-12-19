@@ -9,6 +9,7 @@ use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::{
     attach_admin_audit_response, mark_sensitive_admin_response_no_store,
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::decrypt_or_migrate_auth_api_key_secret;
 use crate::GatewayError;
 use axum::{
@@ -93,6 +94,7 @@ pub(super) async fn build_admin_list_api_keys_response(
         "api_keys": api_keys,
         "total": total as usize,
         "limit": limit,
+        "pagination": Pagination::offset(total, limit, skip),
         "skip": skip,
     }))
     .into_response())

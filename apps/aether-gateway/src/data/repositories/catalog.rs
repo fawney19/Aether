@@ -456,6 +456,16 @@ impl GatewayDataState {
         }
     }
 
+    pub(crate) async fn has_active_key_capability(
+        &self,
+        capability: &str,
+    ) -> Result<bool, DataLayerError> {
+        match &self.provider_catalog_reader {
+            Some(repository) => repository.has_active_key_capability(capability).await,
+            None => Ok(false),
+        }
+    }
+
     pub(crate) async fn active_key_routing_summaries(
         &self,
         provider_ids: &[String],
@@ -970,18 +980,15 @@ impl GatewayDataState {
         Ok(updated)
     }
 
-    pub(crate) async fn delete_provider_catalog_key(
+    pub(crate) async fn delete_provider_catalog_keys(
         &self,
-        key_id: &str,
-    ) -> Result<bool, DataLayerError> {
-        let deleted = match &self.provider_catalog_writer {
-            Some(repository) => repository.delete_key(key_id).await,
-            None => Ok(false),
-        }?;
-        if deleted {
-            self.clear_provider_catalog_cache();
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<std::collections::BTreeMap<String, String>, DataLayerError> {
+        match &self.provider_catalog_writer {
+            Some(repository) => repository.delete_keys(key_ids, provider_id).await,
+            None => Ok(Default::default()),
         }
-        Ok(deleted)
     }
 
     pub(crate) async fn compare_and_delete_provider_catalog_key_oauth_credential(

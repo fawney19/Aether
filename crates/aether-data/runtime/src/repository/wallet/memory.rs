@@ -352,6 +352,17 @@ impl InMemoryWalletRepository {
     }
 }
 
+fn wallet_recharge_for_user(order: &StoredAdminPaymentOrder, user_id: &str) -> bool {
+    order.user_id.as_deref() == Some(user_id)
+        && (order.order_kind.is_empty() || order.order_kind == "wallet_recharge")
+        && order
+            .gateway_response
+            .as_ref()
+            .and_then(|value| value.get("order_kind"))
+            .and_then(serde_json::Value::as_str)
+            != Some("plan_purchase")
+}
+
 fn current_unix_secs() -> u64 {
     chrono::Utc::now().timestamp().max(0) as u64
 }
@@ -1074,15 +1085,7 @@ impl WalletReadRepository for InMemoryWalletRepository {
             .read()
             .expect("wallet repo lock")
             .values()
-            .filter(|order| {
-                order.user_id.as_deref() == Some(user_id)
-                    && order
-                        .gateway_response
-                        .as_ref()
-                        .and_then(|value| value.get("order_kind"))
-                        .and_then(serde_json::Value::as_str)
-                        != Some("plan_purchase")
-            })
+            .filter(|order| wallet_recharge_for_user(order, user_id))
             .cloned()
             .collect::<Vec<_>>();
         items.sort_by_key(|item| std::cmp::Reverse(item.created_at_unix_ms));
@@ -1122,6 +1125,32 @@ impl WalletReadRepository for InMemoryWalletRepository {
             .count() as u64)
     }
 
+    async fn wallet_recharge_statuses(
+        &self,
+        user_id: &str,
+        order_ids: &[String],
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        let now = current_unix_secs();
+        let orders = self.payment_orders_by_id.read().expect("wallet repo lock");
+        Ok(order_ids
+            .iter()
+            .filter_map(|id| orders.get(id))
+            .filter(|order| wallet_recharge_for_user(order, user_id))
+            .map(|order| {
+                let status = if order.status == "pending"
+                    && order
+                        .expires_at_unix_secs
+                        .is_some_and(|expiry| expiry <= now)
+                {
+                    "expired".to_owned()
+                } else {
+                    order.status.clone()
+                };
+                (order.id.clone(), status)
+            })
+            .collect())
+    }
+
     async fn find_wallet_payment_order_by_user_id(
         &self,
         user_id: &str,
@@ -1132,15 +1161,7 @@ impl WalletReadRepository for InMemoryWalletRepository {
             .read()
             .expect("wallet repo lock")
             .get(order_id)
-            .filter(|order| {
-                order.user_id.as_deref() == Some(user_id)
-                    && order
-                        .gateway_response
-                        .as_ref()
-                        .and_then(|value| value.get("order_kind"))
-                        .and_then(serde_json::Value::as_str)
-                        != Some("plan_purchase")
-            })
+            .filter(|order| wallet_recharge_for_user(order, user_id))
             .cloned())
     }
 
@@ -3188,6 +3209,40 @@ mod tests {
         assert_eq!(api_key_wallet.api_key_id.as_deref(), Some("key-2"));
         assert_eq!(api_key_wallet.limit_mode, "unlimited");
         assert_eq!(api_key_wallet.gift_balance, 0.0);
+    }
+
+    #[tokio::test]
+    async fn recharge_statuses_only_include_owned_wallet_orders_in_memory() {
+        let mut expired = sample_payment_order("expired", Some("owner"), "pending");
+        expired.expires_at_unix_secs = Some(1);
+        let mut plan = sample_payment_order("plan", Some("owner"), "paid");
+        plan.order_kind = "plan_purchase".into();
+        let mut legacy = sample_payment_order("legacy", Some("owner"), "paid");
+        legacy.gateway_response = Some(json!({"order_kind": "plan_purchase"}));
+        let repository = InMemoryWalletRepository::seed_read_model(WalletReadSeed {
+            payment_orders: vec![
+                sample_payment_order("mine", Some("owner"), "credited"),
+                sample_payment_order("other", Some("other"), "paid"),
+                sample_payment_order("unrequested", Some("owner"), "credited"),
+                expired,
+                plan,
+                legacy,
+            ],
+            ..WalletReadSeed::default()
+        });
+        let ids = ["mine", "other", "expired", "legacy", "plan", "none"].map(str::to_owned);
+        let statuses = repository
+            .wallet_recharge_statuses("owner", &ids)
+            .await
+            .unwrap();
+        assert_eq!(statuses.len(), 2);
+        assert_eq!(statuses["mine"], "credited");
+        assert_eq!(statuses["expired"], "expired");
+        assert!(repository
+            .wallet_recharge_statuses("owner", &[])
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     fn sample_payment_order(

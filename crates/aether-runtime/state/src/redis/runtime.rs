@@ -394,6 +394,15 @@ impl RedisRuntimeRunner {
         pattern: &str,
         count: usize,
     ) -> Result<Vec<String>, DataLayerError> {
+        self.scan_keys_matching(pattern, count, |_| true).await
+    }
+
+    pub(crate) async fn scan_keys_matching(
+        &self,
+        pattern: &str,
+        count: usize,
+        matches: impl Fn(&str) -> bool,
+    ) -> Result<Vec<String>, DataLayerError> {
         let pattern = self.keyspace.key(pattern);
         run_lane_with_timeout(
             &self.connections,
@@ -405,7 +414,7 @@ impl RedisRuntimeRunner {
                 let mut cursor = 0u64;
                 let mut keys = Vec::new();
                 loop {
-                    let (next_cursor, mut batch) = cmd("SCAN")
+                    let (next_cursor, batch) = cmd("SCAN")
                         .arg(cursor)
                         .arg("MATCH")
                         .arg(&pattern)
@@ -414,13 +423,15 @@ impl RedisRuntimeRunner {
                         .query_async::<(u64, Vec<String>)>(&mut connection)
                         .await
                         .map_redis_err()?;
-                    keys.append(&mut batch);
+                    keys.extend(batch.into_iter().filter(|key| matches(key)));
                     if next_cursor == 0 {
                         break;
                     }
                     cursor = next_cursor;
                 }
-                keys.sort();
+                // SCAN can return the same key more than once during a rehash.
+                keys.sort_unstable();
+                keys.dedup();
                 Ok(keys)
             },
         )

@@ -483,6 +483,7 @@ fn access_for_route(method: &http::Method, decision: &GatewayControlDecision) ->
                     | "users_import"
                     | "data_import"
                     | "smtp_test"
+                    | "smtp_set"
                     | "important_notification_test"
                     | "cleanup"
                     | "cleanup_usage_manual"

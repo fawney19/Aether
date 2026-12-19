@@ -1,5 +1,6 @@
 use crate::api::handlers::admin::request::{AdminRouteRequest, AdminRouteResult};
 use crate::api::handlers::admin::shared::{attach_admin_audit_response, query_param_value};
+use crate::api::handlers::shared::console::Pagination;
 use crate::data::repositories::{ReferralRelationshipListQuery, ReferralRewardListQuery};
 use crate::GatewayError;
 use axum::{
@@ -77,11 +78,7 @@ pub(crate) async fn maybe_build_local_admin_referrals_response(
 }
 
 fn admin_referrals_bad_request(detail: impl Into<String>) -> Response<Body> {
-    (
-        http::StatusCode::BAD_REQUEST,
-        Json(json!({ "detail": detail.into() })),
-    )
-        .into_response()
+    crate::api::handlers::shared::console::error_response(http::StatusCode::BAD_REQUEST, detail)
 }
 
 fn build_admin_referrals_unavailable_response() -> Response<Body> {
@@ -186,6 +183,7 @@ async fn build_admin_referrals_list_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
         "stats": stats,
     }))
     .into_response())
@@ -232,6 +230,7 @@ async fn build_admin_referral_rewards_list_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
         "stats": stats,
     }))
     .into_response())

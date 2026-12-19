@@ -1,4 +1,5 @@
 use crate::{AppState, GatewayError};
+use aether_data_contracts::repository::announcements::AnnouncementStatus;
 
 impl AppState {
     pub(crate) async fn list_user_announcements(
@@ -50,15 +51,25 @@ impl AppState {
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
-    pub(crate) async fn list_required_unread_active_announcements(
+    pub(crate) async fn unread_announcement_status(
         &self,
         user_id: &str,
         now_unix_secs: u64,
         limit: usize,
-    ) -> Result<Vec<aether_data_runtime::repository::announcements::StoredAnnouncement>, GatewayError>
-    {
+    ) -> Result<AnnouncementStatus, GatewayError> {
         self.data
-            .list_required_unread_active_announcements(user_id, now_unix_secs, limit)
+            .unread_announcement_status(user_id, now_unix_secs, limit)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn mark_active_announcements_read(
+        &self,
+        user_id: &str,
+        now_unix_secs: u64,
+    ) -> Result<u64, GatewayError> {
+        self.data
+            .mark_active_announcements_read(user_id, now_unix_secs)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }

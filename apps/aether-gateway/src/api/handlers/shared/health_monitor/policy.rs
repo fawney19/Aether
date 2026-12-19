@@ -73,23 +73,33 @@ impl HealthPolicy {
     }
 }
 
-pub(super) fn overall_status(statuses: impl Iterator<Item = HealthStatus>) -> HealthStatus {
-    let mut result = HealthStatus::Healthy;
-    let mut count = 0;
-    for status in statuses {
-        count += 1;
+#[derive(Default)]
+pub(super) struct HealthCounts {
+    pub healthy: usize,
+    pub degraded: usize,
+    pub unavailable: usize,
+    pub unknown: usize,
+}
+
+impl HealthCounts {
+    pub fn record(&mut self, status: HealthStatus) {
         match status {
-            HealthStatus::Unavailable => return HealthStatus::Unavailable,
-            HealthStatus::Degraded => result = HealthStatus::Degraded,
-            HealthStatus::Unknown if result == HealthStatus::Healthy => {
-                result = HealthStatus::Unknown
-            }
-            _ => {}
+            HealthStatus::Healthy => self.healthy += 1,
+            HealthStatus::Degraded => self.degraded += 1,
+            HealthStatus::Unavailable => self.unavailable += 1,
+            HealthStatus::Unknown => self.unknown += 1,
         }
     }
-    if count == 0 {
-        HealthStatus::Unknown
-    } else {
-        result
+
+    pub fn overall_status(&self) -> HealthStatus {
+        if self.unavailable > 0 {
+            HealthStatus::Unavailable
+        } else if self.degraded > 0 {
+            HealthStatus::Degraded
+        } else if self.unknown > 0 || self.healthy == 0 {
+            HealthStatus::Unknown
+        } else {
+            HealthStatus::Healthy
+        }
     }
 }

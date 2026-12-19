@@ -5,6 +5,7 @@ use super::super::shared::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::unix_secs_to_rfc3339;
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_runtime::repository::wallet::stored_timestamp_unix_secs;
 use axum::{
@@ -93,6 +94,7 @@ pub(in super::super) async fn build_admin_wallet_transactions_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
     }))
     .into_response())
 }

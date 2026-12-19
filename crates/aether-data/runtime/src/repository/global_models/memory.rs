@@ -1,15 +1,19 @@
+use aether_data_contracts::repository::global_models::{
+    AdminModelImport, ImportedAdminModel, ProviderModelsCreation, StoredAdminGlobalModelOption,
+};
+use std::collections::BTreeMap;
 use std::sync::RwLock;
 
 use async_trait::async_trait;
 
 use super::{
-    AdminGlobalModelListQuery, AdminProviderModelListQuery, CreateAdminGlobalModelRecord,
-    GlobalModelReadRepository, GlobalModelSnapshot, GlobalModelWriteRepository,
-    PublicCatalogModelListQuery, PublicCatalogModelSearchQuery, PublicGlobalModelQuery,
-    StoredAdminGlobalModel, StoredAdminGlobalModelPage, StoredAdminProviderModel,
-    StoredProviderActiveGlobalModel, StoredProviderModelStats, StoredPublicCatalogModel,
-    StoredPublicGlobalModel, StoredPublicGlobalModelPage, UpdateAdminGlobalModelRecord,
-    UpsertAdminProviderModelRecord,
+    AdminGlobalModelListQuery, AdminModelAssignment, AdminProviderModelListQuery,
+    CreateAdminGlobalModelRecord, GlobalModelReadRepository, GlobalModelSnapshot,
+    GlobalModelWriteRepository, ModelAssignmentOutcome, PublicCatalogModelListQuery,
+    PublicCatalogModelSearchQuery, PublicGlobalModelQuery, StoredAdminGlobalModel,
+    StoredAdminGlobalModelPage, StoredAdminProviderModel, StoredProviderActiveGlobalModel,
+    StoredProviderModelStats, StoredPublicCatalogModel, StoredPublicGlobalModel,
+    StoredPublicGlobalModelPage, UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
 };
 use crate::DataLayerError;
 
@@ -170,11 +174,78 @@ impl GlobalModelReadRepository for InMemoryGlobalModelReadRepository {
         Ok(self.snapshot().list_admin_global_models(query))
     }
 
+    async fn list_admin_global_model_options(
+        &self,
+        query: &AdminGlobalModelListQuery,
+    ) -> Result<StoredAdminGlobalModelPage<StoredAdminGlobalModelOption>, DataLayerError> {
+        let globals = self
+            .admin_global_model_items
+            .read()
+            .expect("global models lock");
+        let search = query
+            .search
+            .as_deref()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        let mut rows = globals
+            .iter()
+            .filter(|model| query.is_active.is_none_or(|v| model.is_active == v))
+            .filter(|model| {
+                search.is_empty()
+                    || model.name.to_ascii_lowercase().contains(&search)
+                    || model.display_name.to_ascii_lowercase().contains(&search)
+            })
+            .collect::<Vec<_>>();
+        rows.sort_by(|l, r| l.name.cmp(&r.name).then_with(|| l.id.cmp(&r.id)));
+        let total = rows.len();
+        let items = rows
+            .into_iter()
+            .skip(query.offset)
+            .take(query.limit)
+            .map(|model| StoredAdminGlobalModelOption {
+                id: model.id.clone(),
+                name: model.name.clone(),
+                display_name: model.display_name.clone(),
+                is_active: model.is_active,
+            })
+            .collect();
+        Ok(StoredAdminGlobalModelPage { items, total })
+    }
+
+    async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        let selected = names.iter().collect::<std::collections::BTreeSet<_>>();
+        Ok(self
+            .admin_provider_model_items
+            .read()
+            .expect("provider models lock")
+            .iter()
+            .filter(|m| m.provider_id == provider_id && selected.contains(&m.provider_model_name))
+            .map(|m| (m.provider_model_name.clone(), m.id.clone()))
+            .collect())
+    }
+
     async fn list_admin_provider_models(
         &self,
         query: &AdminProviderModelListQuery,
     ) -> Result<Vec<StoredAdminProviderModel>, DataLayerError> {
         Ok(self.snapshot().list_admin_provider_models(query))
+    }
+
+    async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<StoredAdminProviderModel>, DataLayerError> {
+        if provider_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .snapshot()
+            .list_admin_provider_models_by_provider_ids(provider_ids))
     }
 
     async fn get_admin_provider_model(
@@ -238,8 +309,233 @@ impl GlobalModelReadRepository for InMemoryGlobalModelReadRepository {
     }
 }
 
+fn stored_provider_model(
+    record: &UpsertAdminProviderModelRecord,
+    global_model: &StoredAdminGlobalModel,
+) -> Result<StoredAdminProviderModel, DataLayerError> {
+    StoredAdminProviderModel::new(
+        record.id.clone(),
+        record.provider_id.clone(),
+        record.global_model_id.clone(),
+        record.provider_model_name.clone(),
+        record.provider_model_mappings.clone(),
+        record.price_per_request,
+        record.tiered_pricing.clone(),
+        record.supports_vision,
+        record.supports_function_calling,
+        record.supports_streaming,
+        record.supports_extended_thinking,
+        record.supports_image_generation,
+        record.is_active,
+        record.is_available,
+        record.config.clone(),
+        Some(1_711_000_000),
+        Some(1_711_000_000),
+        Some(global_model.name.clone()),
+        Some(global_model.display_name.clone()),
+        global_model.default_price_per_request,
+        global_model.default_tiered_pricing.clone(),
+        global_model.supported_capabilities.clone(),
+        global_model.config.clone(),
+    )
+}
+
 #[async_trait]
 impl GlobalModelWriteRepository for InMemoryGlobalModelReadRepository {
+    async fn import_admin_models(
+        &self,
+        request: &AdminModelImport,
+    ) -> Result<BTreeMap<String, ImportedAdminModel>, DataLayerError> {
+        request.validate()?;
+        let mut imported = BTreeMap::new();
+        if request.candidates.is_empty() {
+            return Ok(imported);
+        }
+        // Match the assignment lock order. Stage every new record before
+        // publishing either collection.
+        let mut globals = self
+            .admin_global_model_items
+            .write()
+            .expect("global models lock");
+        let mut links = self
+            .admin_provider_model_items
+            .write()
+            .expect("provider models lock");
+        let global_names: BTreeMap<_, _> = globals.iter().map(|g| (g.name.as_str(), g)).collect();
+        let link_names: BTreeMap<_, _> = links
+            .iter()
+            .filter(|m| m.provider_id == request.provider_id)
+            .map(|m| (m.provider_model_name.as_str(), m))
+            .collect();
+        let mut new_globals = Vec::new();
+        let mut new_links = Vec::new();
+        for (name, ids) in &request.candidates {
+            if let Some(link) = link_names.get(name.as_str()) {
+                imported.insert(
+                    name.clone(),
+                    ImportedAdminModel {
+                        global_model_id: link.global_model_id.clone(),
+                        global_model_name: link.global_model_name.clone(),
+                        provider_model_id: link.id.clone(),
+                        created_global_model: false,
+                        created_provider_model: false,
+                    },
+                );
+                continue;
+            }
+            let current = global_names.get(name.as_str()).copied();
+            let global = if let Some(existing) = current {
+                existing
+            } else {
+                new_globals.push(StoredAdminGlobalModel::new(
+                    ids.global_model_id.clone(),
+                    name.clone(),
+                    name.clone(),
+                    true,
+                    request.price_per_request,
+                    Some(request.default_tiered_pricing.clone()),
+                    None,
+                    None,
+                    0,
+                    0,
+                    0,
+                    Some(1_711_000_000),
+                    Some(1_711_000_000),
+                )?);
+                new_globals.last().expect("staged global")
+            };
+            let record = UpsertAdminProviderModelRecord::new(
+                ids.provider_model_id.clone(),
+                request.provider_id.clone(),
+                global.id.clone(),
+                name.clone(),
+                None,
+                request.price_per_request,
+                request.tiered_pricing.clone(),
+                None,
+                None,
+                None,
+                None,
+                None,
+                true,
+                true,
+                None,
+            )?;
+            new_links.push(stored_provider_model(&record, global)?);
+            imported.insert(
+                name.clone(),
+                ImportedAdminModel {
+                    global_model_id: global.id.clone(),
+                    global_model_name: Some(global.name.clone()),
+                    provider_model_id: ids.provider_model_id.clone(),
+                    created_global_model: current.is_none(),
+                    created_provider_model: true,
+                },
+            );
+        }
+        globals.extend(new_globals);
+        links.extend(new_links);
+        Ok(imported)
+    }
+
+    async fn assign_admin_provider_models(
+        &self,
+        assignments: &[AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<ModelAssignmentOutcome>, DataLayerError> {
+        use std::collections::{HashMap, HashSet};
+
+        let globals = self
+            .admin_global_model_items
+            .read()
+            .expect("global models lock");
+        let by_id: HashMap<_, _> = globals.iter().map(|gm| (&gm.id, gm)).collect();
+        let mut current = self
+            .admin_provider_model_items
+            .write()
+            .expect("provider models lock");
+        let mut assigned = HashSet::new();
+        let mut names = HashSet::new();
+        for row in current.iter() {
+            assigned.insert((&row.provider_id, &row.global_model_id));
+            names.insert((&row.provider_id, &row.provider_model_name));
+        }
+        let mut staged = Vec::new();
+        let mut outcomes = Vec::with_capacity(assignments.len());
+        for row in assignments {
+            let Some(gm) = by_id.get(&row.global_model_id) else {
+                outcomes.push(ModelAssignmentOutcome::UnknownGlobalModel);
+                continue;
+            };
+            let pair = (&row.provider_id, &row.global_model_id);
+            if assigned.contains(&pair) {
+                outcomes.push(ModelAssignmentOutcome::AlreadyAssigned);
+            } else if !create_models {
+                outcomes.push(ModelAssignmentOutcome::CreationDisabled);
+            } else if !names.insert((&row.provider_id, &gm.name)) {
+                outcomes.push(ModelAssignmentOutcome::NameConflict);
+            } else {
+                let record = UpsertAdminProviderModelRecord::new(
+                    row.provider_model_id.clone(),
+                    row.provider_id.clone(),
+                    row.global_model_id.clone(),
+                    gm.name.clone(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    true,
+                    true,
+                    None,
+                )?;
+                staged.push(stored_provider_model(&record, gm)?);
+                assigned.insert(pair);
+                outcomes.push(ModelAssignmentOutcome::Created {
+                    global_model_name: gm.name.clone(),
+                });
+            }
+        }
+        current.extend(staged);
+        Ok(outcomes)
+    }
+
+    async fn create_admin_provider_models(
+        &self,
+        records: &[UpsertAdminProviderModelRecord],
+    ) -> Result<ProviderModelsCreation, DataLayerError> {
+        use std::collections::BTreeSet;
+        let globals = self
+            .admin_global_model_items
+            .read()
+            .expect("global models lock");
+        let mut current = self
+            .admin_provider_model_items
+            .write()
+            .expect("provider models lock");
+        let by_id: BTreeMap<_, _> = globals.iter().map(|row| (&row.id, row)).collect();
+        let mut names: BTreeSet<_> = current
+            .iter()
+            .map(|m| (&m.provider_id, &m.provider_model_name))
+            .collect();
+        let mut created = Vec::new();
+        for r in records {
+            let Some(global) = by_id.get(&r.global_model_id) else {
+                return Ok(ProviderModelsCreation::UnknownGlobalModel(
+                    r.global_model_id.clone(),
+                ));
+            };
+            if names.insert((&r.provider_id, &r.provider_model_name)) {
+                created.push(stored_provider_model(r, global)?);
+            }
+        }
+        current.extend(created.iter().cloned());
+        Ok(ProviderModelsCreation::Created(created))
+    }
+
     async fn create_admin_provider_model(
         &self,
         record: &UpsertAdminProviderModelRecord,
@@ -249,31 +545,7 @@ impl GlobalModelWriteRepository for InMemoryGlobalModelReadRepository {
             .await?
             .ok_or_else(|| DataLayerError::UnexpectedValue("global model not found".to_string()))?;
 
-        let stored = StoredAdminProviderModel::new(
-            record.id.clone(),
-            record.provider_id.clone(),
-            record.global_model_id.clone(),
-            record.provider_model_name.clone(),
-            record.provider_model_mappings.clone(),
-            record.price_per_request,
-            record.tiered_pricing.clone(),
-            record.supports_vision,
-            record.supports_function_calling,
-            record.supports_streaming,
-            record.supports_extended_thinking,
-            record.supports_image_generation,
-            record.is_active,
-            record.is_available,
-            record.config.clone(),
-            Some(1_711_000_000),
-            Some(1_711_000_000),
-            Some(global_model.name.clone()),
-            Some(global_model.display_name.clone()),
-            global_model.default_price_per_request,
-            global_model.default_tiered_pricing.clone(),
-            global_model.supported_capabilities.clone(),
-            global_model.config.clone(),
-        )?;
+        let stored = stored_provider_model(record, &global_model)?;
         self.admin_provider_model_items
             .write()
             .expect("admin provider model repository lock")
@@ -322,18 +594,24 @@ impl GlobalModelWriteRepository for InMemoryGlobalModelReadRepository {
         Ok(Some(existing.clone()))
     }
 
-    async fn delete_admin_provider_model(
+    async fn delete_admin_provider_models(
         &self,
-        provider_id: &str,
-        model_id: &str,
-    ) -> Result<bool, DataLayerError> {
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, DataLayerError> {
         let mut items = self
             .admin_provider_model_items
             .write()
             .expect("admin provider model repository lock");
-        let original_len = items.len();
-        items.retain(|item| !(item.provider_id == provider_id && item.id == model_id));
-        Ok(items.len() != original_len)
+        let mut removed = Vec::new();
+        items.retain(|item| {
+            if model_providers.get(&item.id) == Some(&item.provider_id) {
+                removed.push(item.id.clone());
+                false
+            } else {
+                true
+            }
+        });
+        Ok(removed)
     }
 
     async fn create_admin_global_model(
@@ -388,27 +666,30 @@ impl GlobalModelWriteRepository for InMemoryGlobalModelReadRepository {
         self.get_admin_global_model_by_id(&record.id).await
     }
 
-    async fn delete_admin_global_model(
+    async fn delete_admin_global_models(
         &self,
-        global_model_id: &str,
-    ) -> Result<bool, DataLayerError> {
+        global_model_ids: &[String],
+    ) -> Result<Vec<String>, DataLayerError> {
+        use std::collections::BTreeSet;
+        let requested = global_model_ids.iter().collect::<BTreeSet<_>>();
         let mut globals = self
             .admin_global_model_items
             .write()
             .expect("admin global model repository lock");
-        let original_len = globals.len();
-        globals.retain(|item| item.id != global_model_id);
-        drop(globals);
+        let mut deleted = BTreeSet::new();
+        globals.retain(|item| {
+            if requested.contains(&item.id) {
+                deleted.insert(item.id.clone());
+                false
+            } else {
+                true
+            }
+        });
         self.admin_provider_model_items
             .write()
             .expect("admin provider model repository lock")
-            .retain(|item| item.global_model_id != global_model_id);
-        Ok(original_len
-            != self
-                .admin_global_model_items
-                .read()
-                .expect("admin global model repository lock")
-                .len())
+            .retain(|item| !deleted.contains(&item.global_model_id));
+        Ok(deleted.into_iter().collect())
     }
 }
 
@@ -471,6 +752,83 @@ mod tests {
             true,
         )
         .expect("public catalog model should build")
+    }
+
+    #[tokio::test]
+    async fn model_import_reuses_rows_and_scopes_aliases_to_the_provider() {
+        use aether_data_contracts::repository::global_models::{
+            AdminGlobalModelListQuery, AdminModelImport, AdminModelImportIds,
+        };
+        let repo = InMemoryGlobalModelReadRepository::default();
+        let request = |provider: &str, suffix: &str| AdminModelImport {
+            provider_id: provider.into(),
+            candidates: ["beta", "alpha"]
+                .map(|name| {
+                    (
+                        name.to_owned(),
+                        AdminModelImportIds {
+                            global_model_id: format!("global-{name}-{suffix}"),
+                            provider_model_id: format!("link-{name}-{suffix}"),
+                        },
+                    )
+                })
+                .into_iter()
+                .collect(),
+            price_per_request: Some(0.25),
+            tiered_pricing: None,
+            default_tiered_pricing: json!({"tiers":[]}),
+        };
+        let first = repo
+            .import_admin_models(&request("one", "1"))
+            .await
+            .unwrap();
+        let repeat = repo
+            .import_admin_models(&request("one", "2"))
+            .await
+            .unwrap();
+        let other = repo
+            .import_admin_models(&request("two", "3"))
+            .await
+            .unwrap();
+        assert!(first
+            .values()
+            .all(|row| row.created_global_model && row.created_provider_model));
+        assert!(repeat
+            .values()
+            .all(|row| !row.created_global_model && !row.created_provider_model));
+        assert!(other
+            .values()
+            .all(|row| !row.created_global_model && row.created_provider_model));
+        assert_eq!(
+            repeat["alpha"].provider_model_id,
+            first["alpha"].provider_model_id
+        );
+        assert_eq!(other["beta"].global_model_id, first["beta"].global_model_id);
+        let ids = repo
+            .provider_model_ids_by_name("two", &["alpha".into(), "missing".into()])
+            .await
+            .unwrap();
+        assert_eq!(ids.len(), 1);
+        assert_eq!(ids["alpha"], "link-alpha-3");
+        let page = repo
+            .list_admin_global_model_options(&AdminGlobalModelListQuery {
+                offset: 1,
+                limit: 1,
+                search: Some(" A ".into()),
+                is_active: Some(true),
+            })
+            .await
+            .unwrap();
+        assert_eq!(page.total, 2);
+        assert_eq!(page.items[0].id, "global-beta-1");
+        let mut bad = request("bad", "4");
+        bad.price_per_request = Some(-1.0);
+        assert!(repo.import_admin_models(&bad).await.is_err());
+        assert!(repo
+            .provider_model_ids_by_name("bad", &["alpha".into()])
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]

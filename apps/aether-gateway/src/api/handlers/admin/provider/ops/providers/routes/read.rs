@@ -20,18 +20,10 @@ pub(super) async fn handle_admin_provider_ops_read(
         .read_provider_catalog_providers_by_ids(&provider_ids)
         .await?;
     let provider = providers.first();
-    let endpoints = if route_kind == "get_provider_config" && provider.is_some() {
-        state
-            .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-            .await?
-    } else {
-        Vec::new()
-    };
-
     let payload = if route_kind == "get_provider_status" {
         build_admin_provider_ops_status_payload(provider_id, provider)
     } else {
-        build_admin_provider_ops_config_payload(state, provider_id, provider, &endpoints).await?
+        build_admin_provider_ops_config_payload(state, provider_id, provider).await?
     };
 
     let response = Json(payload).into_response();

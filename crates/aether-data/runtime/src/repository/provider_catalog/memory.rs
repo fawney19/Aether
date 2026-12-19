@@ -442,6 +442,13 @@ impl ProviderCatalogReadRepository for InMemoryProviderCatalogReadRepository {
         Ok(self.snapshot().list_keys_by_provider_ids(provider_ids))
     }
 
+    async fn has_active_key_capability(&self, capability: &str) -> Result<bool, DataLayerError> {
+        let index = self.index.read().expect("provider catalog repository lock");
+        Ok(index.keys.values().any(|key| {
+            key.has_active_capability(capability) && index.providers.contains_key(&key.provider_id)
+        }))
+    }
+
     async fn active_key_routing_summaries(
         &self,
         provider_ids: &[String],
@@ -1059,12 +1066,30 @@ impl ProviderCatalogWriteRepository for InMemoryProviderCatalogReadRepository {
         Ok(true)
     }
 
-    async fn delete_key(&self, key_id: &str) -> Result<bool, DataLayerError> {
+    async fn delete_keys(
+        &self,
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
         let mut index = self
             .index
             .write()
             .expect("provider catalog repository lock");
-        Ok(index.keys.remove(key_id).is_some())
+        let mut deleted = BTreeMap::new();
+        for id in key_ids {
+            if provider_id.is_some_and(|scope| {
+                index
+                    .keys
+                    .get(id)
+                    .is_none_or(|key| key.provider_id != scope)
+            }) {
+                continue;
+            }
+            if let Some(key) = index.keys.remove(id) {
+                deleted.insert(key.id, key.provider_id);
+            }
+        }
+        Ok(deleted)
     }
 
     async fn compare_and_delete_key_oauth_credential(
@@ -2671,6 +2696,35 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["key-1", "key-2", "key-3"]
         );
+    }
+
+    #[tokio::test]
+    async fn capability_requires_an_active_key_with_a_boolean_flag_and_a_provider() {
+        for (active, value, owner, expected) in [
+            (true, serde_json::json!(true), "provider-1", true),
+            (false, serde_json::json!(true), "provider-1", false),
+            (true, serde_json::json!("true"), "provider-1", false),
+            (true, serde_json::json!(false), "provider-1", false),
+            (true, serde_json::Value::Null, "provider-1", false),
+            (true, serde_json::json!(true), "missing", false),
+        ] {
+            let mut key = sample_key("key-1", owner);
+            key.is_active = active;
+            key.capabilities = Some(serde_json::json!({"gemini_files": value}));
+            let repository = InMemoryProviderCatalogReadRepository::seed(
+                vec![sample_provider("provider-1")],
+                vec![],
+                vec![key],
+            );
+            assert_eq!(
+                repository
+                    .has_active_key_capability("gemini_files")
+                    .await
+                    .unwrap(),
+                expected
+            );
+            assert!(!repository.has_active_key_capability("other").await.unwrap());
+        }
     }
 
     #[tokio::test]

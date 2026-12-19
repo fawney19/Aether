@@ -6,9 +6,9 @@ use super::{
     AdminRedeemCodeBatchListQuery, AdminRedeemCodeListQuery,
     AdminUserWalletBalanceBatchUserOutcome, AdminWalletLedgerQuery, AdminWalletListQuery,
     AdminWalletRefundRequestListQuery, AnnouncementListQuery, AuditLogListQuery,
-    BackgroundTaskListQuery, BackgroundTaskSummary, BillingModelContextCacheKey,
-    BillingModelContextCacheState, BillingModelContextInflightState, BillingPlanRecord,
-    BillingPlanWriteInput, CompareAndSwapPaymentOrderStripeClientSecretInput,
+    BackgroundTaskListPage, BackgroundTaskListQuery, BackgroundTaskSummary,
+    BillingModelContextCacheKey, BillingModelContextCacheState, BillingModelContextInflightState,
+    BillingPlanRecord, BillingPlanWriteInput, CompareAndSwapPaymentOrderStripeClientSecretInput,
     CompleteAdminWalletRefundInput, CreateAdminRedeemCodeBatchInput,
     CreateAdminRedeemCodeBatchResult, CreateAnnouncementRecord, CreateManualWalletRechargeInput,
     CreatePlanPurchaseOrderInput, CreatePlanPurchaseOrderOutcome, CreateWalletRechargeOrderInput,
@@ -43,6 +43,7 @@ use super::{
     VideoTaskStatusCount, WalletDailyUsageAggregationInput, WalletDailyUsageAggregationResult,
     WalletLookupKey, WalletMutationOutcome,
 };
+use aether_data_contracts::repository::announcements::AnnouncementStatus;
 use aether_data_contracts::repository::billing::{
     ProviderExpenseInput, ProviderExpensePage, ProviderExpenseQuery, ProviderExpenseRecord,
 };
@@ -53,6 +54,7 @@ use aether_data_contracts::repository::usage::{
     UsageCounterFlushSummary, UsageCounterHealthSnapshot, UsageCounterPendingHealthSnapshot,
     UsageDailyHeatmapQuery,
 };
+use aether_data_contracts::repository::video_tasks::PersonalVideoTaskSummary;
 use aether_runtime_state::RuntimeQueueStore;
 use aether_video_tasks::{
     read_data_backed_video_task_response, read_data_backed_video_task_response_for_user,
@@ -536,20 +538,33 @@ impl GatewayDataState {
         }
     }
 
-    pub(crate) async fn list_required_unread_active_announcements(
+    pub(crate) async fn unread_announcement_status(
         &self,
         user_id: &str,
         now_unix_secs: u64,
         limit: usize,
-    ) -> Result<Vec<StoredAnnouncement>, DataLayerError> {
+    ) -> Result<AnnouncementStatus, DataLayerError> {
         match &self.announcement_reader {
             Some(repository) => {
                 repository
-                    .list_required_unread_active_announcements(user_id, now_unix_secs, limit)
+                    .unread_announcement_status(user_id, now_unix_secs, limit)
                     .await
             }
-            None => Ok(Vec::new()),
+            None => Ok(AnnouncementStatus::default()),
         }
+    }
+
+    pub(crate) async fn mark_active_announcements_read(
+        &self,
+        user_id: &str,
+        now_unix_secs: u64,
+    ) -> Result<u64, DataLayerError> {
+        let writer = self.announcement_writer.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("announcement writer unavailable".into())
+        })?;
+        writer
+            .mark_active_announcements_read(user_id, now_unix_secs)
+            .await
     }
 
     pub(crate) async fn create_announcement(
@@ -639,6 +654,18 @@ impl GatewayDataState {
     ) -> Result<Vec<StoredVideoTask>, DataLayerError> {
         match &self.video_task_reader {
             Some(repository) => repository.list_page_summary(filter, offset, limit).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
+    pub(crate) async fn list_personal_video_task_page(
+        &self,
+        filter: &VideoTaskQueryFilter,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<PersonalVideoTaskSummary>, DataLayerError> {
+        match &self.video_task_reader {
+            Some(repository) => repository.list_personal_page(filter, offset, limit).await,
             None => Ok(Vec::new()),
         }
     }
@@ -952,6 +979,17 @@ impl GatewayDataState {
                     .await
             }
             None => Ok(StoredAdminPaymentOrderPage::default()),
+        }
+    }
+
+    pub(crate) async fn wallet_recharge_statuses(
+        &self,
+        user_id: &str,
+        order_ids: &[String],
+    ) -> Result<std::collections::BTreeMap<String, String>, DataLayerError> {
+        match &self.wallet_reader {
+            Some(reader) => reader.wallet_recharge_statuses(user_id, order_ids).await,
+            None => Ok(Default::default()),
         }
     }
 
@@ -3183,6 +3221,16 @@ impl GatewayDataState {
         }
     }
 
+    pub(crate) async fn list_background_task_summaries(
+        &self,
+        query: &BackgroundTaskListQuery,
+    ) -> Result<BackgroundTaskListPage, DataLayerError> {
+        match &self.background_task_reader {
+            Some(repository) => repository.list_run_summaries(query).await,
+            None => Ok(BackgroundTaskListPage::default()),
+        }
+    }
+
     pub(crate) async fn list_background_task_runs(
         &self,
         query: &BackgroundTaskListQuery,
@@ -3198,9 +3246,14 @@ impl GatewayDataState {
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<Vec<StoredBackgroundTaskEvent>, DataLayerError> {
         match &self.background_task_reader {
-            Some(repository) => repository.list_events(run_id, offset, limit).await,
+            Some(repository) => {
+                repository
+                    .list_events(run_id, offset, limit, include_payload)
+                    .await
+            }
             None => Ok(Vec::new()),
         }
     }

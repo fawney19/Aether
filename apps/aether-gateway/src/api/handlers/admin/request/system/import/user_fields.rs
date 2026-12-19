@@ -108,9 +108,7 @@ pub(super) fn normalize_imported_system_user_role(
     let role = crate::identity::roles::normalize_assignable_user_role(&raw_role)
         .ok_or_else(|| format!("不支持的用户角色: {raw_role}"))?;
 
-    if crate::identity::roles::is_full_admin_role(role)
-        || (crate::identity::roles::is_audit_admin_role(role) && !mode.allows_audit_admin_restore())
-    {
+    if imported_existing_user_is_protected(role, mode) {
         return Ok(None);
     }
 
@@ -118,8 +116,7 @@ pub(super) fn normalize_imported_system_user_role(
 }
 
 pub(super) fn imported_existing_user_is_protected(role: &str, mode: SystemImportMode) -> bool {
-    crate::identity::roles::is_full_admin_role(role)
-        || (crate::identity::roles::is_audit_admin_role(role) && !mode.allows_audit_admin_restore())
+    super::super::system_transfer_protects_user(role, mode.allows_audit_admin_restore())
 }
 
 pub(super) fn validate_rollback_user_source_id(

@@ -345,7 +345,6 @@ fn admin_provider_ops_routes_directoryized() {
         "mod batch;",
         "mod config;",
         "mod verify;",
-        "mod connect;",
         "mod actions;",
         "mod read;",
     ] {
@@ -359,7 +358,6 @@ fn admin_provider_ops_routes_directoryized() {
         "batch::handle_admin_provider_ops_batch_balance(",
         "config::handle_admin_provider_ops_save_config(",
         "verify::handle_admin_provider_ops_verify(",
-        "connect::handle_admin_provider_ops_connect(",
         "actions::handle_admin_provider_ops_action(",
         "read::handle_admin_provider_ops_read(",
     ] {
@@ -398,7 +396,6 @@ fn admin_provider_ops_routes_directoryized() {
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/batch.rs",
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/config.rs",
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/verify.rs",
-        "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/connect.rs",
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/actions.rs",
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/read.rs",
     ] {
@@ -435,12 +432,20 @@ fn admin_provider_ops_route_owners_stay_explicit() {
         "verify.rs should depend directly on gateway verify runtime owner"
     );
 
-    let connect = read_workspace_file(
-        "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/connect.rs",
+    assert!(
+        !workspace_file_exists(
+            "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/connect.rs",
+        ),
+        "the obsolete connect route must not acquire provider credentials"
+    );
+    let routes = read_workspace_file(
+        "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/routes/mod.rs",
     );
     assert!(
-        connect.contains("super::super::support::{"),
-        "connect.rs should depend directly on support owner"
+        routes.contains(
+            "\"connect_provider\" => crate::api::handlers::shared::console::error_response("
+        ) && !routes.contains("admin_provider_ops_credential_snapshot("),
+        "connect should return a compatibility error without running provider operations"
     );
 
     let actions = read_workspace_file(
@@ -1276,12 +1281,19 @@ fn admin_provider_ops_providers_mod_stays_thin() {
     let providers_support = read_workspace_file(
         "apps/aether-gateway/src/api/handlers/admin/provider/ops/providers/support.rs",
     );
+    for obsolete in [
+        "ADMIN_PROVIDER_OPS_CONNECT_RUST_ONLY_MESSAGE",
+        "AdminProviderOpsConnectRequest",
+    ] {
+        assert!(
+            !providers_support.contains(obsolete),
+            "obsolete connect type {obsolete}"
+        );
+    }
     for pattern in [
-        "pub(super) const ADMIN_PROVIDER_OPS_CONNECT_RUST_ONLY_MESSAGE:",
         "pub(super) const ADMIN_PROVIDER_OPS_ACTION_RUST_ONLY_MESSAGE:",
         "pub(super) const ADMIN_PROVIDER_OPS_VERIFY_RUST_ONLY_MESSAGE:",
         "pub(super) struct AdminProviderOpsSaveConfigRequest",
-        "pub(super) struct AdminProviderOpsConnectRequest",
         "pub(super) struct AdminProviderOpsExecuteActionRequest",
         "ProviderOpsCheckinOutcome as AdminProviderOpsCheckinOutcome",
     ] {

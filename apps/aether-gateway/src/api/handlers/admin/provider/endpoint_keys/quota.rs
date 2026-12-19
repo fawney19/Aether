@@ -4,6 +4,7 @@ use crate::api::handlers::admin::provider::shared::payloads::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::GatewayError;
+use aether_admin::console::BatchSummary;
 use axum::{
     body::{Body, Bytes},
     http,
@@ -11,7 +12,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::super::oauth::quota::dispatch::refresh_provider_pool_quota_locally;
 use super::super::oauth::quota::shared::normalize_string_id_list;
@@ -21,9 +22,9 @@ use super::super::oauth::quota::shared::{
 };
 use super::super::write::provider::reconcile_admin_fixed_provider_template_endpoints;
 
-fn unsupported_provider_quota_refresh_response(provider_type: &str) -> Response<Body> {
-    let message = unsupported_provider_quota_refresh_message(provider_type);
+fn empty_quota_response(message: &str, submitted: usize) -> Response<Body> {
     Json(json!({
+        "batch": BatchSummary::for_inputs(submitted, 0, 0),
         "success": 0,
         "failed": 0,
         "total": 0,
@@ -97,10 +98,7 @@ pub(super) async fn maybe_handle(
         AdminProviderQuotaRefreshRequest { key_ids: None }
     };
 
-    let raw_key_ids = payload.key_ids;
-    let selected_key_ids = normalize_string_id_list(raw_key_ids.clone());
-    let explicit_key_ids_requested = raw_key_ids.is_some();
-
+    let submitted = payload.key_ids.as_ref().map(Vec::len);
     let is_fixed_provider = state
         .fixed_provider_template(&provider.provider_type)
         .is_some();
@@ -117,8 +115,9 @@ pub(super) async fn maybe_handle(
     if endpoint.is_none() && is_fixed_provider {
         if !state.has_provider_catalog_data_writer() {
             if !provider_type_supports_quota_refresh(&normalized_provider_type) {
-                return Ok(Some(unsupported_provider_quota_refresh_response(
-                    &normalized_provider_type,
+                return Ok(Some(empty_quota_response(
+                    &unsupported_provider_quota_refresh_message(&normalized_provider_type),
+                    submitted.unwrap_or_default(),
                 )));
             }
             return Ok(Some(
@@ -141,8 +140,9 @@ pub(super) async fn maybe_handle(
     }
 
     if !provider_type_supports_quota_refresh(&normalized_provider_type) {
-        return Ok(Some(unsupported_provider_quota_refresh_response(
-            &normalized_provider_type,
+        return Ok(Some(empty_quota_response(
+            &unsupported_provider_quota_refresh_message(&normalized_provider_type),
+            submitted.unwrap_or_default(),
         )));
     }
 
@@ -157,23 +157,24 @@ pub(super) async fn maybe_handle(
         ));
     };
 
-    let keys = if let Some(selected_key_ids) = selected_key_ids.as_ref() {
-        if selected_key_ids.is_empty() {
-            Vec::new()
-        } else {
-            let selected = selected_key_ids.iter().cloned().collect::<BTreeSet<_>>();
-            let mut by_id = state
-                .read_provider_catalog_keys_by_ids(selected_key_ids)
-                .await?
-                .into_iter()
-                .filter(|key| key.provider_id == provider_id && selected.contains(&key.id))
-                .map(|key| (key.id.clone(), key))
-                .collect::<BTreeMap<_, _>>();
-            selected_key_ids
-                .iter()
-                .filter_map(|key_id| by_id.remove(key_id))
-                .collect()
-        }
+    // Keep fixed-provider endpoint reconciliation, including for providers
+    // without quota support. An explicit empty selection never scans keys.
+    let selected_key_ids = normalize_string_id_list(payload.key_ids);
+    if let (Some(count), None) = (submitted, &selected_key_ids) {
+        return Ok(Some(empty_quota_response("未提供可刷新的 Key", count)));
+    }
+
+    let keys = if let Some(ids) = selected_key_ids {
+        let mut by_id = state
+            .read_provider_catalog_keys_by_ids(&ids)
+            .await?
+            .into_iter()
+            .filter(|key| key.provider_id == provider_id)
+            .map(|key| (key.id.clone(), key))
+            .collect::<BTreeMap<_, _>>();
+        ids.iter()
+            .filter_map(|id| by_id.remove(id))
+            .collect::<Vec<_>>()
     } else {
         state
             .list_provider_catalog_keys_by_provider_ids(std::slice::from_ref(&provider_id))
@@ -190,40 +191,20 @@ pub(super) async fn maybe_handle(
             .collect()
     };
 
-    if explicit_key_ids_requested && selected_key_ids.is_none() {
-        return Ok(Some(
-            Json(json!({
-                "success": 0,
-                "failed": 0,
-                "total": 0,
-                "results": [],
-                "message": "未提供可刷新的 Key",
-                "auto_removed": 0,
-            }))
-            .into_response(),
-        ));
-    }
-
     if keys.is_empty() {
-        let message = if explicit_key_ids_requested {
+        let message = if submitted.is_some() {
             "未提供可刷新的 Key"
         } else {
             "没有可刷新的 Key"
         };
-        return Ok(Some(
-            Json(json!({
-                "success": 0,
-                "failed": 0,
-                "total": 0,
-                "results": [],
-                "message": message,
-                "auto_removed": 0,
-            }))
-            .into_response(),
-        ));
+        return Ok(Some(empty_quota_response(
+            message,
+            submitted.unwrap_or_default(),
+        )));
     }
 
-    let Some(payload) = refresh_provider_pool_quota_locally(
+    let input_count = submitted.unwrap_or(keys.len());
+    let Some(mut payload) = refresh_provider_pool_quota_locally(
         state,
         &provider,
         &endpoint,
@@ -235,5 +216,13 @@ pub(super) async fn maybe_handle(
     else {
         return Ok(None);
     };
+    if let (Some(success), Some(failed)) = (payload["success"].as_u64(), payload["failed"].as_u64())
+    {
+        payload["batch"] = json!(BatchSummary::for_inputs(
+            input_count,
+            success as usize,
+            failed as usize
+        ));
+    }
     Ok(Some(Json(payload).into_response()))
 }

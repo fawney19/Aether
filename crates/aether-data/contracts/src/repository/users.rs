@@ -988,6 +988,13 @@ pub struct UserExportSummary {
     pub active: u64,
 }
 
+/// A user and their requested console session. Keep a missing session distinct
+/// from an unknown account so existing API errors remain stable.
+pub struct UserAuthSession {
+    pub user: StoredUserAuthRecord,
+    pub session: Option<StoredUserSessionRecord>,
+}
+
 #[async_trait]
 pub trait UserReadRepository: Send + Sync {
     async fn list_users_by_ids(
@@ -1101,6 +1108,10 @@ pub trait UserReadRepository: Send + Sync {
         ))
     }
 
+    /// Assign non-deleted, non-admin users with no existing membership.
+    /// Return the number of new memberships, including zero on a repeated call.
+    async fn assign_ungrouped_users(&self, group_id: &str) -> Result<u64, crate::DataLayerError>;
+
     async fn add_user_to_group(
         &self,
         group_id: &str,
@@ -1115,6 +1126,18 @@ pub trait UserReadRepository: Send + Sync {
         &self,
         user_id: &str,
     ) -> Result<Option<StoredUserAuthRecord>, crate::DataLayerError>;
+
+    async fn find_user_auth_session(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<Option<UserAuthSession>, crate::DataLayerError> {
+        let Some(user) = self.find_user_auth_by_id(user_id).await? else {
+            return Ok(None);
+        };
+        let session = self.find_user_session(user_id, session_id).await?;
+        Ok(Some(UserAuthSession { user, session }))
+    }
 
     async fn list_user_auth_by_ids(
         &self,

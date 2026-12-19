@@ -117,10 +117,14 @@ impl AppState {
         &self,
         user_id: &str,
     ) -> Result<(), GatewayError> {
-        self.data
+        let rewards = self
+            .data
             .settle_registration_referral_rewards(user_id)
             .await
             .map_err(|error| GatewayError::Internal(error.to_string()))?;
+        if !rewards.is_empty() {
+            self.invalidate_wallet_access_cache();
+        }
         Ok(())
     }
     pub(crate) async fn validate_referral_invite_code(
@@ -315,10 +319,15 @@ impl AppState {
         operator_id: Option<&str>,
         note: Option<&str>,
     ) -> Result<Option<ReferralRewardRecord>, GatewayError> {
-        self.data
+        let reward = self
+            .data
             .retry_referral_reward(reward_id, operator_id, note)
             .await
-            .map_err(referral_data_error)
+            .map_err(referral_data_error)?;
+        if reward.is_some() {
+            self.invalidate_wallet_access_cache();
+        }
+        Ok(reward)
     }
 
     pub(crate) async fn void_referral_reward(
@@ -337,20 +346,23 @@ impl AppState {
         &self,
         order: &aether_data_runtime::repository::wallet::StoredAdminPaymentOrder,
     ) -> Result<Vec<ReferralRewardRecord>, GatewayError> {
-        self.data
-            .settle_paid_order_referral_rewards(&order.id)
+        self.apply_referral_rewards_for_payment_order_id(&order.id)
             .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
     pub(crate) async fn apply_referral_rewards_for_payment_order_id(
         &self,
         order_id: &str,
     ) -> Result<Vec<ReferralRewardRecord>, GatewayError> {
-        self.data
+        let rewards = self
+            .data
             .settle_paid_order_referral_rewards(order_id)
             .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if !rewards.is_empty() {
+            self.invalidate_wallet_access_cache();
+        }
+        Ok(rewards)
     }
 
     pub(crate) async fn reverse_referral_rewards_for_order(
@@ -358,19 +370,29 @@ impl AppState {
         order_id: &str,
         amount_usd: f64,
     ) -> Result<Vec<ReferralRewardRecord>, GatewayError> {
-        self.data
+        let rewards = self
+            .data
             .reverse_referral_rewards_for_order(order_id, amount_usd)
             .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if !rewards.is_empty() {
+            self.invalidate_wallet_access_cache();
+        }
+        Ok(rewards)
     }
 
     pub(crate) async fn reconcile_referral_rewards_once(
         &self,
     ) -> Result<crate::data::repositories::ReferralReconciliationSummary, GatewayError> {
-        self.data
+        let summary = self
+            .data
             .reconcile_referral_rewards_once(None)
             .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if summary.reward_applied > 0 || summary.reversal_applied > 0 {
+            self.invalidate_wallet_access_cache();
+        }
+        Ok(summary)
     }
 }
 

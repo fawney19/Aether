@@ -1135,13 +1135,19 @@ async fn gateway_refreshes_admin_provider_quota_locally_for_requested_codex_keys
         .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
         .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
         .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
-        .json(&json!({ "key_ids": ["key-codex-a"] }))
+        .json(&json!({ "key_ids": ["key-codex-a", " key-codex-a ", "unknown", ""] }))
         .send()
         .await
         .expect("request should succeed");
 
     assert_eq!(response.status(), StatusCode::OK);
     let payload: serde_json::Value = response.json().await.expect("json body should parse");
+    assert_eq!(
+        payload["batch"],
+        json!({
+            "total": 4, "succeeded": 1, "failed": 0, "skipped": 3, "uncertain": 0,
+        })
+    );
     assert_eq!(payload["success"], 1);
     assert_eq!(payload["failed"], 0);
     assert_eq!(payload["total"], 1);

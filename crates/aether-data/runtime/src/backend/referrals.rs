@@ -853,11 +853,17 @@ WHERE ($1::TEXT IS NULL OR inviter_user_id = $1)
                 .await?
             {
                 if referral_refund_context_valid(&refund) {
-                    self.reverse_referral_rewards_for_order(order_id, refund.refunded_amount_usd)
+                    // A replay can settle a reversal without issuing new credit.
+                    // Report every affected reward once so the gateway refreshes
+                    // cached wallet balances even on those callbacks.
+                    let reversed = self
+                        .reverse_referral_rewards_for_order(order_id, refund.refunded_amount_usd)
                         .await?;
-                    for reward in &mut rewards {
-                        if let Some(updated) = self.find_referral_reward(&reward.id).await? {
+                    for updated in reversed {
+                        if let Some(reward) = rewards.iter_mut().find(|row| row.id == updated.id) {
                             *reward = updated;
+                        } else {
+                            rewards.push(updated);
                         }
                     }
                 }

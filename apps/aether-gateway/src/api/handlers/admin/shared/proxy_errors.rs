@@ -1,9 +1,5 @@
-use axum::{
-    body::Body,
-    http,
-    response::{IntoResponse, Response},
-    Json,
-};
+use crate::api::handlers::shared::console;
+use axum::{body::Body, http, response::Response};
 use serde_json::json;
 
 pub(crate) fn build_proxy_error_response(
@@ -19,9 +15,5 @@ pub(crate) fn build_proxy_error_response(
     if let Some(details) = details {
         error.insert("details".to_string(), details);
     }
-    (
-        status,
-        Json(json!({ "error": serde_json::Value::Object(error) })),
-    )
-        .into_response()
+    console::json_response(status, json!({ "error": error }))
 }

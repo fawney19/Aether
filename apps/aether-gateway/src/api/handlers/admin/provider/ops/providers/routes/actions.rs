@@ -2,13 +2,12 @@ use super::super::actions::{
     admin_provider_ops_is_valid_action_type, admin_provider_ops_local_action_response,
 };
 use super::super::balance_cache::{
-    admin_provider_ops_pending_balance_response, read_admin_provider_ops_balance_cache,
-    spawn_admin_provider_ops_balance_refresh, store_admin_provider_ops_balance_cache,
-    AdminProviderOpsBalanceCacheLookup,
+    configured_provider_balance, store_admin_provider_ops_balance_cache, BalanceRefresh,
 };
 use super::super::config::admin_provider_ops_config_object;
 use super::super::support::AdminProviderOpsExecuteActionRequest;
 use crate::api::handlers::admin::request::AdminAppState;
+use crate::api::handlers::shared::query_param_bool;
 use crate::GatewayError;
 use axum::{
     body::{Body, Bytes},
@@ -83,88 +82,31 @@ pub(super) async fn handle_admin_provider_ops_action(
         .read_provider_catalog_providers_by_ids(&provider_ids)
         .await?;
     let provider = providers.first();
-    let endpoints = if provider.is_some() {
-        state
-            .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-            .await?
-    } else {
-        Vec::new()
-    };
-    let payload = if action_type == "query_balance"
-        && route_kind == "get_provider_balance"
-        && provider.is_some_and(|provider| admin_provider_ops_config_object(provider).is_some())
-    {
-        match read_admin_provider_ops_balance_cache(state, provider_id).await {
-            AdminProviderOpsBalanceCacheLookup::Hit(cached) => {
-                if query_param_bool(query_string, "refresh", true) {
-                    spawn_admin_provider_ops_balance_refresh(state, provider_id).await;
-                }
-                cached
-            }
-            AdminProviderOpsBalanceCacheLookup::Miss => {
-                if query_param_bool(query_string, "refresh", true)
-                    && !state.runtime_state().is_memory()
-                {
-                    spawn_admin_provider_ops_balance_refresh(state, provider_id).await;
-                    admin_provider_ops_pending_balance_response("余额数据加载中，请稍后刷新")
-                } else {
-                    let payload = admin_provider_ops_local_action_response(
-                        state,
-                        provider_id,
-                        provider,
-                        &endpoints,
-                        &action_type,
-                        request_config.as_ref(),
-                    )
-                    .await;
-                    store_admin_provider_ops_balance_cache(state, provider_id, &payload).await;
-                    payload
-                }
-            }
-            AdminProviderOpsBalanceCacheLookup::Unavailable => {
-                let payload = admin_provider_ops_local_action_response(
-                    state,
-                    provider_id,
-                    provider,
-                    &endpoints,
-                    &action_type,
-                    request_config.as_ref(),
-                )
-                .await;
-                store_admin_provider_ops_balance_cache(state, provider_id, &payload).await;
-                payload
-            }
-        }
-    } else {
-        let payload = admin_provider_ops_local_action_response(
-            state,
-            provider_id,
-            provider,
-            &endpoints,
-            &action_type,
-            request_config.as_ref(),
-        )
-        .await;
-        if action_type == "query_balance" && route_kind == "refresh_provider_balance" {
-            store_admin_provider_ops_balance_cache(state, provider_id, &payload).await;
-        }
-        payload
-    };
-
-    Ok(Some(Json(payload).into_response()))
-}
-
-fn query_param_bool(query: Option<&str>, key: &str, default: bool) -> bool {
-    let Some(query) = query else {
-        return default;
-    };
-    for (entry_key, value) in url::form_urlencoded::parse(query.as_bytes()) {
-        if entry_key == key {
-            let normalized = value.trim().to_ascii_lowercase();
-            return matches!(normalized.as_str(), "1" | "true" | "yes" | "on");
+    if route_kind == "get_provider_balance" {
+        if let Some(configured) = provider.filter(|p| admin_provider_ops_config_object(p).is_some())
+        {
+            let refresh = if query_param_bool(query_string, "refresh", true) {
+                BalanceRefresh::Background
+            } else {
+                BalanceRefresh::SynchronousOnMiss
+            };
+            let payload = configured_provider_balance(state, configured, refresh, None).await;
+            return Ok(Some(Json(payload).into_response()));
         }
     }
-    default
+
+    let payload = admin_provider_ops_local_action_response(
+        state,
+        provider_id,
+        provider,
+        &action_type,
+        request_config.as_ref(),
+    )
+    .await;
+    if route_kind == "refresh_provider_balance" {
+        store_admin_provider_ops_balance_cache(state, provider_id, &payload).await;
+    }
+    Ok(Some(Json(payload).into_response()))
 }
 
 fn bad_request_detail_response(detail: &str) -> Response<Body> {

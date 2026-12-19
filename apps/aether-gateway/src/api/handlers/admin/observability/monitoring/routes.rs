@@ -122,7 +122,7 @@ pub(crate) async fn maybe_build_local_admin_monitoring_response(
             build_admin_monitoring_model_mapping_stats_response(state).await?,
         )),
         AdminMonitoringRoute::CacheRedisKeys => Ok(Some(
-            build_admin_monitoring_redis_cache_categories_response(state).await?,
+            build_admin_monitoring_redis_cache_categories_response(state, request_context).await?,
         )),
         AdminMonitoringRoute::SystemStatus => Ok(Some(
             build_admin_monitoring_system_status_response(state).await?,

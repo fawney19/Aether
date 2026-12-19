@@ -122,6 +122,20 @@ impl GatewayDataState {
         }
     }
 
+    pub(crate) async fn delete_pool_member_scores_for_members(
+        &self,
+        identities: &[PoolMemberIdentity],
+    ) -> Result<usize, DataLayerError> {
+        match &self.pool_score_writer {
+            Some(repository) => {
+                repository
+                    .delete_pool_member_scores_for_members(identities)
+                    .await
+            }
+            None => Ok(0),
+        }
+    }
+
     pub(crate) async fn delete_pool_member_scores_for_member(
         &self,
         identity: &PoolMemberIdentity,

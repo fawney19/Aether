@@ -266,6 +266,14 @@ fn test_socket_path() -> PathBuf {
 }
 
 #[cfg(unix)]
+fn create_socket_fixture_dir(path: &std::path::Path) {
+    // Other tests bind concurrently with a temporary process-wide umask.
+    // Mirror the runtime's directory creation lock so owner traversal survives.
+    let _lock = super::execution_socket_creation_lock().expect("socket creation lock");
+    fs::create_dir_all(path).expect("fixture directory should be created");
+}
+
+#[cfg(unix)]
 fn remove_test_socket_path(socket_path: &std::path::Path) {
     if let Some(parent) = socket_path.parent() {
         if let Some(root) = parent.parent() {
@@ -303,7 +311,7 @@ async fn execution_runtime_unix_socket_and_new_parent_are_private() {
 async fn execution_runtime_unix_socket_rejects_regular_file_path() {
     let socket_path = test_socket_path();
     let parent = socket_path.parent().expect("socket should have a parent");
-    fs::create_dir_all(parent).expect("parent should be created");
+    create_socket_fixture_dir(parent);
     fs::write(&socket_path, b"do not replace this file").expect("file should be created");
 
     let error = super::bind_secure_execution_runtime_socket(&socket_path)
@@ -325,7 +333,7 @@ async fn execution_runtime_unix_socket_rejects_symlink_path() {
 
     let socket_path = test_socket_path();
     let parent = socket_path.parent().expect("socket should have a parent");
-    fs::create_dir_all(parent).expect("parent should be created");
+    create_socket_fixture_dir(parent);
     let target = parent.join("target");
     fs::write(&target, b"target must not be followed").expect("target should be created");
     symlink(&target, &socket_path).expect("symlink should be created");
@@ -352,9 +360,9 @@ async fn execution_runtime_unix_socket_rejects_untrusted_parent_symlink() {
         .parent()
         .and_then(std::path::Path::parent)
         .expect("socket should have a test root");
-    fs::create_dir_all(parent_root).expect("test root should be created");
+    create_socket_fixture_dir(parent_root);
     let target = parent_root.join("target");
-    fs::create_dir_all(&target).expect("symlink target should be created");
+    create_socket_fixture_dir(&target);
     let link = parent_root.join("link");
     symlink(&target, &link).expect("parent symlink should be created");
     let linked_socket_path = link.join("runtime.sock");
@@ -394,7 +402,7 @@ async fn execution_runtime_unix_socket_does_not_replace_active_listener() {
 async fn execution_runtime_unix_socket_rebinds_stale_current_user_socket() {
     let socket_path = test_socket_path();
     let parent = socket_path.parent().expect("socket should have a parent");
-    fs::create_dir_all(parent).expect("parent should be created");
+    create_socket_fixture_dir(parent);
     let stale_listener = StdUnixListener::bind(&socket_path).expect("stale socket should bind");
     drop(stale_listener);
 

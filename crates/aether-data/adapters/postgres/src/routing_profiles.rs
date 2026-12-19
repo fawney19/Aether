@@ -15,6 +15,12 @@ impl<T> SqlxResultExt<T> for Result<T, sqlx::Error> {
     }
 }
 
+const CLEAR_PREVIOUS_DEFAULT: &str = r#"
+UPDATE routing_groups
+SET is_system_default = FALSE, version = version + 1, updated_at = $2
+WHERE is_system_default = TRUE AND id <> $1
+"#;
+
 const ROUTING_GROUP_SELECT: &str = r#"
 SELECT
   id,
@@ -171,12 +177,12 @@ impl RoutingGroupWriteRepository for PostgresRoutingGroupRepository {
                 .execute(&mut *tx)
                 .await
                 .map_postgres_err()?;
-            sqlx::query(
-                "UPDATE routing_groups SET is_system_default = FALSE WHERE is_system_default = TRUE",
-            )
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
+            sqlx::query(CLEAR_PREVIOUS_DEFAULT)
+                .bind(&group.id)
+                .bind(group.updated_at)
+                .execute(&mut *tx)
+                .await
+                .map_postgres_err()?;
         }
         sqlx::query(
             r#"
@@ -227,13 +233,12 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         };
         apply_group_patch(&mut group, patch)?;
         if group.is_system_default {
-            sqlx::query(
-                "UPDATE routing_groups SET is_system_default = FALSE WHERE is_system_default = TRUE AND id <> $1",
-            )
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
+            sqlx::query(CLEAR_PREVIOUS_DEFAULT)
+                .bind(&group.id)
+                .bind(group.updated_at)
+                .execute(&mut *tx)
+                .await
+                .map_postgres_err()?;
         }
         sqlx::query(
             r#"

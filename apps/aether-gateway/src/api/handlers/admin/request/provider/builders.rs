@@ -185,15 +185,10 @@ impl<'a> AdminAppState<'a> {
 
     pub(crate) async fn build_admin_providers_summary_payload(
         &self,
-        page: usize,
-        page_size: usize,
-        search: &str,
-        status: &str,
-        api_format: &str,
-        model_id: &str,
+        query: crate::api::handlers::admin::provider::summary::ProviderSummaryQuery,
     ) -> Option<serde_json::Value> {
         crate::api::handlers::admin::provider::summary::build_admin_providers_summary_payload(
-            self, page, page_size, search, status, api_format, model_id,
+            self, query,
         )
         .await
     }
@@ -322,6 +317,7 @@ impl<'a> AdminAppState<'a> {
             normalized_api_format.to_string(),
             api_family.to_string(),
             endpoint_kind.to_string(),
+            payload.is_active,
             base_url,
             payload.custom_path,
             payload.header_rules,

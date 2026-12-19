@@ -1,14 +1,18 @@
 use super::{
-    AdminGlobalModelListQuery, AdminProviderModelListQuery, CreateAdminGlobalModelRecord,
-    DataLayerError, GatewayDataState, PublicCatalogModelListQuery, PublicCatalogModelSearchQuery,
-    PublicGlobalModelQuery, StoredAdminGlobalModel, StoredAdminGlobalModelPage,
-    StoredAdminProviderModel, StoredApiFormatCandidateRowsQuery,
-    StoredMinimalCandidateSelectionRow, StoredPoolKeyCandidateRowsByKeyIdsQuery,
-    StoredPoolKeyCandidateRowsQuery, StoredProviderActiveGlobalModel, StoredProviderModelStats,
-    StoredPublicCatalogModel, StoredPublicGlobalModel, StoredPublicGlobalModelPage,
-    StoredRequestedModelCandidateRowsQuery, UpdateAdminGlobalModelRecord,
-    UpsertAdminProviderModelRecord,
+    AdminGlobalModelListQuery, AdminModelAssignment, AdminProviderModelListQuery,
+    CreateAdminGlobalModelRecord, DataLayerError, GatewayDataState, ModelAssignmentOutcome,
+    PublicCatalogModelListQuery, PublicCatalogModelSearchQuery, PublicGlobalModelQuery,
+    StoredAdminGlobalModel, StoredAdminGlobalModelPage, StoredAdminProviderModel,
+    StoredApiFormatCandidateRowsQuery, StoredMinimalCandidateSelectionRow,
+    StoredPoolKeyCandidateRowsByKeyIdsQuery, StoredPoolKeyCandidateRowsQuery,
+    StoredProviderActiveGlobalModel, StoredProviderModelStats, StoredPublicCatalogModel,
+    StoredPublicGlobalModel, StoredPublicGlobalModelPage, StoredRequestedModelCandidateRowsQuery,
+    UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
 };
+use aether_data_contracts::repository::global_models::{
+    AdminModelImport, ImportedAdminModel, ProviderModelsCreation, StoredAdminGlobalModelOption,
+};
+use std::collections::BTreeMap;
 
 impl GatewayDataState {
     pub(crate) async fn list_minimal_candidate_selection_rows(
@@ -189,6 +193,27 @@ impl GatewayDataState {
         }
     }
 
+    pub(crate) async fn list_admin_global_model_options(
+        &self,
+        query: &AdminGlobalModelListQuery,
+    ) -> Result<StoredAdminGlobalModelPage<StoredAdminGlobalModelOption>, DataLayerError> {
+        let reader = self.global_model_reader.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("global model reader unavailable".into())
+        })?;
+        reader.list_admin_global_model_options(query).await
+    }
+
+    pub(crate) async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        let reader = self.global_model_reader.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("global model reader unavailable".into())
+        })?;
+        reader.provider_model_ids_by_name(provider_id, names).await
+    }
+
     pub(crate) async fn list_admin_global_models(
         &self,
         query: &AdminGlobalModelListQuery,
@@ -199,6 +224,20 @@ impl GatewayDataState {
                 items: Vec::new(),
                 total: 0,
             }),
+        }
+    }
+
+    pub(crate) async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<StoredAdminProviderModel>, DataLayerError> {
+        match &self.global_model_reader {
+            Some(repository) => {
+                repository
+                    .list_admin_provider_models_by_provider_ids(provider_ids)
+                    .await
+            }
+            None => Ok(Vec::new()),
         }
     }
 
@@ -269,6 +308,57 @@ impl GatewayDataState {
         }
     }
 
+    pub(crate) async fn import_admin_models(
+        &self,
+        request: &AdminModelImport,
+    ) -> Result<BTreeMap<String, ImportedAdminModel>, DataLayerError> {
+        let writer = self.global_model_writer.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("global model writer unavailable".into())
+        })?;
+        let results = writer.import_admin_models(request).await?;
+        if results
+            .values()
+            .any(|r| r.created_provider_model || r.created_global_model)
+        {
+            self.clear_billing_model_context_cache();
+        }
+        Ok(results)
+    }
+
+    pub(crate) async fn assign_admin_provider_models(
+        &self,
+        assignments: &[AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<ModelAssignmentOutcome>, DataLayerError> {
+        if assignments.is_empty() {
+            return Ok(Vec::new());
+        }
+        let writer = self.global_model_writer.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("global model writer unavailable".into())
+        })?;
+        let outcomes = writer
+            .assign_admin_provider_models(assignments, create_models)
+            .await?;
+        if outcomes.iter().any(ModelAssignmentOutcome::is_created) {
+            self.clear_billing_model_context_cache();
+        }
+        Ok(outcomes)
+    }
+
+    pub(crate) async fn create_admin_provider_models(
+        &self,
+        records: &[UpsertAdminProviderModelRecord],
+    ) -> Result<ProviderModelsCreation, DataLayerError> {
+        let writer = self.global_model_writer.as_ref().ok_or_else(|| {
+            DataLayerError::UnexpectedValue("global model writer unavailable".into())
+        })?;
+        let result = writer.create_admin_provider_models(records).await?;
+        if result.changed() {
+            self.clear_billing_model_context_cache();
+        }
+        Ok(result)
+    }
+
     pub(crate) async fn create_admin_provider_model(
         &self,
         record: &UpsertAdminProviderModelRecord,
@@ -297,20 +387,19 @@ impl GatewayDataState {
         result
     }
 
-    pub(crate) async fn delete_admin_provider_model(
+    pub(crate) async fn delete_admin_provider_models(
         &self,
-        provider_id: &str,
-        model_id: &str,
-    ) -> Result<bool, DataLayerError> {
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, DataLayerError> {
         let result = match &self.global_model_writer {
             Some(repository) => {
                 repository
-                    .delete_admin_provider_model(provider_id, model_id)
+                    .delete_admin_provider_models(model_providers)
                     .await
             }
-            None => Ok(false),
+            None => Ok(Vec::new()),
         };
-        if result.as_ref().is_ok_and(|changed| *changed) {
+        if result.as_ref().is_ok_and(|ids| !ids.is_empty()) {
             self.clear_billing_model_context_cache();
         }
         result
@@ -344,18 +433,18 @@ impl GatewayDataState {
         result
     }
 
-    pub(crate) async fn delete_admin_global_model(
+    pub(crate) async fn delete_admin_global_models(
         &self,
-        global_model_id: &str,
-    ) -> Result<bool, DataLayerError> {
-        let result = match &self.global_model_writer {
-            Some(repository) => repository.delete_admin_global_model(global_model_id).await,
-            None => Ok(false),
+        ids: &[String],
+    ) -> Result<Vec<String>, DataLayerError> {
+        let Some(writer) = &self.global_model_writer else {
+            return Ok(Vec::new());
         };
-        if result.as_ref().is_ok_and(|changed| *changed) {
+        let deleted = writer.delete_admin_global_models(ids).await?;
+        if !deleted.is_empty() {
             self.clear_billing_model_context_cache();
         }
-        result
+        Ok(deleted)
     }
 
     pub(crate) async fn list_provider_model_stats(

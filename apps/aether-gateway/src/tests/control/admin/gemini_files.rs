@@ -274,6 +274,10 @@ async fn gateway_uploads_admin_gemini_file_locally_with_trusted_admin_principal(
     assert_eq!(payload["size_bytes"], json!(17));
     assert_eq!(payload["success_count"], json!(1));
     assert_eq!(payload["fail_count"], json!(1));
+    assert_eq!(
+        payload["batch"],
+        json!({"total": 2, "succeeded": 1, "failed": 1, "skipped": 0, "uncertain": 0})
+    );
     assert_eq!(payload["results"].as_array().map(Vec::len), Some(2));
     assert_eq!(payload["results"][0]["key_id"], "key-gemini-admin-ok");
     assert_eq!(payload["results"][0]["key_name"], "ok-key");

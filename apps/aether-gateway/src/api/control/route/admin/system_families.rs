@@ -173,6 +173,14 @@ pub(super) fn classify_admin_system_family_route(
             "admin:system",
             false,
         ))
+    } else if method == http::Method::PUT && normalized_path == "/api/admin/system/smtp" {
+        Some(classified(
+            "admin_proxy",
+            "system_manage",
+            "smtp_set",
+            "admin:system",
+            false,
+        ))
     } else if method == http::Method::POST && normalized_path == "/api/admin/system/smtp/test" {
         Some(classified(
             "admin_proxy",

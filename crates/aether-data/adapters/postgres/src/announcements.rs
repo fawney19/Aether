@@ -28,36 +28,47 @@ FROM announcements a
 LEFT JOIN users u ON u.id = a.author_id
 "#;
 
-const LIST_REQUIRED_UNREAD_ACTIVE_ANNOUNCEMENTS_SQL: &str = r#"
-SELECT
-  a.id,
-  a.title,
-  a.content,
-  a.type,
-  a.priority,
-  a.is_active,
-  a.is_pinned,
-  a.requires_ack,
-  a.author_id,
-  u.username AS author_username,
+// Only materialize identity and sorting fields. Load content for the required
+// page after limiting, even when many ordinary messages are still unread.
+const UNREAD_ANNOUNCEMENT_STATUS_SQL: &str = r#"
+WITH unread AS MATERIALIZED (
+  SELECT a.id, a.requires_ack, a.is_pinned, a.priority, a.created_at
+  FROM announcements a
+  WHERE a.is_active
+    AND (a.start_time IS NULL OR a.start_time <= TO_TIMESTAMP($2::double precision))
+    AND (a.end_time IS NULL OR a.end_time >= TO_TIMESTAMP($2::double precision))
+    AND NOT EXISTS (
+      SELECT 1 FROM announcement_reads r WHERE r.user_id = $1 AND r.announcement_id = a.id
+    )
+), required AS (
+  SELECT id FROM unread WHERE requires_ack
+  ORDER BY is_pinned DESC, priority DESC, created_at DESC, id ASC LIMIT $3
+)
+SELECT counts.unread_count, a.id, a.title, a.content, a.type, a.priority,
+  a.is_active, a.is_pinned, a.requires_ack, a.author_id, u.username AS author_username,
   EXTRACT(EPOCH FROM a.start_time)::bigint AS start_time_unix_secs,
   EXTRACT(EPOCH FROM a.end_time)::bigint AS end_time_unix_secs,
   EXTRACT(EPOCH FROM a.created_at)::bigint AS created_at_unix_ms,
   EXTRACT(EPOCH FROM a.updated_at)::bigint AS updated_at_unix_secs
-FROM announcements a
+FROM (SELECT count(*) AS unread_count FROM unread) counts
+LEFT JOIN required ON TRUE
+LEFT JOIN announcements a ON a.id = required.id
 LEFT JOIN users u ON u.id = a.author_id
-WHERE a.is_active = TRUE
-  AND a.requires_ack = TRUE
+ORDER BY a.is_pinned DESC, a.priority DESC, a.created_at DESC, a.id ASC
+"#;
+
+const MARK_ACTIVE_ANNOUNCEMENTS_READ_SQL: &str = r#"
+INSERT INTO announcement_reads (id, user_id, announcement_id, read_at)
+SELECT gen_random_uuid()::text, $1, a.id, TO_TIMESTAMP($2::double precision)
+FROM announcements a
+WHERE a.is_active
   AND (a.start_time IS NULL OR a.start_time <= TO_TIMESTAMP($2::double precision))
   AND (a.end_time IS NULL OR a.end_time >= TO_TIMESTAMP($2::double precision))
   AND NOT EXISTS (
-    SELECT 1
-    FROM announcement_reads r
-    WHERE r.user_id = $1
-      AND r.announcement_id = a.id
+    SELECT 1 FROM announcement_reads r WHERE r.user_id = $1 AND r.announcement_id = a.id
   )
-ORDER BY a.is_pinned DESC, a.priority DESC, a.created_at DESC, a.id ASC
-LIMIT $3
+ORDER BY a.id
+ON CONFLICT (user_id, announcement_id) DO NOTHING
 "#;
 
 const LIST_USER_ANNOUNCEMENTS_SQL: &str = r#"
@@ -365,20 +376,31 @@ impl AnnouncementReadRepository for SqlxAnnouncementReadRepository {
         Ok(total)
     }
 
-    async fn list_required_unread_active_announcements(
+    async fn unread_announcement_status(
         &self,
         user_id: &str,
         now_unix_secs: u64,
         limit: usize,
-    ) -> Result<Vec<StoredAnnouncement>, DataLayerError> {
-        let rows = sqlx::query(LIST_REQUIRED_UNREAD_ACTIVE_ANNOUNCEMENTS_SQL)
+    ) -> Result<AnnouncementStatus, DataLayerError> {
+        let rows = sqlx::query(UNREAD_ANNOUNCEMENT_STATUS_SQL)
             .bind(user_id)
             .bind(now_unix_secs as f64)
             .bind(limit as i64)
             .fetch_all(&self.pool)
             .await
             .map_postgres_err()?;
-        rows.iter().map(map_announcement_row).collect()
+        let mut status = AnnouncementStatus::default();
+        for row in rows {
+            status.unread_count = row.try_get::<i64, _>("unread_count").map_postgres_err()? as u64;
+            if row
+                .try_get::<Option<String>, _>("id")
+                .map_postgres_err()?
+                .is_some()
+            {
+                status.required.push(map_announcement_row(&row)?);
+            }
+        }
+        Ok(status)
     }
 }
 
@@ -442,6 +464,20 @@ impl AnnouncementWriteRepository for SqlxAnnouncementReadRepository {
             .map_postgres_err()?;
         tx.commit().await.map_postgres_err()?;
         Ok(result.rows_affected() > 0)
+    }
+
+    async fn mark_active_announcements_read(
+        &self,
+        user_id: &str,
+        now_unix_secs: u64,
+    ) -> Result<u64, DataLayerError> {
+        let result = sqlx::query(MARK_ACTIVE_ANNOUNCEMENTS_READ_SQL)
+            .bind(user_id)
+            .bind(now_unix_secs as f64)
+            .execute(&self.pool)
+            .await
+            .map_postgres_err()?;
+        Ok(result.rows_affected())
     }
 
     async fn mark_announcement_as_read(
@@ -512,6 +548,9 @@ mod tests {
             .connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
             .await
             .unwrap();
+        crate::run_migrations(&pool)
+            .await
+            .expect("isolated test database should migrate");
         sqlx::raw_sql(
             "CREATE TEMP TABLE announcements (LIKE public.announcements INCLUDING ALL);
           CREATE TEMP TABLE announcement_reads (LIKE public.announcement_reads INCLUDING ALL);
@@ -603,6 +642,54 @@ mod tests {
                 .await
                 .unwrap(),
             1
+        );
+        sqlx::query("UPDATE announcements SET requires_ack=TRUE WHERE id IN ('normal-b', 'draft', 'expired', 'future')")
+            .execute(&pool).await.unwrap();
+        let required = repository
+            .unread_announcement_status("reader", now as u64, 20)
+            .await
+            .unwrap();
+        assert_eq!(required.unread_count, 1);
+        assert_eq!(required.required.len(), 1);
+        assert_eq!(required.required[0].id, "normal-b");
+        let no_required = repository
+            .unread_announcement_status("reader", now as u64, 0)
+            .await
+            .unwrap();
+        assert!(no_required.required.is_empty());
+        assert_eq!(no_required.unread_count, 1);
+        let status = repository
+            .unread_announcement_status("other", now as u64, 1)
+            .await
+            .unwrap();
+        assert_eq!(status.unread_count, 3);
+        assert!(status.required.len() <= 1);
+        assert_eq!(
+            repository
+                .mark_active_announcements_read("reader", now as u64)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            repository
+                .mark_active_announcements_read("reader", now as u64)
+                .await
+                .unwrap(),
+            0
+        );
+        let cleared = repository
+            .unread_announcement_status("reader", now as u64, 20)
+            .await
+            .unwrap();
+        assert_eq!(cleared.unread_count, 0);
+        assert!(cleared.required.is_empty());
+        assert_eq!(
+            repository
+                .count_unread_active_announcements("other", now as u64)
+                .await
+                .unwrap(),
+            3
         );
         query.limit = 101;
         assert!(repository

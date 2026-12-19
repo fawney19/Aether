@@ -1,7 +1,6 @@
 mod actions;
 mod batch;
 mod config;
-mod connect;
 mod read;
 mod verify;
 
@@ -15,7 +14,9 @@ use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::GatewayError;
 use axum::{
     body::{Body, Bytes},
-    response::Response,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
 };
 
 pub(crate) async fn maybe_build_local_admin_provider_ops_providers_response(
@@ -31,14 +32,20 @@ pub(crate) async fn maybe_build_local_admin_provider_ops_providers_response(
     }
 
     let route_kind = decision.route_kind.as_deref().unwrap_or_default();
-    if !state.has_provider_catalog_data_reader() && route_kind != "disconnect_provider" {
+    if !matches!(route_kind, "connect_provider" | "disconnect_provider")
+        && !state.has_provider_catalog_data_reader()
+    {
         return Ok(None);
     }
 
     if route_kind == "batch_balance" {
-        return batch::handle_admin_provider_ops_batch_balance(state, request_body)
-            .await
-            .map(Some);
+        return batch::handle_admin_provider_ops_batch_balance(
+            state,
+            request_context.query_string(),
+            request_body,
+        )
+        .await
+        .map(Some);
     }
 
     let action_route = (route_kind == "execute_provider_action")
@@ -49,10 +56,6 @@ pub(crate) async fn maybe_build_local_admin_provider_ops_providers_response(
     else {
         return Ok(None);
     };
-
-    if decision.route_kind.as_deref() != Some(route_kind) {
-        return Ok(None);
-    }
 
     let response = match route_kind {
         "save_provider_config" => {
@@ -67,9 +70,16 @@ pub(crate) async fn maybe_build_local_admin_provider_ops_providers_response(
         "verify_provider" => {
             verify::handle_admin_provider_ops_verify(state, &provider_id, request_body).await?
         }
-        "connect_provider" => {
-            connect::handle_admin_provider_ops_connect(state, &provider_id, request_body).await?
-        }
+        // Old consoles exposed a persistent connection for stateless operations.
+        // Keep the HTTP outcomes without loading credentials or contacting a provider.
+        "connect_provider" => crate::api::handlers::shared::console::error_response(
+            StatusCode::BAD_REQUEST,
+            "提供商运维不建立持久连接，请使用 verify 验证配置",
+        ),
+        "disconnect_provider" => Json(serde_json::json!({
+            "success": true, "message": "已断开连接",
+        }))
+        .into_response(),
         "get_provider_balance"
         | "refresh_provider_balance"
         | "provider_checkin"
@@ -96,7 +106,6 @@ pub(crate) async fn maybe_build_local_admin_provider_ops_providers_response(
             };
             response
         }
-        "disconnect_provider" => connect::handle_admin_provider_ops_disconnect(),
         "get_provider_status" | "get_provider_config" => {
             read::handle_admin_provider_ops_read(state, &provider_id, route_kind).await?
         }
@@ -111,29 +120,19 @@ fn provider_id_for_route(
     route_kind: &str,
     action_route: Option<&(String, String)>,
 ) -> Option<String> {
-    if !matches!(
-        route_kind,
-        "get_provider_status"
-            | "get_provider_config"
-            | "save_provider_config"
-            | "delete_provider_config"
-            | "verify_provider"
-            | "connect_provider"
-            | "disconnect_provider"
-            | "get_provider_balance"
-            | "refresh_provider_balance"
-            | "provider_checkin"
-            | "execute_provider_action"
-    ) {
-        return None;
+    match route_kind {
+        "get_provider_config" | "save_provider_config" | "delete_provider_config" => {
+            admin_provider_id_for_provider_ops_config(request_path)
+        }
+        "get_provider_status" => admin_provider_id_for_provider_ops_status(request_path),
+        "verify_provider" => admin_provider_id_for_provider_ops_verify(request_path),
+        "connect_provider" => admin_provider_id_for_provider_ops_connect(request_path),
+        "disconnect_provider" => admin_provider_id_for_provider_ops_disconnect(request_path),
+        "get_provider_balance" | "refresh_provider_balance" => {
+            admin_provider_id_for_provider_ops_balance(request_path)
+        }
+        "provider_checkin" => admin_provider_id_for_provider_ops_checkin(request_path),
+        "execute_provider_action" => action_route.map(|(provider_id, _)| provider_id.clone()),
+        _ => None,
     }
-
-    admin_provider_id_for_provider_ops_config(request_path)
-        .or_else(|| admin_provider_id_for_provider_ops_status(request_path))
-        .or_else(|| admin_provider_id_for_provider_ops_verify(request_path))
-        .or_else(|| admin_provider_id_for_provider_ops_connect(request_path))
-        .or_else(|| admin_provider_id_for_provider_ops_balance(request_path))
-        .or_else(|| admin_provider_id_for_provider_ops_checkin(request_path))
-        .or_else(|| action_route.map(|(provider_id, _)| provider_id.clone()))
-        .or_else(|| admin_provider_id_for_provider_ops_disconnect(request_path))
 }

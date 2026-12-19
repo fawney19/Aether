@@ -77,6 +77,10 @@ impl ProviderCatalogReadRepository for NoWideKeyProviderCatalogReadRepository {
         panic!("pool score rebuild should not read full provider key lists");
     }
 
+    async fn has_active_key_capability(&self, capability: &str) -> Result<bool, DataLayerError> {
+        self.inner.has_active_key_capability(capability).await
+    }
+
     async fn list_key_summaries_by_provider_ids(
         &self,
         provider_ids: &[String],

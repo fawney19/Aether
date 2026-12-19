@@ -84,17 +84,14 @@ impl AppState {
         Ok(group_ids.into_iter().collect())
     }
 
-    pub(crate) async fn add_all_users_to_group(&self, group_id: &str) -> Result<(), GatewayError> {
-        for user in self.list_non_admin_export_users().await? {
-            let has_other_group = self
-                .list_user_groups_for_user(&user.id)
-                .await?
-                .into_iter()
-                .any(|group| group.id != group_id);
-            if has_other_group {
-                continue;
-            }
-            self.add_user_to_group(group_id, &user.id).await?;
+    pub(crate) async fn assign_ungrouped_users(&self, group_id: &str) -> Result<(), GatewayError> {
+        let added = self
+            .data
+            .assign_ungrouped_users(group_id)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if added > 0 {
+            self.invalidate_auth_context_cache();
         }
         Ok(())
     }

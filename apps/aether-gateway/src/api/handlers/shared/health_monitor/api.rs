@@ -1,5 +1,6 @@
-use super::policy::{overall_status, HealthPolicy, HealthRatio, HealthStatus};
+use super::policy::{HealthCounts, HealthPolicy, HealthRatio, HealthStatus};
 use super::publication::{HealthPublication, PUBLICATION_KEY};
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::unix_ms_to_rfc3339;
 use crate::{AppState, GatewayError};
 use aether_data_contracts::repository::global_models::AdminGlobalModelListQuery;
@@ -27,13 +28,17 @@ pub(super) struct HealthRequest {
     pub to_unix_ms: u64,
     pub limit: usize,
     pub offset: usize,
+    pub include_summary: Option<bool>,
 }
 
 impl HealthRequest {
     pub fn parse(query: Option<&str>, public: bool, now_ms: u64) -> Result<Self, &'static str> {
         let mut params = BTreeMap::new();
         for (key, value) in url::form_urlencoded::parse(query.unwrap_or_default().as_bytes()) {
-            if !matches!(key.as_ref(), "kind" | "window" | "limit" | "offset") {
+            if !matches!(
+                key.as_ref(),
+                "kind" | "window" | "limit" | "offset" | "include_summary"
+            ) {
                 return Err("Unsupported health query parameter");
             }
             if params
@@ -66,6 +71,12 @@ impl HealthRequest {
                 .map(|value| value.parse().map_err(|_| "Invalid pagination value"))
                 .unwrap_or(Ok(default))
         };
+        let include_summary = match params.get("include_summary").map(String::as_str) {
+            Some("true" | "1") => Some(true),
+            Some("false" | "0") => Some(false),
+            None => None,
+            _ => return Err("Invalid include_summary value"),
+        };
         let limit = parse_size("limit", 25)?;
         let offset = parse_size("offset", 0)?;
         if !(1..=100).contains(&limit) || offset > 10_000 {
@@ -77,6 +88,7 @@ impl HealthRequest {
             to_unix_ms: now_ms,
             limit,
             offset,
+            include_summary,
         })
     }
 }
@@ -282,6 +294,12 @@ pub(crate) async fn build_health_v2_response(
     {
         return response_error(StatusCode::NOT_FOUND, "Health resource not found");
     }
+    if tail != "objects" && request.include_summary.is_some() {
+        return response_error(
+            StatusCode::BAD_REQUEST,
+            "include_summary requires the objects list",
+        );
+    }
     match build_health_payload(state, &request, tail, audience, now_ms).await {
         Ok(Some(payload)) => Json(payload).into_response(),
         Ok(None) => response_error(
@@ -404,29 +422,51 @@ async fn build_health_payload(
             .await
             .map_err(|error| GatewayError::Internal(error.to_string()))?
     };
-    let mut metrics_by_value = BTreeMap::new();
-    let mut timeline_by_value = BTreeMap::new();
+    let mut observations = BTreeMap::new();
     for object in observation.objects {
         if !public || published.contains_key(&object.object_value) {
             names
                 .entry(object.object_value.clone())
                 .or_insert_with(|| object.object_value.clone());
-            timeline_by_value.insert(object.object_value.clone(), object.timeline);
-            metrics_by_value.insert(object.object_value, object.metrics);
+            observations.insert(object.object_value.clone(), object);
         }
     }
-    let mut objects = Vec::new();
-    for (value, name) in names {
-        let metrics = metrics_by_value.remove(&value).unwrap_or_default();
+
+    // List and summary share the same scope, time boundary and observation read.
+    // Convert timelines into response objects only for returned rows.
+    let total = names.len();
+    let detail_id = tail.strip_prefix("objects/");
+    let include_summary = tail == "summary" || request.include_summary == Some(true);
+    let mut counts = HealthCounts::default();
+    let mut items = Vec::new();
+    for (index, (value, name)) in names.into_iter().enumerate() {
+        let (metrics, timeline) = observations
+            .remove(&value)
+            .map(|object| (object.metrics, object.timeline))
+            .unwrap_or_default();
+        if include_summary {
+            counts.record(policy.status(
+                metrics.service_succeeded_count,
+                metrics.service_failed_count,
+                metrics.unknown_failure_count,
+            ));
+        }
+        if tail == "summary"
+            || (detail_id.is_none()
+                && !(request.offset..request.offset + request.limit).contains(&index))
+        {
+            continue;
+        }
         let id = if public {
             published[&value].public_id.clone()
         } else {
             URL_SAFE_NO_PAD.encode(value.as_bytes())
         };
+        if detail_id.is_some_and(|target| target != id) {
+            continue;
+        }
         let mut service = public_projection(id, request.kind, name, &metrics, &policy);
-        service.timeline = timeline_by_value
-            .remove(&value)
-            .unwrap_or_default()
+        service.timeline = timeline
             .into_iter()
             .map(|bucket| PublicHealthBucket {
                 from: unix_ms_to_rfc3339(bucket.from_unix_ms).unwrap_or_default(),
@@ -446,24 +486,32 @@ async fn build_health_payload(
                 unknown_failure_count: bucket.metrics.unknown_failure_count,
             })
             .collect();
-        objects.push(AdminHealthObject {
-            service,
-            source_value: value,
-            attempts: AdminAttemptMetrics {
-                succeeded_count: metrics.attempt_succeeded_count,
-                failed_count: metrics.attempt_failed_count,
-                in_progress_count: metrics.attempt_in_progress_count,
-                cancelled_count: metrics.attempt_cancelled_count,
-                success: HealthRatio::new(
-                    metrics.attempt_succeeded_count,
-                    metrics
-                        .attempt_succeeded_count
-                        .saturating_add(metrics.attempt_failed_count),
-                ),
-            },
-        });
+        let item = if redact_internal {
+            serde_json::to_value(service)
+        } else {
+            serde_json::to_value(AdminHealthObject {
+                service,
+                source_value: value,
+                attempts: AdminAttemptMetrics {
+                    succeeded_count: metrics.attempt_succeeded_count,
+                    failed_count: metrics.attempt_failed_count,
+                    in_progress_count: metrics.attempt_in_progress_count,
+                    cancelled_count: metrics.attempt_cancelled_count,
+                    success: HealthRatio::new(
+                        metrics.attempt_succeeded_count,
+                        metrics
+                            .attempt_succeeded_count
+                            .saturating_add(metrics.attempt_failed_count),
+                    ),
+                },
+            })
+        }
+        .map_err(|error| GatewayError::Internal(error.to_string()))?;
+        items.push(item);
+        if detail_id.is_some() || (!include_summary && items.len() == request.limit) {
+            break;
+        }
     }
-    let status = overall_status(objects.iter().map(|object| object.service.status));
     let meta = json!({
         "schema_version": 2, "metric_version": policy.version,
         "scope": { "kind": match audience { HealthAudience::Public => "published", HealthAudience::Authenticated => "authenticated", HealthAudience::Admin => "installation" }, "object_kind": request.kind },
@@ -473,39 +521,38 @@ async fn build_health_payload(
         "freshness": if observation.data_through_unix_ms.is_some_and(|time| now_ms.saturating_sub(time) > 120_000) { "stale" } else if observation.data_through_unix_ms.is_some() { "current" } else { "unknown" },
         "policy": policy,
     });
-    let data = if tail == "summary" {
-        json!({ "status": status, "object_count": objects.len(),
-            "healthy_count": objects.iter().filter(|object| object.service.status == HealthStatus::Healthy).count(),
-            "degraded_count": objects.iter().filter(|object| object.service.status == HealthStatus::Degraded).count(),
-            "unavailable_count": objects.iter().filter(|object| object.service.status == HealthStatus::Unavailable).count(),
-            "unknown_count": objects.iter().filter(|object| object.service.status == HealthStatus::Unknown).count(),
+    let summary = || {
+        json!({
+            "status": counts.overall_status(), "object_count": total,
+            "healthy_count": counts.healthy, "degraded_count": counts.degraded,
+            "unavailable_count": counts.unavailable, "unknown_count": counts.unknown,
             "requests": public_projection(String::new(), request.kind, String::new(), &observation.overall, &policy),
         })
-    } else if let Some(id) = tail.strip_prefix("objects/") {
-        let Some(object) = objects.iter().find(|object| object.service.id == id) else {
+    };
+    let data = if tail == "summary" {
+        summary()
+    } else if detail_id.is_some() {
+        let Some(item) = items.pop() else {
             return Ok(None);
         };
-        if redact_internal {
-            serde_json::to_value(&object.service)
-        } else {
-            serde_json::to_value(object)
-        }
-        .map_err(|error| GatewayError::Internal(error.to_string()))?
+        item
     } else {
-        let items: Vec<serde_json::Value> = objects
-            .iter()
-            .skip(request.offset)
-            .take(request.limit)
-            .map(|object| {
-                if redact_internal {
-                    serde_json::to_value(&object.service)
-                } else {
-                    serde_json::to_value(object)
-                }
-            })
-            .collect::<Result<_, _>>()
-            .map_err(|error| GatewayError::Internal(error.to_string()))?;
-        json!({ "items": items, "total": objects.len(), "limit": request.limit, "offset": request.offset })
+        let mut page = json!({ "total": total, "limit": request.limit, "offset": request.offset });
+        page["items"] = serde_json::Value::Array(items);
+        if include_summary {
+            page["summary"] = summary();
+        }
+        page
     };
-    Ok(Some(json!({ "meta": meta, "data": data })))
+    let mut response = json!({});
+    response["meta"] = meta;
+    if tail != "summary" && detail_id.is_none() {
+        response["pagination"] = json!(Pagination::offset(
+            total as u64,
+            request.limit,
+            request.offset
+        ));
+    }
+    response["data"] = data;
+    Ok(Some(response))
 }

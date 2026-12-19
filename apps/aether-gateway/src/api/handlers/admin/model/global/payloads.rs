@@ -34,19 +34,26 @@ pub(crate) async fn build_admin_global_models_payload(
     limit: usize,
     is_active: Option<bool>,
     search: Option<String>,
+    options_only: bool,
 ) -> Option<serde_json::Value> {
     if !state.has_global_model_data_reader() {
         return None;
     }
-    let page = state
-        .list_admin_global_models(&AdminGlobalModelListQuery {
-            offset: skip,
-            limit,
-            is_active,
-            search,
-        })
-        .await
-        .ok()?;
+    let query = AdminGlobalModelListQuery {
+        offset: skip,
+        limit,
+        is_active,
+        search,
+    };
+    if options_only {
+        let page = state.list_admin_global_model_options(&query).await.ok()?;
+        return Some(json!({
+            "models": page.items,
+            "total": page.total,
+            "pagination": crate::api::handlers::shared::console::Pagination::offset(page.total as u64, limit, skip),
+        }));
+    }
+    let page = state.list_admin_global_models(&query).await.ok()?;
     let now_unix_secs = admin_global_models_now_unix_secs();
     let mut models = page.items;
     models.sort_by(|left, right| {
@@ -61,6 +68,7 @@ pub(crate) async fn build_admin_global_models_payload(
     Some(json!({
         "models": payload_models,
         "total": page.total,
+        "pagination": crate::api::handlers::shared::console::Pagination::offset(page.total as u64, limit, skip),
     }))
 }
 

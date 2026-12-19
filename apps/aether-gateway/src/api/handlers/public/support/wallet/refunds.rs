@@ -9,6 +9,7 @@ use super::{
     record_wallet_test_refund, wallet_test_refund_by_id, wallet_test_refund_by_idempotency,
     wallet_test_refunds_for_wallet, wallet_test_reserved_refund_amount,
 };
+use crate::api::handlers::shared::console::Pagination;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::json;
@@ -209,6 +210,7 @@ pub(super) async fn handle_wallet_refunds_list(
         let mut payload = json!({
             "items": [],
             "total": 0,
+            "pagination": Pagination::offset(0, limit, offset),
             "limit": limit,
             "offset": offset,
         });
@@ -276,6 +278,7 @@ pub(super) async fn handle_wallet_refunds_list(
     let mut payload = json!({
         "items": items,
         "total": total,
+        "pagination": Pagination::offset(total, limit, offset),
         "limit": limit,
         "offset": offset,
     });

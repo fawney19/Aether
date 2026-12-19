@@ -1,3 +1,4 @@
+use crate::api::handlers::shared::console::Pagination;
 use axum::{
     body::Body,
     http,
@@ -65,6 +66,7 @@ fn build_user_monitoring_audit_logs_payload(
 ) -> Response<Body> {
     Json(json!({
         "items": items,
+        "pagination": Pagination::offset(total as u64, limit, offset),
         "meta": {
             "total": total,
             "limit": limit,

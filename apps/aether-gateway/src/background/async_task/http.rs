@@ -107,7 +107,7 @@ pub(crate) async fn cancel_video_task(
                     "error": {
                         "message": format!(
                             "Cannot cancel task with status: {}",
-                            video_task_status_name(status),
+                            status.as_str(),
                         ),
                     }
                 })),
@@ -153,17 +153,37 @@ pub(crate) async fn build_video_task_video_response(
     task_id: &str,
     source: VideoTaskVideoSource,
 ) -> Result<axum::response::Response, GatewayError> {
+    if let VideoTaskVideoSource::Redirect { url } = source {
+        resolve_public_video_target(&url).await?;
+        return Ok(Redirect::temporary(url.as_str()).into_response());
+    }
+    stream_video_task_result(task_id, source).await
+}
+
+// Personal console previews are authenticated XHRs. Keep them on the gateway
+// origin even for signed URLs which the model API normally redirects to.
+pub(crate) async fn stream_video_task_result(
+    task_id: &str,
+    source: VideoTaskVideoSource,
+) -> Result<axum::response::Response, GatewayError> {
     match source {
         VideoTaskVideoSource::Redirect { url } => {
-            resolve_public_video_target(&url).await?;
-            Ok(Redirect::temporary(url.as_str()).into_response())
+            proxy_video_stream(task_id, &url, None, &format!("video_{task_id}.mp4")).await
         }
         VideoTaskVideoSource::Proxy {
             url,
             header_name,
             header_value,
             filename,
-        } => proxy_video_stream(task_id, &url, &header_name, &header_value, &filename).await,
+        } => {
+            proxy_video_stream(
+                task_id,
+                &url,
+                Some((&header_name, &header_value)),
+                &filename,
+            )
+            .await
+        }
     }
 }
 
@@ -200,32 +220,19 @@ fn current_unix_secs() -> u64 {
         .as_secs()
 }
 
-fn video_task_status_name(status: VideoTaskStatus) -> &'static str {
-    match status {
-        VideoTaskStatus::Pending => "pending",
-        VideoTaskStatus::Submitted => "submitted",
-        VideoTaskStatus::Queued => "queued",
-        VideoTaskStatus::Processing => "processing",
-        VideoTaskStatus::Completed => "completed",
-        VideoTaskStatus::Failed => "failed",
-        VideoTaskStatus::Cancelled => "cancelled",
-        VideoTaskStatus::Expired => "expired",
-        VideoTaskStatus::Deleted => "deleted",
-    }
-}
-
 async fn proxy_video_stream(
     task_id: &str,
     url: &url::Url,
-    header_name: &str,
-    header_value: &str,
+    provider_header: Option<(&str, &str)>,
     filename: &str,
 ) -> Result<axum::response::Response, GatewayError> {
     let target = resolve_public_video_target(url).await?;
     let client = build_pinned_video_client(&target)?;
-    let response = client
-        .get(url.clone())
-        .header(header_name, header_value)
+    let mut request = client.get(url.clone());
+    if let Some((name, value)) = provider_header {
+        request = request.header(name, value);
+    }
+    let response = request
         .send()
         .await
         .map_err(|err| GatewayError::UpstreamUnavailable {
@@ -233,6 +240,14 @@ async fn proxy_video_stream(
             message: video_request_failure_message(&err).to_string(),
         })?;
 
+    video_stream_response(task_id, response, filename)
+}
+
+fn video_stream_response(
+    task_id: &str,
+    response: reqwest::Response,
+    filename: &str,
+) -> Result<axum::response::Response, GatewayError> {
     if response.status().is_redirection() {
         return Err(GatewayError::UpstreamUnavailable {
             trace_id: task_id.to_string(),

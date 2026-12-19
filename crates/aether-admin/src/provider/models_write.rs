@@ -1,5 +1,5 @@
 use aether_data_contracts::repository::global_models::{
-    CreateAdminGlobalModelRecord, StoredAdminProviderModel, UpsertAdminProviderModelRecord,
+    ModelAssignmentOutcome, StoredAdminProviderModel, UpsertAdminProviderModelRecord,
 };
 use serde_json::{json, Value};
 
@@ -103,6 +103,9 @@ pub fn normalize_admin_import_model_id(model_id: &str) -> Result<String, String>
     if trimmed.is_empty() || trimmed.len() > 100 {
         return Err("Invalid model_id: must be 1-100 characters".to_string());
     }
+    if trimmed.contains('\0') {
+        return Err("Invalid model_id: NUL is not allowed".to_string());
+    }
     Ok(trimmed.to_string())
 }
 
@@ -116,75 +119,18 @@ pub fn default_admin_import_tiered_pricing() -> Value {
     })
 }
 
-pub fn build_admin_import_global_model_record(
-    id: String,
-    model_name: String,
-    price_per_request: Option<f64>,
-    tiered_pricing: Option<Value>,
-) -> Result<CreateAdminGlobalModelRecord, String> {
-    CreateAdminGlobalModelRecord::new(
-        id,
-        model_name.clone(),
-        model_name,
-        true,
-        price_per_request,
-        tiered_pricing.or_else(|| Some(default_admin_import_tiered_pricing())),
-        None,
-        None,
-    )
-    .map_err(|err| err.to_string())
-}
-
-pub fn build_admin_import_provider_model_record(
-    id: String,
-    provider_id: String,
-    global_model_id: String,
-    provider_model_name: String,
-    price_per_request: Option<f64>,
-    tiered_pricing: Option<Value>,
-) -> Result<UpsertAdminProviderModelRecord, String> {
-    UpsertAdminProviderModelRecord::new(
-        id,
-        provider_id,
-        global_model_id,
-        provider_model_name,
-        None,
-        price_per_request,
-        tiered_pricing,
-        None,
-        None,
-        None,
-        None,
-        None,
-        true,
-        true,
-        None,
-    )
-    .map_err(|err| err.to_string())
-}
-
-pub fn build_admin_batch_assign_provider_model_record(
-    id: String,
-    provider_id: String,
-    global_model_id: String,
-    provider_model_name: String,
-) -> Result<UpsertAdminProviderModelRecord, String> {
-    UpsertAdminProviderModelRecord::new(
-        id,
-        provider_id,
-        global_model_id,
-        provider_model_name,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        true,
-        true,
-        None,
-    )
-    .map_err(|err| err.to_string())
+/// Both assignment directions expose the same per-item failures.
+pub fn assigned_global_model_name(
+    global_model_id: &str,
+    outcome: ModelAssignmentOutcome,
+) -> Result<String, String> {
+    match outcome {
+        ModelAssignmentOutcome::Created { global_model_name } => Ok(global_model_name),
+        ModelAssignmentOutcome::UnknownGlobalModel => {
+            Err(format!("GlobalModel {global_model_id} 不存在"))
+        }
+        ModelAssignmentOutcome::AlreadyAssigned => Err("Model already exists".into()),
+        ModelAssignmentOutcome::NameConflict => Err("Provider model name already exists".into()),
+        ModelAssignmentOutcome::CreationDisabled => Err("create_models disabled".into()),
+    }
 }

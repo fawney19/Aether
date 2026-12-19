@@ -208,6 +208,43 @@ impl DataBackends {
         }
     }
 
+    pub async fn system_config_snapshot(
+        &self,
+        keys: &[&str],
+    ) -> Result<serde_json::Map<String, serde_json::Value>, DataLayerError> {
+        match self.sql_backend() {
+            #[cfg(feature = "postgres")]
+            Some(SqlBackendRef::Postgres(postgres)) => postgres.system_config_snapshot(keys).await,
+            #[cfg(not(feature = "postgres"))]
+            Some(SqlBackendRef::Disabled(_)) => {
+                unreachable!("a SQL backend cannot exist without a driver")
+            }
+            None => Ok(serde_json::Map::new()),
+        }
+    }
+
+    pub async fn compare_and_upsert_system_configs(
+        &self,
+        expected: &serde_json::Map<String, serde_json::Value>,
+        entries: &[StoredSystemConfigEntry],
+    ) -> Result<bool, DataLayerError> {
+        match self.sql_backend() {
+            #[cfg(feature = "postgres")]
+            Some(SqlBackendRef::Postgres(postgres)) => {
+                postgres
+                    .compare_and_upsert_system_configs(expected, entries)
+                    .await
+            }
+            #[cfg(not(feature = "postgres"))]
+            Some(SqlBackendRef::Disabled(_)) => {
+                unreachable!("a SQL backend cannot exist without a driver")
+            }
+            None => Err(DataLayerError::InvalidConfiguration(
+                "system config storage unavailable".into(),
+            )),
+        }
+    }
+
     pub async fn find_system_config_value(
         &self,
         key: &str,

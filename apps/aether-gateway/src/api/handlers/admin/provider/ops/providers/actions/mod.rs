@@ -15,9 +15,7 @@ use crate::api::handlers::admin::request::AdminAppState;
 use aether_admin::provider::ops::{
     build_headers, get_architecture, normalize_architecture_id, resolve_action_config,
 };
-use aether_data_contracts::repository::provider_catalog::{
-    StoredProviderCatalogEndpoint, StoredProviderCatalogProvider,
-};
+use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogProvider;
 
 pub(super) fn admin_provider_ops_is_valid_action_type(action_type: &str) -> bool {
     matches!(
@@ -36,11 +34,10 @@ pub(crate) async fn admin_provider_ops_local_action_response(
     state: &AdminAppState<'_>,
     provider_id: &str,
     provider: Option<&StoredProviderCatalogProvider>,
-    _endpoints: &[StoredProviderCatalogEndpoint],
     action_type: &str,
     request_config: Option<&serde_json::Map<String, serde_json::Value>>,
 ) -> serde_json::Value {
-    let Some(provider) = provider else {
+    let Some(provider) = provider.filter(|p| admin_provider_ops_config_object(p).is_some()) else {
         return responses::admin_provider_ops_action_not_configured(action_type, "未配置操作设置");
     };
     let credential_snapshot = match admin_provider_ops_credential_snapshot(state, provider).await {

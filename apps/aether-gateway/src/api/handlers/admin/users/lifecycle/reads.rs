@@ -5,6 +5,7 @@ use super::support::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::{query_param_optional_bool, query_param_value};
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use axum::{
     body::Body,
@@ -135,6 +136,7 @@ pub(in super::super) async fn build_admin_list_users_response(
     Ok(Json(json!({
         "items": payload,
         "total": total,
+        "pagination": Pagination::offset(total, limit, skip),
         "skip": skip,
         "limit": limit,
         "has_more": has_more,

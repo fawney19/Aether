@@ -42,6 +42,38 @@ pub(super) async fn maybe_build_local_admin_endpoints_health_response(
     };
 
     if decision.route_family.as_deref() == Some("endpoints_health") {
+        if decision.route_kind.as_deref() == Some("endpoint_health") {
+            let Some(id) = request_context
+                .path()
+                .strip_prefix("/api/admin/endpoints/health/endpoint/")
+            else {
+                return Ok(None);
+            };
+            if !state.has_provider_catalog_data_reader() {
+                return Ok(Some(build_admin_endpoint_health_data_unavailable_response()));
+            }
+            let endpoints = match state
+                .read_provider_catalog_endpoints_by_ids(&[id.to_owned()])
+                .await
+            {
+                Ok(rows) => rows,
+                Err(_) => return Ok(Some(build_admin_endpoint_health_data_unavailable_response())),
+            };
+            let response = match endpoints.into_iter().find(|row| row.id == id) {
+                Some(endpoint) => Json(json!({
+                    "endpoint_id": endpoint.id,
+                    "endpoint_health_score": endpoint.health_score,
+                    "endpoint_is_active": endpoint.is_active,
+                }))
+                .into_response(),
+                None => (
+                    http::StatusCode::NOT_FOUND,
+                    Json(json!({ "detail": "Endpoint not found" })),
+                )
+                    .into_response(),
+            };
+            return Ok(Some(response));
+        }
         if decision.route_kind.as_deref() == Some("health_v2") {
             return Ok(Some(
                 crate::api::handlers::shared::health_monitor::build_health_v2_response(

@@ -573,6 +573,18 @@ OFFSET $2
 LIMIT $3
 "#;
 
+const WALLET_RECHARGE_STATUSES_SQL: &str = r#"
+SELECT id,
+  CASE
+    WHEN status = 'pending' AND expires_at IS NOT NULL AND expires_at <= now() THEN 'expired'
+    ELSE status
+  END AS status
+FROM payment_orders
+WHERE user_id = $1
+  AND order_kind = 'wallet_recharge'
+  AND id = ANY($2::text[])
+"#;
+
 const FIND_WALLET_PAYMENT_ORDER_BY_USER_SQL: &str = r#"
 SELECT
   id,
@@ -1360,6 +1372,23 @@ impl WalletReadRepository for SqlxWalletRepository {
                 .await
                 .map_postgres_err()?,
         )
+    }
+
+    async fn wallet_recharge_statuses(
+        &self,
+        user_id: &str,
+        order_ids: &[String],
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        if order_ids.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let rows = sqlx::query_as::<_, (String, String)>(WALLET_RECHARGE_STATUSES_SQL)
+            .bind(user_id)
+            .bind(order_ids)
+            .fetch_all(&self.pool)
+            .await
+            .map_postgres_err()?;
+        Ok(rows.into_iter().collect())
     }
 
     async fn find_wallet_payment_order_by_user_id(

@@ -42,6 +42,18 @@ pub(super) fn classify_admin_endpoints_family_route(
             false,
         ))
     } else if method == http::Method::GET
+        && normalized_path
+            .strip_prefix("/api/admin/endpoints/health/endpoint/")
+            .is_some_and(|id| !id.is_empty() && !id.contains('/'))
+    {
+        Some(classified(
+            "admin_proxy",
+            "endpoints_health",
+            "endpoint_health",
+            "admin:endpoints_health",
+            false,
+        ))
+    } else if method == http::Method::GET
         && normalized_path.starts_with("/api/admin/endpoints/health/key/")
     {
         Some(classified(

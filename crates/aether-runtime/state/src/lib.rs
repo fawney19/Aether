@@ -475,6 +475,38 @@ impl RuntimeState {
         }
     }
 
+    /// Scan a namespace once for multiple literal prefixes. Only matching keys
+    /// are retained. Returns sorted logical keys without the runtime prefix.
+    pub async fn scan_key_prefixes(
+        &self,
+        prefixes: &[&str],
+        count: usize,
+    ) -> Result<Vec<String>, DataLayerError> {
+        let matches = |key: &str| prefixes.iter().any(|p| !p.is_empty() && key.starts_with(p));
+        if prefixes.iter().all(|p| p.is_empty()) {
+            return Ok(Vec::new());
+        }
+        match self.backend.as_ref() {
+            RuntimeStateBackend::Memory(memory) => Ok(memory.kv_scan_matching(matches).await),
+            RuntimeStateBackend::Redis(redis) => {
+                let pattern = redis.keyspace.key("*");
+                let namespace = pattern.strip_suffix('*').unwrap_or_default();
+                let mut keys = redis
+                    .runtime
+                    .scan_keys_matching("*", count, |key| {
+                        key.strip_prefix(namespace).is_some_and(matches)
+                    })
+                    .await?;
+                if !namespace.is_empty() {
+                    for key in &mut keys {
+                        key.drain(..namespace.len());
+                    }
+                }
+                Ok(keys)
+            }
+        }
+    }
+
     pub async fn check_and_consume_rate_limit(
         &self,
         input: RateLimitInput<'_>,

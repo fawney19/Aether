@@ -50,6 +50,14 @@ pub(crate) async fn maybe_build_local_users_me_response(
         Some("password") if request_context.request_path == "/api/users/me/password" => Some(
             handle_users_me_password_patch(state, request_context, headers, request_body).await,
         ),
+        Some("task_detail") => Some(mark_sensitive_response_no_store(
+            super::tasks::handle_users_me_task_detail(state, request_context, headers).await,
+        )),
+        Some("tasks") if request_context.request_path == "/api/users/me/tasks" => {
+            Some(mark_sensitive_response_no_store(
+                super::tasks::handle_users_me_tasks(state, request_context, headers).await,
+            ))
+        }
         Some("sessions") if request_context.request_path == "/api/users/me/sessions" => {
             Some(handle_users_me_sessions_get(state, request_context, headers).await)
         }

@@ -387,10 +387,18 @@ pub trait PoolMemberScoreWriteRepository: Send + Sync {
         updated_at: u64,
     ) -> Result<usize, crate::DataLayerError>;
 
+    async fn delete_pool_member_scores_for_members(
+        &self,
+        identities: &[PoolMemberIdentity],
+    ) -> Result<usize, crate::DataLayerError>;
+
     async fn delete_pool_member_scores_for_member(
         &self,
         identity: &PoolMemberIdentity,
-    ) -> Result<usize, crate::DataLayerError>;
+    ) -> Result<usize, crate::DataLayerError> {
+        self.delete_pool_member_scores_for_members(std::slice::from_ref(identity))
+            .await
+    }
 }
 
 pub trait PoolMemberScoreRepository:

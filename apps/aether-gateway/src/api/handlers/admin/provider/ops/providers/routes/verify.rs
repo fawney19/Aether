@@ -1,6 +1,6 @@
 use super::super::config::{
-    admin_provider_ops_binding_from_config, admin_provider_ops_config_object,
-    admin_provider_ops_merge_credentials, resolve_admin_provider_ops_base_url,
+    admin_provider_ops_binding_from_config, admin_provider_ops_merge_credentials,
+    admin_provider_ops_requested_base_url,
 };
 use super::super::support::AdminProviderOpsSaveConfigRequest;
 use super::super::verify::admin_provider_ops_local_verify_response;
@@ -32,62 +32,36 @@ pub(super) async fn handle_admin_provider_ops_verify(
         .await?
         .into_iter()
         .next();
-    let endpoints = if existing_provider.is_some() {
-        state
-            .list_provider_catalog_endpoints_by_provider_ids(&provider_ids)
-            .await?
-    } else {
-        Vec::new()
-    };
     let (effective_provider, mut credentials, saved_binding, reused_saved_secret) =
-        match existing_provider.as_ref() {
-            Some(provider) if admin_provider_ops_config_object(provider).is_some() => {
-                match admin_provider_ops_merge_credentials(
-                    state,
-                    &payload.architecture_id,
-                    provider,
-                    payload.connector.credentials.clone(),
-                )
-                .await
-                {
-                    Ok(snapshot) => (
-                        Some(snapshot.provider),
-                        snapshot.credentials,
-                        Some(snapshot.saved_binding),
-                        snapshot.reused_saved_secret,
-                    ),
-                    Err(detail) => {
-                        return Ok(Json(admin_provider_ops_verify_failure(detail)).into_response())
-                    }
+        if let Some(provider) = existing_provider.as_ref() {
+            match admin_provider_ops_merge_credentials(
+                state,
+                &payload.architecture_id,
+                provider,
+                payload.connector.credentials,
+            )
+            .await
+            {
+                Ok(snapshot) => (
+                    Some(snapshot.provider),
+                    snapshot.credentials,
+                    snapshot.saved_binding,
+                    snapshot.reused_saved_secret,
+                ),
+                Err(detail) => {
+                    return Ok(Json(admin_provider_ops_verify_failure(detail)).into_response())
                 }
             }
-            Some(provider) => (
-                Some(provider.clone()),
-                payload.connector.credentials.clone(),
-                None,
-                false,
-            ),
-            None => (None, payload.connector.credentials.clone(), None, false),
+        } else {
+            (None, payload.connector.credentials, None, false)
         };
-    let fallback_base_url = saved_binding
-        .as_ref()
-        .map(|binding| binding.destination.base_url().to_string())
-        .or_else(|| {
-            effective_provider.as_ref().and_then(|provider| {
-                resolve_admin_provider_ops_base_url(
-                    provider,
-                    &endpoints,
-                    admin_provider_ops_config_object(provider),
-                )
-            })
-        });
-    let base_url = payload
-        .base_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToOwned::to_owned)
-        .or(fallback_base_url);
+    let base_url = admin_provider_ops_requested_base_url(
+        state,
+        payload.base_url.as_deref(),
+        effective_provider.as_ref(),
+        saved_binding.as_ref(),
+    )
+    .await?;
     let Some(base_url) = base_url else {
         return Ok(Json(admin_provider_ops_verify_failure("请提供 API 地址")).into_response());
     };
@@ -125,11 +99,7 @@ pub(super) async fn handle_admin_provider_ops_verify(
         Err(detail) => return Ok(Json(admin_provider_ops_verify_failure(detail)).into_response()),
     };
     if let Some(saved_binding) = saved_binding.as_ref() {
-        let same_secret_destination = saved_binding.provider_id == requested_binding.provider_id
-            && saved_binding.architecture_id == requested_binding.architecture_id
-            && saved_binding.auth_type == requested_binding.auth_type
-            && saved_binding.destination == requested_binding.destination;
-        if reused_saved_secret && !same_secret_destination {
+        if reused_saved_secret && !saved_binding.same_secret_destination(&requested_binding) {
             return Ok(Json(admin_provider_ops_verify_failure(
                 "验证不同的 Provider Ops 架构、认证类型或目标地址时必须重新填写凭据",
             ))

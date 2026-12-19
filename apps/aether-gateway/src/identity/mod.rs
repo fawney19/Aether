@@ -10,6 +10,7 @@ mod credentials;
 mod gate;
 mod principal;
 mod resolution;
+pub(crate) mod session;
 mod types;
 
 pub(crate) use credentials::extract_requested_model;

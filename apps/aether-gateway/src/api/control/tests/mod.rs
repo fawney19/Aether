@@ -94,5 +94,6 @@ mod admin_users;
 mod admin_video_tasks;
 mod admin_wallets;
 mod ai;
+mod console_contract;
 mod internal;
 mod public_support;

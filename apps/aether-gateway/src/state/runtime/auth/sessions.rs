@@ -1,6 +1,35 @@
 use crate::{AppState, GatewayError, GatewayUserSessionView};
 
 impl AppState {
+    pub(crate) async fn find_user_auth_session(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<
+        Option<(
+            aether_data_runtime::repository::users::StoredUserAuthRecord,
+            Option<GatewayUserSessionView>,
+        )>,
+        GatewayError,
+    > {
+        #[cfg(test)]
+        if self.auth_user_store.is_some() || self.auth_session_store.is_some() {
+            let Some(user) = self.find_user_auth_by_id(user_id).await? else {
+                return Ok(None);
+            };
+            return Ok(Some((
+                user,
+                self.find_user_session(user_id, session_id).await?,
+            )));
+        }
+
+        self.data
+            .find_user_auth_session(user_id, session_id)
+            .await
+            .map(|result| result.map(|row| (row.user, row.session.map(Into::into))))
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
     pub(crate) async fn find_user_session(
         &self,
         user_id: &str,

@@ -1,4 +1,4 @@
-use super::{admin_gemini_files_error_response, ADMIN_GEMINI_FILES_DATA_UNAVAILABLE_DETAIL};
+use super::admin_gemini_files_error_response;
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::is_admin_gemini_files_upload_root;
 use crate::GatewayError;
@@ -24,12 +24,13 @@ pub(super) async fn maybe_build_local_admin_gemini_files_upload_response(
             if request_context.method() == http::Method::POST
                 && is_admin_gemini_files_upload_root(request_context.path()) =>
         {
-            if !state.has_gemini_file_mapping_data_writer() {
-                return Ok(Some(admin_gemini_files_error_response(
-                    http::StatusCode::SERVICE_UNAVAILABLE,
-                    ADMIN_GEMINI_FILES_DATA_UNAVAILABLE_DETAIL,
-                )));
-            }
+            // Reject missing targets before parsing and encoding a large upload.
+            let (submitted, key_ids) = match support::upload_targets(state, request_context) {
+                Ok(targets) => targets,
+                Err((status, message)) => {
+                    return Ok(Some(admin_gemini_files_error_response(status, message)))
+                }
+            };
             let upload = match request::admin_gemini_files_parse_upload_request(
                 state,
                 request_context,
@@ -43,16 +44,9 @@ pub(super) async fn maybe_build_local_admin_gemini_files_upload_response(
                     )));
                 }
             };
-            let key_ids = support::admin_gemini_files_query_key_ids(state, request_context);
-            if key_ids.is_empty() {
-                return Ok(Some(admin_gemini_files_error_response(
-                    http::StatusCode::BAD_REQUEST,
-                    "key_ids 不能为空",
-                )));
-            }
             let response = stage::admin_gemini_files_upload_across_keys(
                 state,
-                "",
+                submitted,
                 request_context.trace_id(),
                 &upload,
                 &key_ids,

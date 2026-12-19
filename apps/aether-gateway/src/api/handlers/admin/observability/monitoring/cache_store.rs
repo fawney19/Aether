@@ -77,6 +77,26 @@ pub(super) fn admin_monitoring_has_test_redis_keys(state: &AdminAppState<'_>) ->
     !load_admin_monitoring_redis_keys_for_tests(state).is_empty()
 }
 
+pub(super) async fn list_cache_inventory_keys(
+    state: &AdminAppState<'_>,
+    prefixes: &[&str],
+) -> Result<Vec<String>, GatewayError> {
+    let keys = state
+        .runtime_state()
+        .scan_key_prefixes(prefixes, 512)
+        .await
+        .map_err(|err| GatewayError::Internal(format!("runtime cache scan failed: {err}")))?;
+    #[cfg(test)]
+    if keys.is_empty() {
+        let mut keys = load_admin_monitoring_redis_keys_for_tests(state);
+        keys.retain(|key| prefixes.iter().any(|prefix| key.starts_with(prefix)));
+        keys.sort_unstable();
+        keys.dedup();
+        return Ok(keys);
+    }
+    Ok(keys)
+}
+
 pub(super) async fn list_admin_monitoring_namespaced_keys(
     state: &AdminAppState<'_>,
     pattern: &str,
@@ -159,71 +179,44 @@ async fn list_admin_monitoring_cache_affinity_records_matching(
     };
     let current_scheduler_affinity_epoch = state.as_ref().scheduler_affinity_epoch();
 
-    {
-        let patterns = affinity_keys
-            .map(|keys| {
-                keys.iter()
-                    .flat_map(|affinity_key| {
-                        [
-                            format!("cache_affinity:{affinity_key}:*"),
-                            format!("scheduler_affinity:{affinity_key}:*"),
-                            format!("scheduler_affinity:v2:{affinity_key}:*"),
-                        ]
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_else(|| {
-                vec![
-                    "cache_affinity:*".to_string(),
-                    "scheduler_affinity:*".to_string(),
-                ]
-            });
-
-        for pattern in patterns {
-            let keys = state
-                .runtime_state()
-                .scan_keys(&pattern, 200)
-                .await
-                .map_err(|err| {
-                    GatewayError::Internal(format!("runtime cache scan failed: {err}"))
-                })?;
-            if !keys.is_empty() {
-                let raw_keys = keys
-                    .iter()
-                    .map(|key| state.runtime_state().strip_namespace(key).to_string())
-                    .collect::<Vec<_>>();
-                let values = state
-                    .runtime_state()
-                    .kv_get_many(&raw_keys)
-                    .await
-                    .map_err(|err| {
-                        GatewayError::Internal(format!("runtime cache mget failed: {err}"))
-                    })?;
-                for (key, raw_value) in keys.into_iter().zip(values) {
-                    let Some(raw_value) = raw_value else {
-                        continue;
-                    };
-                    let record = if key.contains("scheduler_affinity:") {
-                        admin_monitoring_scheduler_affinity_record_from_raw(&key, &raw_value)
-                    } else {
-                        admin_monitoring_cache_affinity_record(&key, &raw_value)
-                    };
-                    let Some(record) = record else {
-                        continue;
-                    };
-                    if key.contains("scheduler_affinity:")
-                        && record
-                            .scheduler_affinity_epoch
-                            .is_some_and(|epoch| epoch != current_scheduler_affinity_epoch)
-                    {
-                        continue;
-                    }
-                    if affinity_keys.is_some_and(|keys| !keys.contains(&record.affinity_key)) {
-                        continue;
-                    }
-                    push_record(record);
-                }
+    // One scan covers both generations. Filter logical IDs before reading
+    // values, including v2 scheduler keys with their extra version segment.
+    let runtime = state.runtime_state();
+    let mut keys = runtime
+        .scan_key_prefixes(&["cache_affinity:", "scheduler_affinity:"], 512)
+        .await
+        .map_err(|err| GatewayError::Internal(format!("runtime cache scan failed: {err}")))?;
+    if let Some(ids) = affinity_keys {
+        keys.retain(|key| {
+            let mut parts = key.split(':');
+            let id = match (parts.next(), parts.next()) {
+                (Some("scheduler_affinity"), Some("v2")) => parts.next(),
+                (_, id) => id,
+            };
+            id.is_some_and(|id| ids.contains(id))
+        });
+    }
+    for batch in keys.chunks(256) {
+        let values = runtime
+            .kv_get_many(batch)
+            .await
+            .map_err(|err| GatewayError::Internal(format!("runtime cache mget failed: {err}")))?;
+        for (key, raw_value) in batch.iter().zip(values) {
+            let Some(raw_value) = raw_value else { continue };
+            let record = if key.starts_with("scheduler_affinity:") {
+                admin_monitoring_scheduler_affinity_record_from_raw(key, &raw_value)
+            } else {
+                admin_monitoring_cache_affinity_record(key, &raw_value)
+            };
+            let Some(record) = record else { continue };
+            if record
+                .scheduler_affinity_epoch
+                .is_some_and(|epoch| epoch != current_scheduler_affinity_epoch)
+                || affinity_keys.is_some_and(|ids| !ids.contains(&record.affinity_key))
+            {
+                continue;
             }
+            push_record(record);
         }
     }
 
@@ -263,29 +256,38 @@ async fn list_admin_monitoring_cache_affinity_records_matching(
 
 pub(super) async fn build_admin_monitoring_cache_snapshot(
     state: &AdminAppState<'_>,
+    known_total: Option<usize>,
 ) -> Result<AdminMonitoringCacheSnapshot, GatewayError> {
-    let ordering_config =
+    let now = chrono::Utc::now();
+    let (ordering, usage_summary, total_affinities) = tokio::try_join!(
         crate::dispatch::scheduler::config::read_system_default_routing_ordering_config(
-            state.app(),
-        )
-        .await?
-        .unwrap_or_default();
+            state.app()
+        ),
+        async {
+            if state.has_usage_data_reader() {
+                state
+                    .summarize_usage_cache_hit_summary(&UsageCacheHitSummaryQuery {
+                        created_from_unix_secs: (now - chrono::Duration::hours(24))
+                            .timestamp()
+                            .max(0) as u64,
+                        created_until_unix_secs: now.timestamp().max(0) as u64,
+                        user_id: None,
+                    })
+                    .await
+            } else {
+                Ok(Default::default())
+            }
+        },
+        async {
+            Ok(match known_total {
+                Some(count) => count,
+                None => count_admin_monitoring_cache_affinity_entries(state).await,
+            })
+        },
+    )?;
+    let ordering_config = ordering.unwrap_or_default();
     let scheduling_mode = ordering_config.scheduling_mode_str().to_string();
     let provider_priority_mode = ordering_config.priority_mode_str().to_string();
-
-    let now = chrono::Utc::now();
-    let usage_summary = if state.has_usage_data_reader() {
-        state
-            .summarize_usage_cache_hit_summary(&UsageCacheHitSummaryQuery {
-                created_from_unix_secs: (now - chrono::Duration::hours(24)).timestamp().max(0)
-                    as u64,
-                created_until_unix_secs: now.timestamp().max(0) as u64,
-                user_id: None,
-            })
-            .await?
-    } else {
-        Default::default()
-    };
     let cache_hits = usage_summary.cache_hit_requests as usize;
     let cache_misses = usage_summary
         .total_requests
@@ -295,7 +297,6 @@ pub(super) async fn build_admin_monitoring_cache_snapshot(
     } else {
         round_to(cache_hits as f64 / usage_summary.total_requests as f64, 4)
     };
-    let total_affinities = count_admin_monitoring_cache_affinity_entries(state).await;
     let storage_type = state.runtime_state().backend_kind().as_str();
     let scheduler_name = if scheduling_mode == "cache_affinity" {
         "cache_aware".to_string()

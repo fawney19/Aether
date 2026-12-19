@@ -449,16 +449,37 @@ impl PoolMemberScoreWriteRepository for InMemoryPoolMemberScoreRepository {
         Ok(updated)
     }
 
-    async fn delete_pool_member_scores_for_member(
+    async fn delete_pool_member_scores_for_members(
         &self,
-        identity: &PoolMemberIdentity,
+        identities: &[PoolMemberIdentity],
     ) -> Result<usize, DataLayerError> {
+        if identities.is_empty() {
+            return Ok(0);
+        }
+        let selected = identities
+            .iter()
+            .map(|id| {
+                (
+                    id.pool_kind.as_str(),
+                    id.pool_id.as_str(),
+                    id.member_kind.as_str(),
+                    id.member_id.as_str(),
+                )
+            })
+            .collect::<std::collections::HashSet<_>>();
         let mut guard = self
             .scores
             .write()
             .expect("pool member score repository lock");
         let before = guard.len();
-        guard.retain(|_, score| !Self::matches_identity(score, identity));
+        guard.retain(|_, score| {
+            !selected.contains(&(
+                score.pool_kind.as_str(),
+                score.pool_id.as_str(),
+                score.member_kind.as_str(),
+                score.member_id.as_str(),
+            ))
+        });
         Ok(before.saturating_sub(guard.len()))
     }
 }

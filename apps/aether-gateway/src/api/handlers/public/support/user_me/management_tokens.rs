@@ -1,3 +1,4 @@
+use crate::api::handlers::shared::console::Pagination;
 use axum::{
     body::Body,
     http,
@@ -443,6 +444,7 @@ pub(super) async fn handle_users_me_management_tokens_list(
             .map(|item| build_management_token_payload(&item.token, None))
             .collect::<Vec<_>>(),
         "total": page.total,
+        "pagination": Pagination::offset(page.total as u64, limit, skip),
         "skip": skip,
         "limit": limit,
         "quota": {

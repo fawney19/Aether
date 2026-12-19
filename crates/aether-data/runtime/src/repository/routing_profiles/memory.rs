@@ -20,6 +20,28 @@ pub struct InMemoryRoutingGroupRepository {
 }
 
 impl InMemoryRoutingGroupRepository {
+    fn clear_previous_default(
+        groups: &mut BTreeMap<String, StoredRoutingGroup>,
+        next: &StoredRoutingGroup,
+    ) -> Result<(), DataLayerError> {
+        if next.is_system_default {
+            for previous in groups
+                .values_mut()
+                .filter(|g| g.is_system_default && g.id != next.id)
+            {
+                apply_group_patch(
+                    previous,
+                    UpdateRoutingGroupRecord {
+                        is_system_default: Some(false),
+                        updated_at: next.updated_at,
+                        ..Default::default()
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn create_scoped_provider<T>(
         &self,
         selected_group_id: &str,
@@ -210,11 +232,7 @@ impl RoutingGroupWriteRepository for InMemoryRoutingGroupRepository {
     ) -> Result<StoredRoutingGroup, DataLayerError> {
         let group = StoredRoutingGroup::new(record)?;
         let mut groups = self.groups.write().expect("routing group repository lock");
-        if group.is_system_default {
-            for existing in groups.values_mut() {
-                existing.is_system_default = false;
-            }
-        }
+        Self::clear_previous_default(&mut groups, &group)?;
         groups.insert(group.id.clone(), group.clone());
         Ok(group)
     }
@@ -229,11 +247,7 @@ impl RoutingGroupWriteRepository for InMemoryRoutingGroupRepository {
             return Ok(None);
         };
         apply_group_patch(&mut group, patch)?;
-        if group.is_system_default {
-            for existing in groups.values_mut() {
-                existing.is_system_default = false;
-            }
-        }
+        Self::clear_previous_default(&mut groups, &group)?;
         groups.insert(id.to_string(), group.clone());
         Ok(Some(group))
     }
@@ -508,6 +522,87 @@ mod tests {
         assert!(default_binding_ids(&repository, "subject-2")
             .await
             .is_empty());
+    }
+
+    #[tokio::test]
+    async fn metadata_edits_and_default_changes_reject_stale_group_writes() {
+        let repo = InMemoryRoutingGroupRepository::default();
+        let mut previous = repo
+            .create_routing_group(group_record("first", true))
+            .await
+            .unwrap();
+        for mut edit in [
+            UpdateRoutingGroupRecord {
+                name: Some("renamed".into()),
+                ..Default::default()
+            },
+            UpdateRoutingGroupRecord {
+                description: Some(Some("test".into())),
+                ..Default::default()
+            },
+            UpdateRoutingGroupRecord {
+                description: Some(None),
+                ..Default::default()
+            },
+            UpdateRoutingGroupRecord {
+                enabled: Some(false),
+                ..Default::default()
+            },
+            UpdateRoutingGroupRecord {
+                sort_order: Some(2),
+                ..Default::default()
+            },
+            UpdateRoutingGroupRecord {
+                enabled: Some(true),
+                ..Default::default()
+            },
+        ] {
+            edit.expected_version = Some(previous.version);
+            let updated = repo
+                .update_routing_group("first", edit.clone())
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(updated.version, previous.version + 1);
+            assert!(matches!(repo.update_routing_group("first", edit).await,
+                Err(DataLayerError::InvalidInput(reason)) if reason == "routing_group_version_conflict"));
+            previous = updated;
+        }
+        let unchanged = repo
+            .update_routing_group(
+                "first",
+                UpdateRoutingGroupRecord {
+                    expected_version: Some(previous.version),
+                    name: Some(previous.name),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(unchanged.version, previous.version);
+        repo.create_routing_group(group_record("second", true))
+            .await
+            .unwrap();
+        let former = repo
+            .find_routing_group(RoutingGroupLookupKey::Id("first"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(!former.is_system_default);
+        assert_eq!(former.version, previous.version + 1);
+        assert!(repo
+            .update_routing_group(
+                "first",
+                UpdateRoutingGroupRecord {
+                    expected_version: Some(previous.version),
+                    is_system_default: Some(true),
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err());
+        assert_eq!(system_default_ids(&repo).await, vec!["second"]);
     }
 
     fn group_record(id: &str, is_system_default: bool) -> CreateRoutingGroupRecord {

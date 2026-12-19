@@ -15,7 +15,7 @@ use super::{
     HeaderValue, Json, Mutex, Request, Response, Router, StatusCode,
 };
 
-fn sample_video_task(
+pub(super) fn sample_video_task(
     id: &str,
     status: VideoTaskStatus,
     created_at_unix_ms: u64,

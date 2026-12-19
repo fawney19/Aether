@@ -393,6 +393,62 @@ impl GatewayDataState {
             .value)
     }
 
+    pub(crate) async fn system_config_snapshot(
+        &self,
+        keys: &[&str],
+    ) -> Result<serde_json::Map<String, serde_json::Value>, DataLayerError> {
+        if let Some(values) = &self.system_config_values {
+            let saved = values.read().expect("system config values lock");
+            return Ok(keys
+                .iter()
+                .filter_map(|&key| saved.get(key).map(|e| (key.to_owned(), e.value.clone())))
+                .collect());
+        }
+        match &self.backends {
+            Some(backends) => backends.system_config_snapshot(keys).await,
+            None => Ok(serde_json::Map::new()),
+        }
+    }
+
+    pub(crate) async fn compare_and_upsert_system_configs(
+        &self,
+        expected: &serde_json::Map<String, serde_json::Value>,
+        entries: &[StoredSystemConfigEntry],
+    ) -> Result<bool, DataLayerError> {
+        if let Some(values) = &self.system_config_values {
+            let mut saved = values.write().expect("system config values lock");
+            if entries
+                .iter()
+                .any(|entry| saved.get(&entry.key).map(|v| &v.value) != expected.get(&entry.key))
+            {
+                return Ok(false);
+            }
+            for mut entry in entries.iter().cloned() {
+                entry.description = saved
+                    .get(&entry.key)
+                    .and_then(|old| old.description.clone())
+                    .or(entry.description);
+                entry.updated_at_unix_secs = Some(current_system_config_updated_at_unix_secs());
+                saved.insert(entry.key.clone(), entry);
+            }
+        } else if let Some(backends) = &self.backends {
+            if !backends
+                .compare_and_upsert_system_configs(expected, entries)
+                .await?
+            {
+                return Ok(false);
+            }
+        } else {
+            return Err(DataLayerError::InvalidConfiguration(
+                "system config storage unavailable".into(),
+            ));
+        }
+        for entry in entries {
+            self.clear_cached_system_config_value(&entry.key);
+        }
+        Ok(true)
+    }
+
     pub(crate) async fn list_system_config_entries(
         &self,
     ) -> Result<Vec<StoredSystemConfigEntry>, DataLayerError> {

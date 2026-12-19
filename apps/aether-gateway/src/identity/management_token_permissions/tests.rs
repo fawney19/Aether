@@ -499,6 +499,7 @@ fn destructive_system_actions_require_system_admin_permission() {
         (http::Method::POST, "purge_stats"),
         (http::Method::PUT, "settings_set"),
         (http::Method::PUT, "config_set"),
+        (http::Method::PUT, "smtp_set"),
         (http::Method::PUT, "referral_settings_set"),
         (http::Method::DELETE, "config_delete"),
     ] {

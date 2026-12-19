@@ -672,8 +672,16 @@ async fn purge_postgres_non_admin_users(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     summary: &mut AdminSystemPurgeSummary,
 ) -> Result<(), DataLayerError> {
-    let non_admin_users = "SELECT id FROM public.users WHERE COALESCE(role::text, '') <> 'admin'";
-    let non_admin_keys = "SELECT id FROM public.api_keys WHERE user_id IN (SELECT id FROM public.users WHERE COALESCE(role::text, '') <> 'admin')";
+    // Use the same population in all child-table updates and the final
+    // delete. Concurrent role changes must abort the transaction, not leave
+    // a promoted account with a partially cleared history or session.
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        .execute(&mut **tx)
+        .await
+        .map_postgres_err()?;
+    let non_admin_users = "SELECT id FROM public.users WHERE role::text = 'user'";
+    let non_admin_keys =
+        format!("SELECT id FROM public.api_keys WHERE user_id IN ({non_admin_users})");
 
     pg_execute_if_table(
         tx,
@@ -818,23 +826,30 @@ WHERE user_id IN ({non_admin_users})
         summary,
     )
     .await?;
-    pg_delete_non_admin_api_key_rows(tx, "stats_daily_api_key", summary).await?;
-    for table in ADMIN_USER_SCOPED_TABLES {
-        pg_delete_non_admin_user_rows(tx, table, summary).await?;
-    }
     pg_execute_if_table(
         tx,
-        "api_keys",
-        "api_keys",
-        &format!("DELETE FROM public.api_keys WHERE user_id IN ({non_admin_users})"),
+        "stats_daily_api_key",
+        "stats_daily_api_key",
+        &format!("DELETE FROM public.stats_daily_api_key WHERE api_key_id IN ({non_admin_keys})"),
         summary,
     )
     .await?;
+    for table in ADMIN_USER_SCOPED_TABLES.iter().copied().chain(["api_keys"]) {
+        let table = checked_sql_identifier(table)?;
+        pg_execute_if_table(
+            tx,
+            table,
+            table,
+            &format!("DELETE FROM public.\"{table}\" WHERE user_id IN ({non_admin_users})"),
+            summary,
+        )
+        .await?;
+    }
     pg_execute_if_table(
         tx,
         "users",
         "users",
-        "DELETE FROM public.users WHERE COALESCE(role::text, '') <> 'admin'",
+        &format!("DELETE FROM public.users WHERE id IN ({non_admin_users})"),
         summary,
     )
     .await?;
@@ -953,48 +968,6 @@ async fn pg_delete_table(
         return Ok(());
     }
     let sql = format!("DELETE FROM public.\"{table}\"");
-    let rows = sqlx::query(&sql)
-        .execute(&mut **tx)
-        .await
-        .map_postgres_err()?
-        .rows_affected();
-    summary.add(table, rows);
-    Ok(())
-}
-
-async fn pg_delete_non_admin_user_rows(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    table: &str,
-    summary: &mut AdminSystemPurgeSummary,
-) -> Result<(), DataLayerError> {
-    let table = checked_sql_identifier(table)?;
-    if !pg_table_exists(tx, table).await? {
-        return Ok(());
-    }
-    let sql = format!(
-        "DELETE FROM public.\"{table}\" WHERE user_id IN (SELECT id FROM public.users WHERE COALESCE(role::text, '') <> 'admin')"
-    );
-    let rows = sqlx::query(&sql)
-        .execute(&mut **tx)
-        .await
-        .map_postgres_err()?
-        .rows_affected();
-    summary.add(table, rows);
-    Ok(())
-}
-
-async fn pg_delete_non_admin_api_key_rows(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    table: &str,
-    summary: &mut AdminSystemPurgeSummary,
-) -> Result<(), DataLayerError> {
-    let table = checked_sql_identifier(table)?;
-    if !pg_table_exists(tx, table).await? {
-        return Ok(());
-    }
-    let sql = format!(
-        "DELETE FROM public.\"{table}\" WHERE api_key_id IN (SELECT id FROM public.api_keys WHERE user_id IN (SELECT id FROM public.users WHERE COALESCE(role::text, '') <> 'admin'))"
-    );
     let rows = sqlx::query(&sql)
         .execute(&mut **tx)
         .await
@@ -1154,6 +1127,93 @@ impl PostgresBackend {
         purge_postgres_request_bodies_batch(&mut tx, batch_size, &mut summary).await?;
         tx.commit().await.map_postgres_err()?;
         Ok(summary)
+    }
+
+    pub async fn system_config_snapshot(
+        &self,
+        keys: &[&str],
+    ) -> Result<serde_json::Map<String, serde_json::Value>, DataLayerError> {
+        let rows = sqlx::query("SELECT key, value FROM system_configs WHERE key = ANY($1)")
+            .bind(keys)
+            .fetch_all(self.pool())
+            .await
+            .map_postgres_err()?;
+        rows.into_iter()
+            .map(|row| {
+                Ok((
+                    row.try_get("key").map_postgres_err()?,
+                    row.try_get("value").map_postgres_err()?,
+                ))
+            })
+            .collect()
+    }
+
+    /// Compare all keys and publish the batch together. Do not revive a removed
+    /// entry, or overwrite a key that another writer created during this save.
+    pub async fn compare_and_upsert_system_configs(
+        &self,
+        expected: &serde_json::Map<String, serde_json::Value>,
+        entries: &[StoredSystemConfigEntry],
+    ) -> Result<bool, DataLayerError> {
+        let keys: Vec<_> = entries.iter().map(|e| e.key.as_str()).collect();
+        let mut tx = self.pool().begin().await.map_postgres_err()?;
+        let rows = sqlx::query(
+            "SELECT key, value FROM system_configs WHERE key = ANY($1) ORDER BY key FOR UPDATE",
+        )
+        .bind(&keys)
+        .fetch_all(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        if rows.len() != expected.len() {
+            tx.rollback().await.map_postgres_err()?;
+            return Ok(false);
+        }
+        for row in rows {
+            let key: String = row.try_get("key").map_postgres_err()?;
+            let value: serde_json::Value = row.try_get("value").map_postgres_err()?;
+            if expected.get(&key) != Some(&value) {
+                tx.rollback().await.map_postgres_err()?;
+                return Ok(false);
+            }
+        }
+
+        // FOR UPDATE cannot lock absent rows. An insert racing us on a missing
+        // key must therefore cause a short write and roll back the entire batch.
+        let ids: Vec<_> = entries
+            .iter()
+            .map(|_| uuid::Uuid::new_v4().to_string())
+            .collect();
+        let values: Vec<_> = entries.iter().map(|e| e.value.to_string()).collect();
+        let descriptions: Vec<_> = entries.iter().map(|e| e.description.as_deref()).collect();
+        let existing: Vec<_> = expected.keys().map(String::as_str).collect();
+        let result = sqlx::query(
+            r#"
+            INSERT INTO system_configs (id, key, value, description, created_at, updated_at)
+            SELECT id, key, value::json, description, NOW(), NOW()
+            FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[])
+                AS settings(id, key, value, description)
+            ORDER BY key
+            ON CONFLICT (key) DO UPDATE SET
+                value = EXCLUDED.value,
+                description = COALESCE(system_configs.description, EXCLUDED.description),
+                updated_at = NOW()
+            WHERE system_configs.key = ANY($5)
+            "#,
+        )
+        .bind(ids)
+        .bind(keys)
+        .bind(values)
+        .bind(descriptions)
+        .bind(existing)
+        .execute(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        if result.rows_affected() != entries.len() as u64 {
+            tx.rollback().await.map_postgres_err()?;
+            return Ok(false);
+        }
+        tx.commit().await.map_postgres_err()?;
+        Ok(true)
     }
 
     pub async fn find_system_config_value(

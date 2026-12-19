@@ -2538,25 +2538,7 @@ WHERE id = $1
     }
 
     pub async fn delete_key(&self, key_id: &str) -> Result<bool, DataLayerError> {
-        if key_id.trim().is_empty() {
-            return Err(DataLayerError::InvalidInput(
-                "provider catalog key_id is empty".to_string(),
-            ));
-        }
-
-        let rows_affected = sqlx::query(
-            r#"
-DELETE FROM provider_api_keys
-WHERE id = $1
-"#,
-        )
-        .bind(key_id)
-        .execute(&self.pool)
-        .await
-        .map_postgres_err()?
-        .rows_affected();
-
-        Ok(rows_affected > 0)
+        ProviderCatalogWriteRepository::delete_key(self, key_id).await
     }
 
     pub async fn compare_and_delete_key_oauth_credential(
@@ -3096,6 +3078,23 @@ impl ProviderCatalogReadRepository for SqlxProviderCatalogReadRepository {
         Self::list_key_summaries_by_provider_ids(self, provider_ids).await
     }
 
+    async fn has_active_key_capability(&self, capability: &str) -> Result<bool, DataLayerError> {
+        sqlx::query_scalar(
+            r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM provider_api_keys k
+    JOIN providers p ON p.id = k.provider_id
+    WHERE k.is_active IS TRUE AND k.capabilities::jsonb -> $1::text = 'true'::jsonb
+)
+"#,
+        )
+        .bind(capability)
+        .fetch_one(&self.pool)
+        .await
+        .map_postgres_err()
+    }
+
     async fn active_key_routing_summaries(
         &self,
         provider_ids: &[String],
@@ -3381,8 +3380,35 @@ impl ProviderCatalogWriteRepository for SqlxProviderCatalogReadRepository {
         .await
     }
 
-    async fn delete_key(&self, key_id: &str) -> Result<bool, DataLayerError> {
-        Self::delete_key(self, key_id).await
+    async fn delete_keys(
+        &self,
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        if key_ids.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        // Lock overlapping batches in a stable order. RETURNING avoids loading
+        // key material, and identifies exactly which rows this caller removed.
+        let rows = sqlx::query_as::<_, (String, String)>(
+            r#"
+WITH selected AS (
+    SELECT id FROM provider_api_keys
+    WHERE id = ANY($1::text[]) AND ($2::text IS NULL OR provider_id = $2)
+    ORDER BY id FOR UPDATE
+)
+DELETE FROM provider_api_keys AS keys
+USING selected
+WHERE keys.id = selected.id
+RETURNING keys.id, keys.provider_id
+"#,
+        )
+        .bind(key_ids)
+        .bind(provider_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_postgres_err()?;
+        Ok(rows.into_iter().collect())
     }
 
     async fn compare_and_delete_key_oauth_credential(
@@ -4102,6 +4128,48 @@ mod tests {
         assert!(!super::runtime_metadata_namespace_matches(
             false, false, None, None,
         ));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires AETHER_TEST_DATABASE_URL; uses only temporary tables"]
+    async fn live_active_key_capability_matches_boolean_without_loading_catalog_rows() {
+        use super::ProviderCatalogReadRepository;
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            r#"
+CREATE TEMP TABLE providers (id text PRIMARY KEY);
+CREATE TEMP TABLE provider_api_keys (provider_id text, is_active boolean, capabilities json);
+INSERT INTO providers VALUES ('p');
+INSERT INTO provider_api_keys VALUES
+('p', true, NULL),
+('p', true, '{"gemini_files":"true"}'),
+('p', true, '{"gemini_files":false}'),
+('p', false, '{"gemini_files":true}'),
+('p', true, '{"other":true}'),
+('orphan', true, '{"gemini_files":true}');
+"#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let repo = SqlxProviderCatalogReadRepository::new(pool.clone());
+        assert!(!repo
+            .has_active_key_capability("gemini_files")
+            .await
+            .unwrap());
+        assert!(repo.has_active_key_capability("other").await.unwrap());
+        sqlx::query("UPDATE provider_api_keys SET is_active = TRUE WHERE NOT is_active")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(repo
+            .has_active_key_capability("gemini_files")
+            .await
+            .unwrap());
     }
 
     #[tokio::test]

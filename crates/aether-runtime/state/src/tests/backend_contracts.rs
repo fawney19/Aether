@@ -23,6 +23,30 @@ async fn runtime_backends_share_kv_score_and_queue_contracts() {
 }
 
 #[tokio::test]
+async fn runtime_backends_scan_multiple_literal_prefixes_without_duplicate_keys() {
+    async fn exercise(runtime: &RuntimeState) {
+        for key in ["model:id:b", "model:id:a", "user:1", "user:2", "other:3"] {
+            runtime.kv_set(key, "value", None).await.unwrap();
+        }
+        let keys = runtime
+            .scan_key_prefixes(&["model:", "model:id:", "user:1", "other:*"], 1)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["model:id:a", "model:id:b", "user:1"]);
+        assert!(runtime
+            .scan_key_prefixes(&[""], 1)
+            .await
+            .unwrap()
+            .is_empty());
+        assert!(runtime.scan_key_prefixes(&[], 1).await.unwrap().is_empty());
+    }
+    exercise(&RuntimeState::memory(MemoryRuntimeStateConfig::default())).await;
+    if let Some((_redis, runtime)) = redis_runtime_for_test("prefix-scan").await {
+        exercise(&runtime).await;
+    }
+}
+
+#[tokio::test]
 async fn runtime_backends_reject_invalid_shared_inputs() {
     let memory = RuntimeState::memory(MemoryRuntimeStateConfig::default());
     assert_invalid_shared_inputs(&memory).await;

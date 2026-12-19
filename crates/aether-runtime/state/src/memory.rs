@@ -519,41 +519,28 @@ impl MemoryRuntimeBackend {
     }
 
     pub(crate) async fn kv_scan(&self, pattern: &str) -> Vec<String> {
+        self.kv_scan_matching(|key| key_matches_pattern(key, pattern))
+            .await
+    }
+
+    pub(crate) async fn kv_scan_matching(&self, matches: impl Fn(&str) -> bool) -> Vec<String> {
         let now = Instant::now();
         let mut keys = BTreeSet::new();
         let mut kv = self.kv.lock().await;
         prune_kv(&mut kv, now);
-        keys.extend(
-            kv.keys()
-                .filter(|key| key_matches_pattern(key, pattern))
-                .cloned(),
-        );
+        keys.extend(kv.keys().filter(|key| matches(key)).cloned());
         drop(kv);
         let mut sets = self.sets.lock().await;
         prune_expiring_map(&mut sets, now);
-        keys.extend(
-            sets.keys()
-                .filter(|key| key_matches_pattern(key, pattern))
-                .cloned(),
-        );
+        keys.extend(sets.keys().filter(|key| matches(key)).cloned());
         drop(sets);
         let mut scores = self.scores.lock().await;
         prune_expiring_map(&mut scores, now);
-        keys.extend(
-            scores
-                .keys()
-                .filter(|key| key_matches_pattern(key, pattern))
-                .cloned(),
-        );
+        keys.extend(scores.keys().filter(|key| matches(key)).cloned());
         drop(scores);
         let mut queues = self.queues.lock().await;
         prune_expiring_map(&mut queues, now);
-        keys.extend(
-            queues
-                .keys()
-                .filter(|key| key_matches_pattern(key, pattern))
-                .cloned(),
-        );
+        keys.extend(queues.keys().filter(|key| matches(key)).cloned());
         keys.into_iter().collect()
     }
 

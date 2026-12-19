@@ -1,4 +1,5 @@
 use crate::api::handlers::admin::request::AdminAppState;
+use crate::api::handlers::shared::console::Pagination;
 use crate::providers::provider_key_auth::provider_key_effective_api_formats;
 use aether_data_contracts::repository::provider_catalog::{
     ProviderCatalogKeyListOrder, ProviderCatalogKeyListQuery,
@@ -83,6 +84,7 @@ pub(crate) async fn build_admin_provider_keys_page_payload(
         "total": total,
         "page": page,
         "page_size": page_size,
+        "pagination": Pagination::page(total as u64, page, page_size),
         "keys": items,
     }))
 }

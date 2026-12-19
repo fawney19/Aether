@@ -9,7 +9,8 @@ use aether_admin::provider::{
     models as admin_provider_models_pure, models_write as admin_provider_models_write_pure,
 };
 use aether_data_contracts::repository::global_models::{
-    AdminProviderModelListQuery, StoredAdminProviderModel, UpsertAdminProviderModelRecord,
+    AdminModelAssignment, AdminModelImport, AdminModelImportIds, ModelAssignmentOutcome,
+    StoredAdminProviderModel, UpsertAdminProviderModelRecord,
 };
 use axum::http;
 use serde_json::json;
@@ -92,20 +93,23 @@ impl<'a> AdminAppState<'a> {
         if target.is_empty() {
             return Ok(false);
         }
-        let models = self
-            .list_admin_provider_models(
-                &aether_data_contracts::repository::global_models::AdminProviderModelListQuery {
-                    provider_id: provider_id.to_string(),
-                    is_active: None,
-                    offset: 0,
-                    limit: 10_000,
-                },
-            )
+        let existing = self
+            .app
+            .provider_model_ids_by_name(provider_id, &[target.to_owned()])
             .await?;
-        Ok(models.into_iter().any(|model| {
-            model.provider_model_name == target
-                && exclude_model_id.is_none_or(|exclude| model.id != exclude)
-        }))
+        Ok(existing
+            .get(target)
+            .is_some_and(|id| Some(id.as_str()) != exclude_model_id))
+    }
+
+    pub(crate) async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<BTreeMap<String, String>, GatewayError> {
+        self.app
+            .provider_model_ids_by_name(provider_id, names)
+            .await
     }
 
     pub(crate) async fn resolve_admin_global_model_by_id_or_err(
@@ -147,25 +151,32 @@ impl<'a> AdminAppState<'a> {
         &self,
         provider_id: &str,
         payload: AdminProviderModelCreateRequest,
+        existing_names: Option<&BTreeMap<String, String>>,
     ) -> Result<UpsertAdminProviderModelRecord, String> {
         let provider_model_name =
             admin_provider_models_write_pure::normalize_required_trimmed_string(
                 &payload.provider_model_name,
                 "provider_model_name",
             )?;
-        if self
-            .admin_provider_model_name_exists(provider_id, &provider_model_name, None)
-            .await
-            .map_err(|_| admin_model_repository_error("check_provider_model_name"))?
-        {
+        let exists = match existing_names {
+            Some(ids) => ids.contains_key(&provider_model_name),
+            None => self
+                .admin_provider_model_name_exists(provider_id, &provider_model_name, None)
+                .await
+                .map_err(|_| admin_model_repository_error("check_provider_model_name"))?,
+        };
+        if exists {
             return Err(format!("模型 '{provider_model_name}' 已存在"));
         }
         let global_model_id = admin_provider_models_write_pure::normalize_required_trimmed_string(
             &payload.global_model_id,
             "global_model_id",
         )?;
-        self.resolve_admin_global_model_by_id_or_err(&global_model_id)
-            .await?;
+        // Bulk creation validates all referenced IDs in the write transaction.
+        if existing_names.is_none() {
+            self.resolve_admin_global_model_by_id_or_err(&global_model_id)
+                .await?;
+        }
         let price_per_request = admin_provider_models_write_pure::normalize_optional_price(
             payload.price_per_request,
             "price_per_request",
@@ -315,113 +326,79 @@ impl<'a> AdminAppState<'a> {
     ) -> Result<serde_json::Value, String> {
         let tiered_pricing = normalize_json_object(payload.tiered_pricing, "tiered_pricing")?;
 
-        let existing_models = self
-            .list_admin_provider_models(&AdminProviderModelListQuery {
-                provider_id: provider_id.to_string(),
-                is_active: None,
-                offset: 0,
-                limit: 10_000,
-            })
-            .await
-            .map_err(|_| admin_model_repository_error("list_provider_models_for_import"))?;
-        let mut existing_by_name = existing_models
-            .iter()
-            .map(|model| (model.provider_model_name.clone(), model.clone()))
-            .collect::<BTreeMap<_, _>>();
-
-        let mut success = Vec::new();
+        let mut valid_names = Vec::new();
+        let mut candidates = BTreeMap::new();
         let mut errors = Vec::new();
-
-        for model_id in payload.model_ids {
-            let trimmed = match admin_provider_models_write_pure::normalize_admin_import_model_id(
-                &model_id,
-            ) {
-                Ok(value) => value,
+        for raw in payload.model_ids {
+            match admin_provider_models_write_pure::normalize_admin_import_model_id(&raw) {
+                Ok(name) => {
+                    candidates
+                        .entry(name.clone())
+                        .or_insert_with(|| AdminModelImportIds {
+                            global_model_id: Uuid::new_v4().to_string(),
+                            provider_model_id: Uuid::new_v4().to_string(),
+                        });
+                    valid_names.push(name);
+                }
                 Err(detail) => {
-                    let raw = model_id.trim();
+                    let raw = raw.trim();
                     errors.push(json!({
                         "model_id": if raw.is_empty() { "<empty>" } else { raw },
                         "error": detail,
                     }));
-                    continue;
                 }
-            };
-
-            if let Some(existing) = existing_by_name.get(trimmed.as_str()) {
-                success.push(json!({
-                    "model_id": trimmed,
-                    "global_model_id": existing.global_model_id,
-                    "global_model_name": existing.global_model_name,
-                    "provider_model_id": existing.id,
-                    "created_global_model": false,
-                }));
-                continue;
             }
-
-            let mut created_global_model = false;
-            let global_model = if let Some(existing) = self
-                .get_admin_global_model_by_name(&trimmed)
-                .await
-                .map_err(|_| admin_model_repository_error("lookup_global_model_for_import"))?
-            {
-                existing
-            } else {
-                let created = self
-                    .create_admin_global_model(
-                        &admin_provider_models_write_pure::build_admin_import_global_model_record(
-                            Uuid::new_v4().to_string(),
-                            trimmed.to_string(),
-                            payload.price_per_request,
-                            tiered_pricing.clone(),
-                        )
-                        .map_err(|err| err.to_string())?,
-                    )
-                    .await
-                    .map_err(|_| admin_model_repository_error("create_global_model_for_import"))?;
-                let Some(created) = created else {
-                    errors.push(json!({"model_id": trimmed, "error": "Create GlobalModel failed"}));
-                    continue;
-                };
-                created_global_model = true;
-                created
+        }
+        let mut success = Vec::with_capacity(valid_names.len());
+        if !valid_names.is_empty() {
+            let request = AdminModelImport {
+                provider_id: provider_id.to_owned(),
+                candidates,
+                price_per_request: payload.price_per_request,
+                default_tiered_pricing: tiered_pricing.clone().unwrap_or_else(
+                    admin_provider_models_write_pure::default_admin_import_tiered_pricing,
+                ),
+                tiered_pricing,
             };
-
-            let record =
-                admin_provider_models_write_pure::build_admin_import_provider_model_record(
-                    Uuid::new_v4().to_string(),
-                    provider_id.to_string(),
-                    global_model.id.clone(),
-                    trimmed.to_string(),
-                    payload.price_per_request,
-                    tiered_pricing.clone(),
-                )?;
-
-            match self.create_admin_provider_model(&record).await {
-                Ok(Some(created)) => {
-                    existing_by_name.insert(trimmed.to_string(), created.clone());
-                    success.push(json!({
-                        "model_id": trimmed,
-                        "global_model_id": global_model.id,
-                        "global_model_name": global_model.name,
-                        "provider_model_id": created.id,
-                        "created_global_model": created_global_model,
-                    }));
-                }
-                Ok(None) => errors.push(json!({
-                    "model_id": trimmed,
-                    "error": "Create provider model failed",
-                })),
-                Err(_) => errors.push(json!({
-                    "model_id": trimmed,
-                    "error": admin_model_repository_error("create_provider_model_for_import"),
-                })),
+            request.validate().map_err(|err| err.to_string())?;
+            let imported = self
+                .app
+                .import_admin_models(&request)
+                .await
+                .map_err(|_| admin_model_repository_error("import_provider_models"))?;
+            // Preserve the original one-result-per-valid-input contract. Only
+            // the first occurrence can claim it created the global model.
+            let mut reported = BTreeSet::new();
+            for name in &valid_names {
+                let row = imported
+                    .get(name)
+                    .ok_or_else(|| admin_model_repository_error("import_result"))?;
+                success.push(json!({
+                    "model_id": name,
+                    "global_model_id": row.global_model_id,
+                    "global_model_name": row.global_model_name,
+                    "provider_model_id": row.provider_model_id,
+                    "created_global_model": row.created_global_model && reported.insert(name),
+                }));
             }
         }
 
         Ok(json!({
+            "batch": aether_admin::console::BatchSummary::new(success.len(), errors.len(), 0),
             "success": success,
             "errors": errors,
         }))
+    }
+
+    pub(crate) async fn assign_admin_provider_models(
+        &self,
+        assignments: &[AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<ModelAssignmentOutcome>, String> {
+        self.app
+            .assign_admin_provider_models(assignments, create_models)
+            .await
+            .map_err(|_| admin_model_repository_error("assign_provider_models"))
     }
 
     pub(crate) async fn build_admin_batch_assign_global_models_payload(
@@ -429,73 +406,40 @@ impl<'a> AdminAppState<'a> {
         provider_id: &str,
         global_model_ids: Vec<String>,
     ) -> Result<serde_json::Value, String> {
-        let existing_models = self
-            .list_admin_provider_models(&AdminProviderModelListQuery {
+        let mut seen = BTreeSet::new();
+        let assignments = global_model_ids
+            .iter()
+            .map(|id| id.trim())
+            .filter(|id| !id.is_empty() && seen.insert(*id))
+            .map(|id| AdminModelAssignment {
+                provider_model_id: Uuid::new_v4().to_string(),
                 provider_id: provider_id.to_string(),
-                is_active: None,
-                offset: 0,
-                limit: 10_000,
+                global_model_id: id.to_string(),
             })
-            .await
-            .map_err(|_| admin_model_repository_error("list_provider_models_for_assignment"))?;
-        let existing_global_model_ids = existing_models
-            .into_iter()
-            .map(|model| model.global_model_id)
-            .collect::<std::collections::BTreeSet<_>>();
-
+            .collect::<Vec<_>>();
+        let outcomes = self
+            .assign_admin_provider_models(&assignments, true)
+            .await?;
         let mut success = Vec::new();
         let mut errors = Vec::new();
-        for global_model_id in global_model_ids {
-            let global_model_id = global_model_id.trim().to_string();
-            if global_model_id.is_empty() {
-                continue;
-            }
-            let global_model = match self
-                .resolve_admin_global_model_by_id_or_err(&global_model_id)
-                .await
-            {
-                Ok(model) => model,
-                Err(detail) => {
-                    errors.push(json!({
-                        "global_model_id": global_model_id,
-                        "error": detail,
-                    }));
-                    continue;
-                }
-            };
-            if existing_global_model_ids.contains(&global_model.id) {
-                errors.push(json!({
-                    "global_model_id": global_model.id,
-                    "error": "Model already exists",
-                }));
-                continue;
-            }
-            let record =
-                admin_provider_models_write_pure::build_admin_batch_assign_provider_model_record(
-                    Uuid::new_v4().to_string(),
-                    provider_id.to_string(),
-                    global_model.id.clone(),
-                    global_model.name.clone(),
-                )?;
-            match self.create_admin_provider_model(&record).await {
-                Ok(Some(created)) => success.push(json!({
-                    "global_model_id": global_model.id,
-                    "global_model_name": global_model.name,
-                    "provider_model_id": created.id,
+        for (row, outcome) in assignments.into_iter().zip(outcomes) {
+            match admin_provider_models_write_pure::assigned_global_model_name(
+                &row.global_model_id,
+                outcome,
+            ) {
+                Ok(name) => success.push(json!({
+                    "global_model_id": row.global_model_id,
+                    "global_model_name": name,
+                    "provider_model_id": row.provider_model_id,
                 })),
-                Ok(None) => errors.push(json!({
-                    "global_model_id": global_model.id,
-                    "error": "Create provider model failed",
-                })),
-                Err(_) => errors.push(json!({
-                    "global_model_id": global_model.id,
-                    "error": admin_model_repository_error(
-                        "create_provider_model_for_assignment"
-                    ),
+                Err(error) => errors.push(json!({
+                    "global_model_id": row.global_model_id,
+                    "error": error,
                 })),
             }
         }
         Ok(json!({
+            "batch": aether_admin::console::BatchSummary::for_inputs(global_model_ids.len(), success.len(), errors.len()),
             "success": success,
             "errors": errors,
         }))
@@ -554,6 +498,18 @@ impl<'a> AdminAppState<'a> {
             .await
     }
 
+    pub(crate) async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<
+        Vec<aether_data_contracts::repository::global_models::StoredAdminProviderModel>,
+        GatewayError,
+    > {
+        self.app
+            .list_admin_provider_models_by_provider_ids(provider_ids)
+            .await
+    }
+
     pub(crate) async fn get_admin_provider_model(
         &self,
         provider_id: &str,
@@ -587,6 +543,16 @@ impl<'a> AdminAppState<'a> {
         self.app.get_admin_global_model_by_name(model_name).await
     }
 
+    pub(crate) async fn create_admin_provider_models(
+        &self,
+        records: &[UpsertAdminProviderModelRecord],
+    ) -> Result<
+        aether_data_contracts::repository::global_models::ProviderModelsCreation,
+        GatewayError,
+    > {
+        self.app.create_admin_provider_models(records).await
+    }
+
     pub(crate) async fn create_admin_provider_model(
         &self,
         record: &aether_data_contracts::repository::global_models::UpsertAdminProviderModelRecord,
@@ -607,6 +573,13 @@ impl<'a> AdminAppState<'a> {
         self.app.update_admin_provider_model(record).await
     }
 
+    pub(crate) async fn delete_admin_provider_models(
+        &self,
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, GatewayError> {
+        self.app.delete_admin_provider_models(model_providers).await
+    }
+
     pub(crate) async fn delete_admin_provider_model(
         &self,
         provider_id: &str,
@@ -625,6 +598,18 @@ impl<'a> AdminAppState<'a> {
         GatewayError,
     > {
         self.app.create_admin_global_model(record).await
+    }
+
+    pub(crate) async fn list_admin_global_model_options(
+        &self,
+        query: &aether_data_contracts::repository::global_models::AdminGlobalModelListQuery,
+    ) -> Result<
+        aether_data_contracts::repository::global_models::StoredAdminGlobalModelPage<
+            aether_data_contracts::repository::global_models::StoredAdminGlobalModelOption,
+        >,
+        GatewayError,
+    > {
+        self.app.list_admin_global_model_options(query).await
     }
 
     pub(crate) async fn list_admin_global_models(
@@ -657,6 +642,13 @@ impl<'a> AdminAppState<'a> {
         GatewayError,
     > {
         self.app.update_admin_global_model(record).await
+    }
+
+    pub(crate) async fn delete_admin_global_models(
+        &self,
+        ids: &[String],
+    ) -> Result<Vec<String>, GatewayError> {
+        self.app.delete_admin_global_models(ids).await
     }
 
     pub(crate) async fn delete_admin_global_model(

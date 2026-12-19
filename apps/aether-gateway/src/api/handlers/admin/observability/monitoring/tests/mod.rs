@@ -26,6 +26,7 @@ use aether_data_runtime::repository::users::{
 };
 
 mod basics;
+mod cache_pages;
 
 pub(super) async fn local_monitoring_response(
     state: &AppState,

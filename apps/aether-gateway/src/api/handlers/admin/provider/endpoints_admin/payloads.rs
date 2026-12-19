@@ -47,6 +47,10 @@ fn default_admin_endpoint_max_retries() -> i32 {
     2
 }
 
+fn default_admin_endpoint_active() -> bool {
+    true
+}
+
 #[derive(Debug, Deserialize)]
 pub(crate) struct AdminProviderEndpointCreateRequest {
     pub(crate) provider_id: String,
@@ -61,6 +65,8 @@ pub(crate) struct AdminProviderEndpointCreateRequest {
     pub(crate) body_rules: Option<serde_json::Value>,
     #[serde(default = "default_admin_endpoint_max_retries")]
     pub(crate) max_retries: i32,
+    #[serde(default = "default_admin_endpoint_active")]
+    pub(crate) is_active: bool,
     #[serde(default)]
     pub(crate) config: Option<serde_json::Value>,
     #[serde(default)]
@@ -79,6 +85,7 @@ impl AdminProviderEndpointCreateRequest {
             header_rules: None,
             body_rules: None,
             max_retries: default_admin_endpoint_max_retries(),
+            is_active: default_admin_endpoint_active(),
             config: None,
             proxy: None,
             format_acceptance_config: None,

@@ -27,6 +27,12 @@ pub(crate) fn host_base_url() -> Result<url::Url, GatewayError> {
         .ok_or_else(|| GatewayError::Internal("Provider plugin host is not configured".into()))
 }
 
+/// This describes local configuration only. Never contact the plugin host
+/// while building the console's login response.
+pub(crate) fn host_configured() -> bool {
+    host_base_url().is_ok() && host_token().is_ok()
+}
+
 pub(crate) fn host_token() -> Result<String, GatewayError> {
     #[cfg(test)]
     if let Some((_, token)) = TEST_HOST.with_borrow(Clone::clone) {

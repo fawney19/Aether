@@ -3,8 +3,6 @@ use std::collections::BTreeMap;
 
 pub(super) use aether_admin::provider::ops::ProviderOpsCheckinOutcome as AdminProviderOpsCheckinOutcome;
 
-pub(super) const ADMIN_PROVIDER_OPS_CONNECT_RUST_ONLY_MESSAGE: &str =
-    "Provider 连接仅支持 Rust execution runtime";
 pub(super) const ADMIN_PROVIDER_OPS_ACTION_RUST_ONLY_MESSAGE: &str =
     "Provider 操作仅支持 Rust execution runtime";
 pub(super) const ADMIN_PROVIDER_OPS_VERIFY_RUST_ONLY_MESSAGE: &str =
@@ -50,12 +48,6 @@ pub(super) struct AdminProviderOpsQuotaAlertConfigRequest {
     pub(crate) threshold_amount: Option<f64>,
     #[serde(default)]
     pub(crate) fetch_interval_seconds: Option<u64>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct AdminProviderOpsConnectRequest {
-    #[serde(default)]
-    pub(crate) credentials: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]

@@ -8,8 +8,8 @@ use aether_data_contracts::repository::users::{
     LdapAuthUserProvisioningOutcome, ResolveOAuthLinkedUserOutcome, StoredUserAuthRecord,
     StoredUserExportRow, StoredUserGroup, StoredUserGroupMember, StoredUserGroupMembership,
     StoredUserOAuthLinkSummary, StoredUserPreferenceRecord, StoredUserSessionRecord,
-    StoredUserSummary, UpsertUserGroupRecord, UserExportListQuery, UserExportSortBy,
-    UserExportSummary, UserReadRepository, LAST_ACTIVE_ADMIN_DELETE_DENIED,
+    StoredUserSummary, UpsertUserGroupRecord, UserAuthSession, UserExportListQuery,
+    UserExportSortBy, UserExportSummary, UserReadRepository, LAST_ACTIVE_ADMIN_DELETE_DENIED,
     LAST_ACTIVE_ADMIN_UPDATE_DENIED,
 };
 use aether_data_contracts::DataLayerError;
@@ -609,6 +609,27 @@ LEFT JOIN providers p
   ON p.id = upserted.default_provider_id
 "#;
 
+// Both credentials and revocation state come from the same database snapshot.
+// The ownership condition belongs in the JOIN, keeping a user visible when
+// their requested session is missing or belongs to another account.
+const FIND_USER_AUTH_SESSION_SQL: &str = r#"
+SELECT
+  u.id, u.email, u.email_verified, u.username, u.password_hash,
+  u.role::text AS role, u.auth_source::text AS auth_source,
+  u.allowed_providers, u.allowed_providers_mode,
+  u.allowed_api_formats, u.allowed_api_formats_mode,
+  u.allowed_models, u.allowed_models_mode, u.is_active, u.is_deleted,
+  u.security_version, u.created_at, u.last_login_at,
+  s.id AS session_id, s.user_id, s.security_version AS session_security_version,
+  s.client_device_id, s.device_label, s.refresh_token_hash, s.prev_refresh_token_hash,
+  s.rotated_at, s.last_seen_at, s.expires_at, s.revoked_at, s.revoke_reason,
+  s.ip_address, s.user_agent, s.created_at AS session_created_at, s.updated_at
+FROM users u
+LEFT JOIN user_sessions s ON s.user_id = u.id AND s.id = $2
+WHERE u.id = $1
+LIMIT 1
+"#;
+
 const FIND_USER_SESSION_SQL: &str = r#"
 SELECT
   id, user_id, security_version, client_device_id, device_label, refresh_token_hash,
@@ -1045,7 +1066,8 @@ WHERE id = $1
         let mut tx = self.pool.begin().await.map_postgres_err()?;
         // Serialize membership replacement with the per-user CAS path by locking all affected
         // users in deterministic order before deleting or inserting membership rows.
-        let mut locked_user_ids = normalized_ids(user_ids);
+        let requested = normalized_ids(user_ids);
+        let mut locked_user_ids = requested.clone();
         let existing_user_ids = sqlx::query_scalar::<_, String>(
             "SELECT user_id FROM user_group_members WHERE group_id = $1 ORDER BY user_id",
         )
@@ -1068,12 +1090,14 @@ WHERE id = $1
             .execute(&mut *tx)
             .await
             .map_postgres_err()?;
-        for user_id in normalized_ids(user_ids) {
+        if !requested.is_empty() {
             sqlx::query(
-                "INSERT INTO user_group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT (group_id, user_id) DO NOTHING",
+                r#"INSERT INTO user_group_members (group_id, user_id)
+                   SELECT $1, id FROM unnest($2::text[]) AS requested(id)
+                   ON CONFLICT (group_id, user_id) DO NOTHING"#,
             )
             .bind(group_id)
-            .bind(user_id)
+            .bind(&requested)
             .execute(&mut *tx)
             .await
             .map_postgres_err()?;
@@ -1146,21 +1170,7 @@ WHERE user_group_members.user_id IN (
             tx.rollback().await.map_postgres_err()?;
             return Ok(Vec::new());
         }
-        sqlx::query("DELETE FROM user_group_members WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
-        for group_id in normalized_ids(group_ids) {
-            sqlx::query(
-                "INSERT INTO user_group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT (group_id, user_id) DO NOTHING",
-            )
-            .bind(group_id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
-        }
+        write_user_groups(&mut tx, user_id, &normalized_ids(group_ids)).await?;
         tx.commit().await.map_postgres_err()?;
         self.list_user_groups_for_user(user_id).await
     }
@@ -1207,23 +1217,45 @@ WHERE user_group_members.user_id IN (
                 return Ok(false);
             }
         }
-        sqlx::query("DELETE FROM user_group_members WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
-        for group_id in restored {
-            sqlx::query(
-                "INSERT INTO user_group_members (group_id, user_id) VALUES ($1, $2) ON CONFLICT (group_id, user_id) DO NOTHING",
-            )
-            .bind(group_id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await
-            .map_postgres_err()?;
-        }
+        write_user_groups(&mut tx, user_id, &restored).await?;
         tx.commit().await.map_postgres_err()?;
         Ok(true)
+    }
+
+    pub async fn assign_ungrouped_users(&self, group_id: &str) -> Result<u64, DataLayerError> {
+        let mut tx = self.pool.begin().await.map_postgres_err()?;
+        // Use the same lock order as membership replacement. A competing
+        // assignment can commit while we wait for a user lock, so recheck
+        // membership in a new READ COMMITTED statement after taking the locks.
+        let users = sqlx::query_scalar::<_, String>(
+            r#"SELECT u.id FROM users u
+               WHERE u.is_deleted IS FALSE AND u.role::text <> 'admin'
+                 AND NOT EXISTS (SELECT 1 FROM user_group_members m WHERE m.user_id = u.id)
+               ORDER BY u.id FOR UPDATE OF u"#,
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        let added = if users.is_empty() {
+            0
+        } else {
+            sqlx::query(
+                r#"INSERT INTO user_group_members (group_id, user_id)
+                   SELECT $1, candidate.id FROM unnest($2::text[]) AS candidate(id)
+                   WHERE NOT EXISTS (
+                       SELECT 1 FROM user_group_members m WHERE m.user_id = candidate.id
+                   )
+                   ON CONFLICT (group_id, user_id) DO NOTHING"#,
+            )
+            .bind(group_id)
+            .bind(&users)
+            .execute(&mut *tx)
+            .await
+            .map_postgres_err()?
+            .rows_affected()
+        };
+        tx.commit().await.map_postgres_err()?;
+        Ok(added)
     }
 
     pub async fn add_user_to_group(
@@ -3234,8 +3266,17 @@ fn map_user_preference_row(
 fn map_user_session_row(
     row: &sqlx::postgres::PgRow,
 ) -> Result<StoredUserSessionRecord, DataLayerError> {
+    map_session_fields(row, "id", "created_at", "security_version")
+}
+
+fn map_session_fields(
+    row: &sqlx::postgres::PgRow,
+    id: &str,
+    created_at: &str,
+    security_version: &str,
+) -> Result<StoredUserSessionRecord, DataLayerError> {
     StoredUserSessionRecord::new(
-        row.try_get("id").map_postgres_err()?,
+        row.try_get(id).map_postgres_err()?,
         row.try_get("user_id").map_postgres_err()?,
         row.try_get("client_device_id").map_postgres_err()?,
         row.try_get("device_label").map_postgres_err()?,
@@ -3248,11 +3289,11 @@ fn map_user_session_row(
         row.try_get("revoke_reason").map_postgres_err()?,
         row.try_get("ip_address").map_postgres_err()?,
         row.try_get("user_agent").map_postgres_err()?,
-        row.try_get("created_at").map_postgres_err()?,
+        row.try_get(created_at).map_postgres_err()?,
         row.try_get("updated_at").map_postgres_err()?,
     )
     .and_then(|record| {
-        record.with_security_version(row.try_get("security_version").map_postgres_err()?)
+        record.with_security_version(row.try_get(security_version).map_postgres_err()?)
     })
 }
 
@@ -3261,6 +3302,32 @@ fn normalize_optional_json_value(value: Option<serde_json::Value>) -> Option<ser
         Some(serde_json::Value::Null) | None => None,
         Some(value) => Some(value),
     }
+}
+
+// The caller holds the user row lock and passes normalized group IDs.
+async fn write_user_groups(
+    tx: &mut sqlx::PgConnection,
+    user_id: &str,
+    group_ids: &[String],
+) -> Result<(), DataLayerError> {
+    sqlx::query("DELETE FROM user_group_members WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_postgres_err()?;
+    if !group_ids.is_empty() {
+        sqlx::query(
+            r#"INSERT INTO user_group_members (group_id, user_id)
+               SELECT id, $1 FROM unnest($2::text[]) AS requested(id)
+               ON CONFLICT (group_id, user_id) DO NOTHING"#,
+        )
+        .bind(user_id)
+        .bind(group_ids)
+        .execute(&mut *tx)
+        .await
+        .map_postgres_err()?;
+    }
+    Ok(())
 }
 
 fn normalized_ids(values: &[String]) -> Vec<String> {
@@ -3605,6 +3672,10 @@ impl UserReadRepository for SqlxUserReadRepository {
             .await
     }
 
+    async fn assign_ungrouped_users(&self, group_id: &str) -> Result<u64, DataLayerError> {
+        self.assign_ungrouped_users(group_id).await
+    }
+
     async fn add_user_to_group(
         &self,
         group_id: &str,
@@ -3618,6 +3689,38 @@ impl UserReadRepository for SqlxUserReadRepository {
         user_id: &str,
     ) -> Result<Option<StoredUserAuthRecord>, DataLayerError> {
         self.find_user_auth_by_id(user_id).await
+    }
+
+    async fn find_user_auth_session(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<Option<UserAuthSession>, DataLayerError> {
+        let Some(row) = sqlx::query(FIND_USER_AUTH_SESSION_SQL)
+            .bind(user_id)
+            .bind(session_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_postgres_err()?
+        else {
+            return Ok(None);
+        };
+        let user = map_user_auth_row(&row)?;
+        let session = if row
+            .try_get::<Option<&str>, _>("session_id")
+            .map_postgres_err()?
+            .is_some()
+        {
+            Some(map_session_fields(
+                &row,
+                "session_id",
+                "session_created_at",
+                "session_security_version",
+            )?)
+        } else {
+            None
+        };
+        Ok(Some(UserAuthSession { user, session }))
     }
 
     async fn list_user_auth_by_ids(
@@ -4256,6 +4359,135 @@ FOR UPDATE OF users, user_sessions
     ) -> Result<u64, DataLayerError> {
         self.count_active_local_admin_users_with_valid_password()
             .await
+    }
+}
+
+#[cfg(test)]
+mod auth_session_tests {
+    use super::{SqlxUserReadRepository, UserReadRepository};
+
+    #[tokio::test]
+    #[ignore = "requires AETHER_TEST_DATABASE_URL and PostgreSQL migrations"]
+    async fn live_auth_session_joins_only_the_requested_account_and_preserves_versions() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        sqlx::raw_sql(r#"
+            CREATE TEMP TABLE users (LIKE public.users INCLUDING DEFAULTS);
+            CREATE TEMP TABLE user_sessions (LIKE public.user_sessions INCLUDING DEFAULTS);
+            INSERT INTO users (id, username, email_verified, security_version, created_at)
+                VALUES ('alice', 'alice', false, 3, '2025-01-01'),
+                       ('bob', 'bob', true, 4, '2025-01-02');
+            INSERT INTO user_sessions
+                (id, user_id, client_device_id, refresh_token_hash, security_version, expires_at, created_at)
+                VALUES ('a-session', 'alice', 'device-a', 'placeholder', 2, NOW() + INTERVAL '1 day', '2025-03-01');
+        "#).execute(&pool).await.unwrap();
+        let repo = SqlxUserReadRepository::new(pool);
+        let row = repo
+            .find_user_auth_session("alice", "a-session")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(row.user == repo.find_user_auth_by_id("alice").await.unwrap().unwrap());
+        assert!(row.session == repo.find_user_session("alice", "a-session").await.unwrap());
+        let session = row.session.unwrap();
+        assert_eq!(row.user.security_version, 3);
+        assert_eq!(session.security_version, 2);
+        assert_ne!(row.user.created_at, session.created_at);
+        assert!(repo
+            .find_user_auth_session("bob", "a-session")
+            .await
+            .unwrap()
+            .unwrap()
+            .session
+            .is_none());
+        assert!(repo
+            .find_user_auth_session("missing", "a-session")
+            .await
+            .unwrap()
+            .is_none());
+    }
+}
+
+#[cfg(test)]
+mod group_membership_tests {
+    use super::SqlxUserReadRepository;
+
+    #[tokio::test]
+    #[ignore = "requires AETHER_TEST_DATABASE_URL and PostgreSQL migrations"]
+    async fn live_group_membership_backfill_preserves_existing_members_and_batch_updates() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("AETHER_TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        crate::run_migrations(&pool).await.unwrap();
+        sqlx::raw_sql(
+            r#"
+            CREATE TEMP TABLE users (LIKE public.users INCLUDING DEFAULTS);
+            CREATE TEMP TABLE user_groups (LIKE public.user_groups INCLUDING DEFAULTS);
+            CREATE TEMP TABLE user_group_members
+                (LIKE public.user_group_members INCLUDING DEFAULTS INCLUDING INDEXES);
+            INSERT INTO users (id, username, email_verified, role, is_deleted)
+                VALUES ('u1', 'alice', false, 'user', false),
+                       ('u2', 'bob', true, 'user', false),
+                       ('u3', 'carol', true, 'user', false),
+                       ('u4', 'dan', true, 'admin', false),
+                       ('u5', 'eric', true, 'user', true);
+            INSERT INTO user_groups (id, name, normalized_name)
+                VALUES ('g1', 'First', 'first'), ('g2', 'Second', 'second');
+            INSERT INTO user_group_members (group_id, user_id) VALUES ('g1', 'u1');
+        "#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let repo = SqlxUserReadRepository::new(pool);
+        assert_eq!(repo.assign_ungrouped_users("g2").await.unwrap(), 2);
+        assert_eq!(repo.assign_ungrouped_users("g2").await.unwrap(), 0);
+        let ids = |members: Vec<super::StoredUserGroupMember>| {
+            members
+                .into_iter()
+                .map(|row| row.user_id)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        assert_eq!(
+            ids(repo.list_user_group_members("g2").await.unwrap()),
+            ["u2".to_string(), "u3".to_string()].into()
+        );
+        let members = repo
+            .replace_user_group_members("g1", &["u1".into(), "u3".into(), "u1".into()])
+            .await
+            .unwrap();
+        assert_eq!(ids(members), ["u1".to_string(), "u3".to_string()].into());
+        let both = ["g1".to_string(), "g2".to_string()];
+        assert_eq!(
+            repo.replace_user_groups_for_user("u2", &both)
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+        assert!(!repo
+            .restore_user_groups_if_matches("u2", &[], &both)
+            .await
+            .unwrap());
+        assert!(repo
+            .restore_user_groups_if_matches("u2", &both, &["g2".into()])
+            .await
+            .unwrap());
+        assert_eq!(
+            repo.list_user_groups_for_user("u2").await.unwrap()[0].id,
+            "g2"
+        );
+        assert!(repo
+            .replace_user_group_members("g1", &[])
+            .await
+            .unwrap()
+            .is_empty());
     }
 }
 

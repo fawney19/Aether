@@ -85,6 +85,7 @@ pub fn build_admin_monitoring_audit_logs_payload_response(
             "offset": offset,
             "count": count,
         },
+        "pagination": crate::console::Pagination::offset(total as u64, limit, offset),
         "filters": {
             "username": username,
             "event_type": event_type,

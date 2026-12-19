@@ -616,13 +616,14 @@ impl<'a> AdminAppState<'a> {
                     .ok()
                     .map(|duration| duration.as_secs())
                     .unwrap_or(0);
-                let mut record = invalid!(
+                let record = invalid!(
                     admin_provider_endpoints_pure::build_admin_provider_endpoint_record(
                         Uuid::new_v4().to_string(),
                         provider.id.clone(),
                         normalized_signature.to_string(),
                         api_family.to_string(),
                         endpoint_kind.to_string(),
+                        imported_endpoint.is_active,
                         invalid!(normalize_admin_base_url(&imported_endpoint.base_url)),
                         imported_endpoint.custom_path.clone(),
                         prepare_imported_secret_safe_header_rules(
@@ -654,9 +655,8 @@ impl<'a> AdminAppState<'a> {
                         ),
                         now_unix_secs,
                     )
-                );
-                record = record.with_health_score(1.0);
-                record.is_active = imported_endpoint.is_active;
+                )
+                .with_health_score(1.0);
                 let Some(created) = self.create_provider_catalog_endpoint(&record).await? else {
                     return Ok(Err(invalid_request(format!(
                         "创建 Endpoint '{normalized_api_format}' 失败"

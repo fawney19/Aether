@@ -3,6 +3,7 @@ use super::super::{
     parse_admin_pool_page, parse_admin_pool_page_size,
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::query_param_value;
 use crate::GatewayError;
 use aether_admin::provider::redaction::admin_provider_metadata_bucket_safe_json;
@@ -69,7 +70,7 @@ pub(in super::super) async fn build_admin_pool_scores_response(
         }
     };
 
-    let scores = state
+    let mut scores = state
         .app()
         .data
         .list_pool_member_scores(&ListPoolMemberScoresQuery {
@@ -81,11 +82,13 @@ pub(in super::super) async fn build_admin_pool_scores_response(
             hard_states,
             probe_statuses,
             offset,
-            limit: page_size,
+            limit: page_size + 1,
         })
         .await
         .map_err(|err| GatewayError::Internal(format!("{err:?}")))?;
 
+    let has_more = scores.len() > page_size;
+    scores.truncate(page_size);
     let key_ids = scores
         .iter()
         .map(|score| score.member_id.clone())
@@ -146,6 +149,7 @@ pub(in super::super) async fn build_admin_pool_scores_response(
         "provider_id": provider_id,
         "page": page,
         "page_size": page_size,
+        "pagination": Pagination::window(page_size, offset, has_more),
         "filters": {
             "api_format": serde_json::Value::Null,
             "model_id": serde_json::Value::Null,

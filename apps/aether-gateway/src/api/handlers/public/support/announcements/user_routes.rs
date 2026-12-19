@@ -1,3 +1,4 @@
+use crate::api::handlers::shared::console::Pagination;
 use aether_data_runtime::repository::announcements::UserAnnouncementListQuery;
 use axum::{
     body::Body,
@@ -90,12 +91,13 @@ pub(super) async fn announcement_list(
         })
         .collect::<Vec<_>>();
     Json(json!({
-    "items": items,
-    "total": page.total,
-    "unread_count": page.unread_count,
-    "limit": query.limit,
-    "offset": query.offset,
-        }))
+        "items": items,
+        "total": page.total,
+        "unread_count": page.unread_count,
+        "limit": query.limit,
+        "offset": query.offset,
+        "pagination": Pagination::offset(page.total, query.limit, query.offset),
+    }))
     .into_response()
 }
 
@@ -165,8 +167,8 @@ pub(crate) async fn maybe_build_local_announcement_user_response(
                         | "/api/announcements/users/me/required-unread/"
                 ) =>
         {
-            let items = match state
-                .list_required_unread_active_announcements(&auth.user.id, now_unix_secs, 20)
+            let status = match state
+                .unread_announcement_status(&auth.user.id, now_unix_secs, 20)
                 .await
             {
                 Ok(value) => value,
@@ -176,17 +178,22 @@ pub(crate) async fn maybe_build_local_announcement_user_response(
                     ))
                 }
             };
-            let payload_items = items
+            let payload_items = status
+                .required
                 .iter()
                 .map(build_public_announcement_payload)
                 .collect::<Vec<_>>();
-            Some(
-                Json(json!({
-                    "items": payload_items,
-                    "total": payload_items.len(),
-                }))
-                .into_response(),
+            let mut payload = json!({ "items": payload_items, "total": payload_items.len() });
+            if crate::api::handlers::shared::query_param_value(
+                request_context.request_query_string.as_deref(),
+                "include_count",
             )
+            .as_deref()
+                == Some("true")
+            {
+                payload["unread_count"] = json!(status.unread_count);
+            }
+            Some(Json(payload).into_response())
         }
         Some("read_all")
             if request_context.request_method == http::Method::POST
@@ -195,10 +202,13 @@ pub(crate) async fn maybe_build_local_announcement_user_response(
                     "/api/announcements/read-all" | "/api/announcements/read-all/"
                 ) =>
         {
-            if let Err(response) =
-                mark_all_announcements_read(state, &auth.user.id, now_unix_secs).await
+            if let Err(err) = state
+                .mark_active_announcements_read(&auth.user.id, now_unix_secs)
+                .await
             {
-                return Some(response);
+                return Some(announcements_internal_error_response(
+                    announcements_internal_detail(err),
+                ));
             }
             Some(Json(json!({ "message": "已全部标记为已读" })).into_response())
         }
@@ -239,48 +249,5 @@ pub(crate) async fn maybe_build_local_announcement_user_response(
             Some(Json(json!({ "message": "公告已标记为已读" })).into_response())
         }
         _ => Some(build_unhandled_public_support_response(request_context)),
-    }
-}
-
-async fn mark_all_announcements_read(
-    state: &AppState,
-    user_id: &str,
-    now_unix_secs: u64,
-) -> Result<(), Response<Body>> {
-    let mut offset = 0usize;
-    const PAGE_SIZE: usize = 200;
-
-    loop {
-        let page = state
-            .list_announcements(
-                &aether_data_runtime::repository::announcements::AnnouncementListQuery {
-                    active_only: true,
-                    offset,
-                    limit: PAGE_SIZE,
-                    now_unix_secs: Some(now_unix_secs),
-                },
-            )
-            .await
-            .map_err(|err| {
-                announcements_internal_error_response(announcements_internal_detail(err))
-            })?;
-
-        if page.items.is_empty() {
-            return Ok(());
-        }
-
-        for announcement in &page.items {
-            state
-                .mark_announcement_as_read(user_id, &announcement.id, now_unix_secs)
-                .await
-                .map_err(|err| {
-                    announcements_internal_error_response(announcements_internal_detail(err))
-                })?;
-        }
-
-        offset += page.items.len();
-        if offset >= page.total as usize {
-            return Ok(());
-        }
     }
 }

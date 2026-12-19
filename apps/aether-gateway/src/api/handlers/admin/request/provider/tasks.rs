@@ -609,6 +609,7 @@ impl<'a> AdminAppState<'a> {
                 .into_response());
         };
 
+        let submitted = payload.key_ids.len();
         let plan = match admin_provider_pool_pure::build_admin_pool_batch_action_plan(payload) {
             Ok(plan) => plan,
             Err(detail) => {
@@ -620,39 +621,32 @@ impl<'a> AdminAppState<'a> {
             }
         };
 
+        if plan.action == AdminPoolBatchActionKind::Delete {
+            let deleted = self
+                .delete_provider_catalog_keys(&plan.key_ids, Some(&provider.id))
+                .await?;
+            for key_id in &deleted {
+                self.clear_admin_provider_pool_cooldown(&provider.id, key_id)
+                    .await;
+                self.reset_admin_provider_pool_cost(&provider.id, key_id)
+                    .await;
+            }
+            return Ok(Json(
+                admin_provider_pool_pure::build_admin_pool_batch_action_result_payload(
+                    submitted,
+                    deleted.len(),
+                    plan.action_label,
+                ),
+            )
+            .into_response());
+        }
+
         let keys = self
             .read_provider_catalog_keys_by_ids(&plan.key_ids)
             .await?
             .into_iter()
             .filter(|key| key.provider_id == provider.id)
             .collect::<Vec<_>>();
-
-        if plan.action == AdminPoolBatchActionKind::Delete {
-            let deleted_key_ids = keys.iter().map(|key| key.id.clone()).collect::<Vec<_>>();
-            for key in &keys {
-                self.clear_admin_provider_pool_cooldown(&provider.id, &key.id)
-                    .await;
-                self.reset_admin_provider_pool_cost(&provider.id, &key.id)
-                    .await;
-            }
-
-            let mut affected = 0usize;
-            for key_id in &deleted_key_ids {
-                if self.delete_provider_catalog_key(key_id).await? {
-                    affected = affected.saturating_add(1);
-                }
-            }
-            self.cleanup_deleted_provider_catalog_refs(&provider.id, false, &[], &deleted_key_ids)
-                .await?;
-
-            return Ok(Json(
-                admin_provider_pool_pure::build_admin_pool_batch_action_result_payload(
-                    affected,
-                    plan.action_label,
-                ),
-            )
-            .into_response());
-        }
 
         let mut updated_keys = Vec::with_capacity(keys.len());
         for mut key in keys {
@@ -689,6 +683,7 @@ impl<'a> AdminAppState<'a> {
 
         Ok(Json(
             admin_provider_pool_pure::build_admin_pool_batch_action_result_payload(
+                submitted,
                 affected,
                 plan.action_label,
             ),
@@ -724,6 +719,7 @@ impl<'a> AdminAppState<'a> {
                 .into_response());
         };
 
+        let submitted = payload.key_ids.len();
         let requested_key_ids = payload
             .key_ids
             .into_iter()
@@ -909,6 +905,7 @@ impl<'a> AdminAppState<'a> {
 
         let affected = updated_keys.len();
         Ok(Json(json!({
+            "batch": aether_admin::console::BatchSummary::for_inputs(submitted, affected, 0),
             "affected": affected,
             "message": format!("已更新 {affected} 个密钥"),
             "model_sync": model_sync,

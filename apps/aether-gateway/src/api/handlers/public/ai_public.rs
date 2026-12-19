@@ -1846,10 +1846,7 @@ async fn build_local_gemini_video_operation_cancel_response(
         ),
         Err(CancelVideoTaskError::InvalidStatus(status)) => build_ai_public_error_response(
             http::StatusCode::BAD_REQUEST,
-            format!(
-                "Cannot cancel task with status: {}",
-                video_task_status_name(status)
-            ),
+            format!("Cannot cancel task with status: {}", status.as_str()),
         ),
         Err(CancelVideoTaskError::Response(response)) => {
             build_ai_public_upstream_error_response(response, "gemini_video_operation_cancel")
@@ -2001,20 +1998,6 @@ fn gemini_video_operation_metadata(task: &StoredVideoTask) -> serde_json::Value 
         .and_then(|gemini| gemini.get("metadata"))
         .cloned()
         .unwrap_or_else(|| json!({}))
-}
-
-fn video_task_status_name(status: VideoTaskStatus) -> &'static str {
-    match status {
-        VideoTaskStatus::Pending => "pending",
-        VideoTaskStatus::Submitted => "submitted",
-        VideoTaskStatus::Queued => "queued",
-        VideoTaskStatus::Processing => "processing",
-        VideoTaskStatus::Completed => "completed",
-        VideoTaskStatus::Failed => "failed",
-        VideoTaskStatus::Cancelled => "cancelled",
-        VideoTaskStatus::Expired => "expired",
-        VideoTaskStatus::Deleted => "deleted",
-    }
 }
 
 fn build_ai_public_error_response(

@@ -397,6 +397,33 @@ mod postgres_tests {
                     .await
                     .unwrap();
             assert_eq!(count, ledgers.len() as i64);
+
+            // Only a refund changes on this replay. The gateway still needs to
+            // refresh the inviter's balance. A second replay must be a no-op.
+            if processing > 0.0 {
+                sqlx::query(
+                    "UPDATE refund_requests SET status='succeeded' WHERE payment_order_id=$1 AND status='processing'",
+                )
+                .bind(&order)
+                .execute(&pool)
+                .await
+                .unwrap();
+                let changes = state
+                    .settle_paid_order_referral_rewards(&order)
+                    .await
+                    .unwrap();
+                assert_eq!(changes.len(), 1);
+                assert_eq!(changes[0].id, reward);
+                assert_eq!(
+                    changes[0].reversed_amount_usd,
+                    (succeeded + processing) / 10.0
+                );
+                assert!(state
+                    .settle_paid_order_referral_rewards(&order)
+                    .await
+                    .unwrap()
+                    .is_empty());
+            }
         }
         pool.close().await;
     }

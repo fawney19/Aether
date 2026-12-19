@@ -82,6 +82,56 @@ async fn stored_provider(
 }
 
 #[tokio::test]
+async fn provider_ops_first_save_does_not_require_an_existing_binding() {
+    let mut provider = StoredProviderCatalogProvider::new(
+        TEST_PROVIDER_ID.to_string(),
+        "Local provider".to_string(),
+        Some("https://local.example.test".to_string()),
+        "custom".to_string(),
+    )
+    .expect("provider should build");
+    let (state, _) = state_with_provider(provider.clone());
+    let admin_state = AdminAppState::new(&state);
+    let request = || {
+        serde_json::from_value(json!({
+            "architecture_id": "generic_api",
+            "connector": { "auth_type": "api_key", "credentials": {"api_key": TEST_API_KEY} }
+        }))
+        .expect("request should parse")
+    };
+
+    for current in [None, Some(json!({"other": true}))] {
+        provider.config = current;
+        let saved =
+            super::build_admin_provider_ops_saved_config_value(&admin_state, &provider, request())
+                .await
+                .expect("new provider can save its first configuration");
+        assert_eq!(saved.provider.config, provider.config);
+        assert!(!saved.provider_ops_config.to_string().contains(TEST_API_KEY));
+        let mut persisted = saved.provider;
+        persisted.config = Some(json!({"provider_ops": saved.provider_ops_config}));
+        let snapshot = admin_provider_ops_credential_snapshot(&admin_state, &persisted)
+            .await
+            .expect("stored configuration should read back");
+        assert_eq!(snapshot.credentials["api_key"], TEST_API_KEY);
+        assert_eq!(
+            snapshot
+                .binding
+                .destination
+                .base_url()
+                .trim_end_matches('/'),
+            "https://local.example.test"
+        );
+    }
+    provider.config = Some(json!({"provider_ops": "invalid"}));
+    assert!(
+        super::build_admin_provider_ops_saved_config_value(&admin_state, &provider, request())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn legacy_provider_ops_credentials_are_lazily_migrated() {
     let provider = provider_with_api_key(TEST_API_KEY);
     let (state, repository) = state_with_provider(provider.clone());

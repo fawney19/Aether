@@ -56,6 +56,15 @@ pub(crate) struct ProviderOpsCredentialBinding {
     pub(crate) outbound_policy_digest: String,
 }
 
+impl ProviderOpsCredentialBinding {
+    pub(crate) fn same_secret_destination(&self, other: &Self) -> bool {
+        self.provider_id == other.provider_id
+            && self.architecture_id == other.architecture_id
+            && self.auth_type == other.auth_type
+            && self.destination == other.destination
+    }
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct ProviderOpsCredentialProjection {
     pub(crate) plaintext: String,

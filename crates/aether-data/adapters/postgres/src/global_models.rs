@@ -2,14 +2,17 @@ use async_trait::async_trait;
 use futures_util::{stream::TryStream, TryStreamExt};
 use serde_json::Value;
 use sqlx::{postgres::PgRow, PgPool, Postgres, QueryBuilder, Row};
+use std::collections::BTreeMap;
 
 use aether_data_contracts::repository::global_models::{
-    AdminGlobalModelListQuery, AdminProviderModelListQuery, CreateAdminGlobalModelRecord,
-    GlobalModelReadRepository, GlobalModelWriteRepository, PublicCatalogModelListQuery,
-    PublicCatalogModelSearchQuery, PublicGlobalModelQuery, StoredAdminGlobalModel,
-    StoredAdminGlobalModelPage, StoredAdminProviderModel, StoredProviderActiveGlobalModel,
-    StoredProviderModelStats, StoredPublicCatalogModel, StoredPublicGlobalModel,
-    StoredPublicGlobalModelPage, UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
+    AdminGlobalModelListQuery, AdminModelAssignment, AdminModelImport, AdminProviderModelListQuery,
+    CreateAdminGlobalModelRecord, GlobalModelReadRepository, GlobalModelWriteRepository,
+    ImportedAdminModel, ModelAssignmentOutcome, ProviderModelsCreation,
+    PublicCatalogModelListQuery, PublicCatalogModelSearchQuery, PublicGlobalModelQuery,
+    StoredAdminGlobalModel, StoredAdminGlobalModelOption, StoredAdminGlobalModelPage,
+    StoredAdminProviderModel, StoredProviderActiveGlobalModel, StoredProviderModelStats,
+    StoredPublicCatalogModel, StoredPublicGlobalModel, StoredPublicGlobalModelPage,
+    UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
 };
 use aether_data_contracts::DataLayerError;
 
@@ -647,21 +650,7 @@ RETURNING id
         provider_id: &str,
         model_id: &str,
     ) -> Result<bool, DataLayerError> {
-        let deleted = sqlx::query(
-            r#"
-DELETE FROM models
-WHERE provider_id = $1
-  AND id = $2
-RETURNING id
-            "#,
-        )
-        .bind(provider_id)
-        .bind(model_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_postgres_err()?;
-
-        Ok(deleted.is_some())
+        GlobalModelWriteRepository::delete_admin_provider_model(self, provider_id, model_id).await
     }
 
     pub async fn create_admin_global_model(
@@ -753,34 +742,7 @@ RETURNING id
         &self,
         global_model_id: &str,
     ) -> Result<bool, DataLayerError> {
-        let mut tx = self.pool.begin().await.map_postgres_err()?;
-
-        sqlx::query(
-            r#"
-DELETE FROM models
-WHERE global_model_id = $1
-            "#,
-        )
-        .bind(global_model_id)
-        .execute(&mut *tx)
-        .await
-        .map_postgres_err()?;
-
-        let deleted = sqlx::query(
-            r#"
-DELETE FROM global_models
-WHERE id = $1
-RETURNING id
-            "#,
-        )
-        .bind(global_model_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_postgres_err()?;
-
-        tx.commit().await.map_postgres_err()?;
-
-        Ok(deleted.is_some())
+        GlobalModelWriteRepository::delete_admin_global_model(self, global_model_id).await
     }
 }
 
@@ -860,11 +822,77 @@ LIMIT 1
         Self::list_admin_global_models(self, query).await
     }
 
+    async fn list_admin_global_model_options(
+        &self,
+        query: &AdminGlobalModelListQuery,
+    ) -> Result<StoredAdminGlobalModelPage<StoredAdminGlobalModelOption>, DataLayerError> {
+        // The left join retains the exact total for an empty or out-of-range
+        // page. Both the count and selected rows come from one statement.
+        let mut sql = QueryBuilder::<Postgres>::new(
+            "WITH filtered AS (SELECT gm.id, gm.name, COALESCE(NULLIF(gm.display_name, ''), gm.name) AS display_name, gm.is_active FROM global_models gm",
+        );
+        apply_admin_global_model_filters(&mut sql, query);
+        sql.push("), page AS (SELECT * FROM filtered ORDER BY name, id OFFSET ")
+            .push_bind(i64::try_from(query.offset).unwrap_or(i64::MAX))
+            .push(" LIMIT ")
+            .push_bind(i64::try_from(query.limit).unwrap_or(i64::MAX))
+            .push(") SELECT n.total, p.* FROM (SELECT COUNT(*) AS total FROM filtered) n LEFT JOIN page p ON TRUE ORDER BY p.name, p.id");
+        let rows = sql.build().fetch_all(&self.pool).await.map_postgres_err()?;
+        let mut items = Vec::with_capacity(rows.len());
+        let mut total = 0;
+        for row in rows {
+            total = row.try_get::<i64, _>("total").map_postgres_err()? as usize;
+            if let Some(id) = row.try_get::<Option<String>, _>("id").map_postgres_err()? {
+                items.push(StoredAdminGlobalModelOption {
+                    id,
+                    name: row.try_get("name").map_postgres_err()?,
+                    display_name: row.try_get("display_name").map_postgres_err()?,
+                    is_active: row.try_get("is_active").map_postgres_err()?,
+                });
+            }
+        }
+        Ok(StoredAdminGlobalModelPage { items, total })
+    }
+
+    async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<BTreeMap<String, String>, DataLayerError> {
+        if names.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        Ok(sqlx::query_as::<_, (String, String)>(
+            "SELECT provider_model_name, id FROM models WHERE provider_id = $1 AND provider_model_name = ANY($2)",
+        ).bind(provider_id).bind(names).fetch_all(&self.pool).await.map_postgres_err()?.into_iter().collect())
+    }
+
     async fn list_admin_provider_models(
         &self,
         query: &AdminProviderModelListQuery,
     ) -> Result<Vec<StoredAdminProviderModel>, DataLayerError> {
         Self::list_admin_provider_models(self, query).await
+    }
+
+    async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<StoredAdminProviderModel>, DataLayerError> {
+        if provider_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // One statement keeps a consistent snapshot across providers. Bind the
+        // whole array so large exports do not consume one parameter per ID.
+        let mut builder = QueryBuilder::<Postgres>::new(LIST_ADMIN_PROVIDER_MODELS_PREFIX);
+        builder
+            .push(" WHERE m.provider_id = ANY(")
+            .push_bind(provider_ids)
+            .push(") ORDER BY m.provider_id ASC, m.created_at DESC, m.id ASC");
+        collect_query_rows(
+            builder.build().fetch(&self.pool),
+            map_admin_provider_model_row,
+        )
+        .await
     }
 
     async fn get_admin_provider_model(
@@ -920,6 +948,246 @@ LIMIT 1
 
 #[async_trait]
 impl GlobalModelWriteRepository for SqlxGlobalModelReadRepository {
+    async fn import_admin_models(
+        &self,
+        request: &AdminModelImport,
+    ) -> Result<BTreeMap<String, ImportedAdminModel>, DataLayerError> {
+        request.validate()?;
+        let mut imported = BTreeMap::new();
+        if request.candidates.is_empty() {
+            return Ok(imported);
+        }
+        let names: Vec<_> = request.candidates.keys().map(String::as_str).collect();
+        let globals: Vec<_> = request
+            .candidates
+            .values()
+            .map(|ids| ids.global_model_id.as_str())
+            .collect();
+        let links: Vec<_> = request
+            .candidates
+            .values()
+            .map(|ids| ids.provider_model_id.as_str())
+            .collect();
+        let mut tx = self.pool.begin().await.map_postgres_err()?;
+
+        // Existing provider aliases win, even when disabled. Use the same
+        // lock order for overlapping imports, and never update existing prices.
+        sqlx::query(r#"
+INSERT INTO global_models (id, name, display_name, is_active, default_price_per_request,
+                           default_tiered_pricing, usage_count, created_at, updated_at)
+SELECT r.id, r.name, r.name, TRUE, $4, $5, 0, NOW(), NOW()
+FROM unnest($1::text[], $2::text[]) AS r(name, id)
+WHERE NOT EXISTS (SELECT 1 FROM models m WHERE m.provider_id = $3 AND m.provider_model_name = r.name)
+ORDER BY r.name
+ON CONFLICT (name) DO NOTHING
+"#)
+        .bind(&names).bind(globals).bind(&request.provider_id)
+        .bind(request.price_per_request).bind(&request.default_tiered_pricing)
+        .execute(&mut *tx).await.map_postgres_err()?;
+
+        sqlx::query(r#"
+INSERT INTO models (id, provider_id, global_model_id, provider_model_name,
+                    price_per_request, tiered_pricing, is_active, is_available, created_at, updated_at)
+SELECT r.id, $3, gm.id, r.name, $4, $5, TRUE, TRUE, NOW(), NOW()
+FROM unnest($1::text[], $2::text[]) AS r(name, id)
+JOIN global_models gm ON gm.name = r.name
+ORDER BY r.name
+ON CONFLICT (provider_id, provider_model_name) DO NOTHING
+"#)
+        .bind(&names).bind(links).bind(&request.provider_id)
+        .bind(request.price_per_request).bind(&request.tiered_pricing)
+        .execute(&mut *tx).await.map_postgres_err()?;
+
+        // A fresh statement observes a concurrent winner after ON CONFLICT.
+        let rows = sqlx::query_as::<_, (String, String, String, Option<String>)>(
+            r#"
+SELECT m.provider_model_name, m.id, m.global_model_id, gm.name
+FROM models m LEFT JOIN global_models gm ON gm.id = m.global_model_id
+WHERE m.provider_id = $1 AND m.provider_model_name = ANY($2)
+"#,
+        )
+        .bind(&request.provider_id)
+        .bind(&names)
+        .fetch_all(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        for (name, provider_model_id, global_model_id, global_model_name) in rows {
+            let Some(ids) = request.candidates.get(&name) else {
+                continue;
+            };
+            imported.insert(
+                name,
+                ImportedAdminModel {
+                    created_provider_model: provider_model_id == ids.provider_model_id,
+                    created_global_model: global_model_id == ids.global_model_id,
+                    provider_model_id,
+                    global_model_id,
+                    global_model_name,
+                },
+            );
+        }
+        if imported.len() != names.len() {
+            return Err(DataLayerError::UnexpectedValue(
+                "incomplete model import".into(),
+            ));
+        }
+        tx.commit().await.map_postgres_err()?;
+        Ok(imported)
+    }
+
+    async fn assign_admin_provider_models(
+        &self,
+        assignments: &[AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<ModelAssignmentOutcome>, DataLayerError> {
+        if assignments.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut ids = Vec::with_capacity(assignments.len());
+        let mut providers = Vec::with_capacity(assignments.len());
+        let mut models = Vec::with_capacity(assignments.len());
+        for row in assignments {
+            ids.push(row.provider_model_id.as_str());
+            providers.push(row.provider_id.as_str());
+            models.push(row.global_model_id.as_str());
+        }
+        // Check *all* aliases without paging through each provider's models.
+        // Lock unique names in the same order for overlapping batches. The
+        // final projection restores request order and includes skipped rows.
+        let rows = sqlx::query_as::<_, (Option<String>, bool, bool)>(
+            r#"
+WITH candidates AS (
+    SELECT req.*, gm.name,
+           EXISTS (
+               SELECT 1 FROM models m
+               WHERE m.provider_id = req.provider_id
+                 AND m.global_model_id = req.global_model_id
+           ) AS assigned
+    FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY
+        AS req(id, provider_id, global_model_id, position)
+    LEFT JOIN global_models gm ON gm.id = req.global_model_id
+), inserted AS (
+    INSERT INTO models (id, provider_id, global_model_id, provider_model_name,
+                        is_active, is_available, created_at, updated_at)
+    SELECT id, provider_id, global_model_id, name, TRUE, TRUE, NOW(), NOW()
+    FROM candidates
+    WHERE $4 AND name IS NOT NULL AND NOT assigned
+    ORDER BY provider_id, name, position
+    ON CONFLICT (provider_id, provider_model_name) DO NOTHING
+    RETURNING id
+)
+SELECT c.name, c.assigned, i.id IS NOT NULL
+FROM candidates c LEFT JOIN inserted i ON c.id = i.id
+ORDER BY c.position
+            "#,
+        )
+        .bind(ids)
+        .bind(providers)
+        .bind(models)
+        .bind(create_models)
+        .fetch_all(&self.pool)
+        .await
+        .map_postgres_err()?;
+        Ok(rows
+            .into_iter()
+            .map(|(name, assigned, inserted)| match name {
+                None => ModelAssignmentOutcome::UnknownGlobalModel,
+                Some(_) if assigned => ModelAssignmentOutcome::AlreadyAssigned,
+                Some(_) if !create_models => ModelAssignmentOutcome::CreationDisabled,
+                Some(global_model_name) if inserted => {
+                    ModelAssignmentOutcome::Created { global_model_name }
+                }
+                Some(_) => ModelAssignmentOutcome::NameConflict,
+            })
+            .collect())
+    }
+
+    async fn create_admin_provider_models(
+        &self,
+        records: &[UpsertAdminProviderModelRecord],
+    ) -> Result<ProviderModelsCreation, DataLayerError> {
+        if records.is_empty() {
+            return Ok(ProviderModelsCreation::Created(Vec::new()));
+        }
+        let mut tx = self.pool.begin().await.map_postgres_err()?;
+        let ids: Vec<_> = records
+            .iter()
+            .map(|row| row.global_model_id.as_str())
+            .collect();
+        let known: std::collections::BTreeSet<_> = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM global_models WHERE id = ANY($1) ORDER BY id FOR KEY SHARE",
+        )
+        .bind(&ids)
+        .fetch_all(&mut *tx)
+        .await
+        .map_postgres_err()?
+        .into_iter()
+        .collect();
+        if let Some(missing) = ids.into_iter().find(|id| !known.contains(*id)) {
+            return Ok(ProviderModelsCreation::UnknownGlobalModel(
+                missing.to_owned(),
+            ));
+        }
+        // The HTTP batch is capped at 100 rows. Bind each optional field in
+        // its native type, order unique-key acquisition consistently, then
+        // restore the caller's order for the response.
+        let mut ordered: Vec<_> = records.iter().collect();
+        ordered.sort_by_key(|r| (&r.provider_id, &r.provider_model_name));
+        let mut insert = QueryBuilder::<Postgres>::new(
+            r#"
+INSERT INTO models (id, provider_id, global_model_id, provider_model_name,
+    provider_model_mappings, price_per_request, tiered_pricing, supports_vision,
+    supports_function_calling, supports_streaming, supports_extended_thinking,
+    supports_image_generation, is_active, is_available, config, created_at, updated_at)
+"#,
+        );
+        insert
+            .push_values(ordered, |mut b, r| {
+                b.push_bind(&r.id)
+                    .push_bind(&r.provider_id)
+                    .push_bind(&r.global_model_id)
+                    .push_bind(&r.provider_model_name)
+                    .push_bind(&r.provider_model_mappings)
+                    .push_bind(r.price_per_request)
+                    .push_bind(&r.tiered_pricing)
+                    .push_bind(r.supports_vision)
+                    .push_bind(r.supports_function_calling)
+                    .push_bind(r.supports_streaming)
+                    .push_bind(r.supports_extended_thinking)
+                    .push_bind(r.supports_image_generation)
+                    .push_bind(r.is_active)
+                    .push_bind(r.is_available)
+                    .push_bind(&r.config)
+                    .push("NOW()")
+                    .push("NOW()");
+            })
+            .push(" ON CONFLICT (provider_id, provider_model_name) DO NOTHING RETURNING id");
+        let created = insert
+            .build_query_scalar::<String>()
+            .fetch_all(&mut *tx)
+            .await
+            .map_postgres_err()?;
+        let mut select = QueryBuilder::<Postgres>::new(LIST_ADMIN_PROVIDER_MODELS_PREFIX);
+        select
+            .push(" WHERE m.id = ANY(")
+            .push_bind(&created)
+            .push(")");
+        let mut rows =
+            collect_query_rows(select.build().fetch(&mut *tx), map_admin_provider_model_row)
+                .await?
+                .into_iter()
+                .map(|row| (row.id.clone(), row))
+                .collect::<BTreeMap<_, _>>();
+        let ordered: Vec<_> = records.iter().filter_map(|r| rows.remove(&r.id)).collect();
+        if ordered.len() != created.len() {
+            return Err(DataLayerError::UnexpectedValue(
+                "incomplete model batch".into(),
+            ));
+        }
+        tx.commit().await.map_postgres_err()?;
+        Ok(ProviderModelsCreation::Created(ordered))
+    }
+
     async fn create_admin_provider_model(
         &self,
         record: &UpsertAdminProviderModelRecord,
@@ -934,12 +1202,38 @@ impl GlobalModelWriteRepository for SqlxGlobalModelReadRepository {
         Self::update_admin_provider_model(self, record).await
     }
 
-    async fn delete_admin_provider_model(
+    async fn delete_admin_provider_models(
         &self,
-        provider_id: &str,
-        model_id: &str,
-    ) -> Result<bool, DataLayerError> {
-        Self::delete_admin_provider_model(self, provider_id, model_id).await
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, DataLayerError> {
+        if model_providers.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Join complete pairs, never the Cartesian product of two ID lists.
+        // Lock in a stable order for concurrent, overlapping batches.
+        let (models, providers): (Vec<_>, Vec<_>) = model_providers
+            .iter()
+            .map(|(id, owner)| (id.as_str(), owner.as_str()))
+            .unzip();
+        sqlx::query_scalar(
+            r#"
+WITH selected AS (
+    SELECT m.id, m.provider_id
+    FROM models m
+    JOIN unnest($1::text[], $2::text[]) AS requested(id, owner)
+      ON requested.id = m.id AND requested.owner = m.provider_id
+    ORDER BY m.id FOR UPDATE OF m
+)
+DELETE FROM models AS m USING selected
+WHERE m.id = selected.id AND m.provider_id = selected.provider_id
+RETURNING m.id
+"#,
+        )
+        .bind(models)
+        .bind(providers)
+        .fetch_all(&self.pool)
+        .await
+        .map_postgres_err()
     }
 
     async fn create_admin_global_model(
@@ -956,11 +1250,36 @@ impl GlobalModelWriteRepository for SqlxGlobalModelReadRepository {
         Self::update_admin_global_model(self, record).await
     }
 
-    async fn delete_admin_global_model(
+    async fn delete_admin_global_models(
         &self,
-        global_model_id: &str,
-    ) -> Result<bool, DataLayerError> {
-        Self::delete_admin_global_model(self, global_model_id).await
+        global_model_ids: &[String],
+    ) -> Result<Vec<String>, DataLayerError> {
+        if global_model_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut tx = self.pool.begin().await.map_postgres_err()?;
+        // Lock parents first in a stable order, then remove only their mappings.
+        let ids = sqlx::query_scalar::<_, String>(
+            "SELECT id FROM global_models WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE",
+        )
+        .bind(global_model_ids)
+        .fetch_all(&mut *tx)
+        .await
+        .map_postgres_err()?;
+        if !ids.is_empty() {
+            sqlx::query("DELETE FROM models WHERE global_model_id = ANY($1::text[])")
+                .bind(&ids)
+                .execute(&mut *tx)
+                .await
+                .map_postgres_err()?;
+            sqlx::query("DELETE FROM global_models WHERE id = ANY($1::text[])")
+                .bind(&ids)
+                .execute(&mut *tx)
+                .await
+                .map_postgres_err()?;
+        }
+        tx.commit().await.map_postgres_err()?;
+        Ok(ids)
     }
 }
 

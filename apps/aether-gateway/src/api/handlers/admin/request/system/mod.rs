@@ -10,6 +10,13 @@ mod templates;
 
 const ADMIN_SYSTEM_DATA_EXPORT_VERSION: &str = "1.0";
 
+// The same role boundary applies to exported rows and to both incoming
+// identities and existing accounts during import.
+fn system_transfer_protects_user(role: &str, allow_audit_admin: bool) -> bool {
+    crate::identity::roles::is_full_admin_role(role)
+        || (!allow_audit_admin && crate::identity::roles::is_audit_admin_role(role))
+}
+
 pub(crate) use self::export::{
     is_interactive_export_private_system_config_key, SystemExportMode,
     ADMIN_SYSTEM_EXPORT_CREDENTIALS_NOT_EXPORTED,

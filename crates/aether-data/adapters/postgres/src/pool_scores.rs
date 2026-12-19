@@ -657,20 +657,27 @@ impl PoolMemberScoreWriteRepository for PostgresPoolMemberScoreRepository {
         Ok(count)
     }
 
-    async fn delete_pool_member_scores_for_member(
+    async fn delete_pool_member_scores_for_members(
         &self,
-        identity: &PoolMemberIdentity,
+        identities: &[PoolMemberIdentity],
     ) -> Result<usize, DataLayerError> {
+        if identities.is_empty() {
+            return Ok(0);
+        }
+        // Zip the four arrays into complete identities. Independent IN lists
+        // would also remove scores for combinations outside the selection.
         let result = sqlx::query(
             r#"
-DELETE FROM pool_member_scores
-WHERE pool_kind = $1 AND pool_id = $2 AND member_kind = $3 AND member_id = $4
+DELETE FROM pool_member_scores AS scores
+USING unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS selected(pool_kind, pool_id, member_kind, member_id)
+WHERE scores.pool_kind = selected.pool_kind AND scores.pool_id = selected.pool_id
+  AND scores.member_kind = selected.member_kind AND scores.member_id = selected.member_id
 "#,
         )
-        .bind(identity.pool_kind.as_str())
-        .bind(identity.pool_id.as_str())
-        .bind(identity.member_kind.as_str())
-        .bind(identity.member_id.as_str())
+        .bind(identities.iter().map(|item| item.pool_kind.as_str()).collect::<Vec<_>>())
+        .bind(identities.iter().map(|item| item.pool_id.as_str()).collect::<Vec<_>>())
+        .bind(identities.iter().map(|item| item.member_kind.as_str()).collect::<Vec<_>>())
+        .bind(identities.iter().map(|item| item.member_id.as_str()).collect::<Vec<_>>())
         .execute(&self.pool)
         .await
         .map_postgres_err()?;

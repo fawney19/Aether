@@ -68,7 +68,7 @@ pub(super) async fn maybe_handle(
             }
         };
         let record = match state
-            .build_admin_provider_model_create_record(&provider_id, payload)
+            .build_admin_provider_model_create_record(&provider_id, payload, None)
             .await
         {
             Ok(record) => record,

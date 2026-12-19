@@ -1,5 +1,6 @@
 use crate::api::handlers::admin::request::AdminRequestContext;
 use crate::api::handlers::admin::shared::{query_param_value, unix_secs_to_rfc3339};
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::normalize_payment_currency;
 use crate::GatewayAdminPaymentCallbackView;
 use aether_data_runtime::repository::wallet::stored_timestamp_unix_secs;
@@ -90,6 +91,7 @@ pub(super) fn build_admin_payment_orders_page_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
     }))
     .into_response()
 }

@@ -5,6 +5,7 @@ use crate::api::handlers::admin::system::shared::paths::{
     admin_management_token_status_id_from_path, is_admin_management_tokens_root,
 };
 use crate::api::handlers::internal::build_management_token_payload;
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::{generate_gateway_secret_plaintext, parse_json_ip_rules};
 use crate::identity::management_token_permissions::{
     management_token_permission_catalog_payload, normalize_assignable_management_token_permissions,
@@ -356,6 +357,7 @@ pub(crate) async fn maybe_build_local_admin_management_tokens_response(
             Json(json!({
                 "items": items,
                 "total": page.total,
+                "pagination": Pagination::offset(page.total as u64, limit, skip),
                 "skip": skip,
                 "limit": limit,
             }))

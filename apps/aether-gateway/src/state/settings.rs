@@ -57,6 +57,44 @@ impl AppState {
         Ok(value)
     }
 
+    pub(crate) async fn system_config_snapshot(
+        &self,
+        keys: &[&str],
+    ) -> Result<serde_json::Map<String, serde_json::Value>, GatewayError> {
+        self.data
+            .system_config_snapshot(keys)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn save_smtp_config(
+        &self,
+        expected: &serde_json::Map<String, serde_json::Value>,
+        settings: &[(&str, serde_json::Value, &str)],
+    ) -> Result<bool, GatewayError> {
+        let entries = settings
+            .iter()
+            .map(
+                |(key, value, description)| crate::data::repositories::StoredSystemConfigEntry {
+                    key: (*key).to_string(),
+                    value: value.clone(),
+                    description: Some((*description).to_string()),
+                    updated_at_unix_secs: None,
+                },
+            )
+            .collect::<Vec<_>>();
+        let saved = self
+            .data
+            .compare_and_upsert_system_configs(expected, &entries)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        // Invalidate instead of repopulating with an earlier writer's response.
+        for entry in entries {
+            self.system_config_cache.invalidate(&entry.key);
+        }
+        Ok(saved)
+    }
+
     pub(crate) async fn read_system_config_json_value_strong(
         &self,
         key: &str,
@@ -260,13 +298,19 @@ impl AppState {
         self.clear_provider_transport_snapshot_cache();
     }
 
+    pub(crate) fn invalidate_wallet_access_cache(&self) {
+        // Clear the input before decisions derived from it. A gift credit or
+        // reversal does not change key permissions, routing or model settings.
+        self.auth_wallet_snapshot_cache.clear();
+        self.auth_context_cache.clear();
+    }
+
     pub(crate) fn invalidate_auth_context_cache(&self) {
         // The data-layer reader has its own 30s read-through snapshot cache;
         // clear it together with the request-level auth caches so a key or
         // wallet mutation is visible immediately when refresh-on-hit is off.
         self.data.clear_auth_api_key_read_cache();
         self.background_data.clear_auth_api_key_read_cache();
-        self.auth_context_cache.clear();
         self.auth_snapshot_cache.clear();
         self.user_model_capability_settings_cache.clear();
         self.user_feature_settings_cache.clear();
@@ -274,7 +318,7 @@ impl AppState {
         self.auth_api_key_feature_settings_cache.clear();
         self.auth_daily_quota_availability_cache.clear();
         self.auth_plan_usage_policy_cache.clear();
-        self.auth_wallet_snapshot_cache.clear();
+        self.invalidate_wallet_access_cache();
         self.auth_request_cost_upper_bound_cache.clear();
         self.provider_quota_snapshot_cache.clear();
         self.user_groups_for_user_cache.clear();

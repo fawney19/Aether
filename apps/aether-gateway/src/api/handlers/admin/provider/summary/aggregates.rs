@@ -1,5 +1,6 @@
 use super::value::build_admin_provider_summary_value;
 use crate::api::handlers::admin::request::AdminAppState;
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey,
@@ -73,15 +74,31 @@ pub(crate) async fn build_admin_provider_summary_payload(
     )))
 }
 
+pub(crate) struct ProviderSummaryQuery {
+    pub page: usize,
+    pub page_size: usize,
+    pub search: String,
+    pub status: String,
+    pub api_format: String,
+    pub model_id: String,
+    pub options_only: bool,
+    pub require_active_endpoint: bool,
+}
+
 pub(crate) async fn build_admin_providers_summary_payload(
     state: &AdminAppState<'_>,
-    page: usize,
-    page_size: usize,
-    search: &str,
-    status: &str,
-    api_format: &str,
-    model_id: &str,
+    query: ProviderSummaryQuery,
 ) -> Option<serde_json::Value> {
+    let ProviderSummaryQuery {
+        page,
+        page_size,
+        search,
+        status,
+        api_format,
+        model_id,
+        options_only,
+        require_active_endpoint,
+    } = query;
     let state = state.as_ref();
     if !state.has_provider_catalog_data_reader() {
         return None;
@@ -100,11 +117,16 @@ pub(crate) async fn build_admin_providers_summary_payload(
     let requires_model_filter = normalized_model_id != "all" && !normalized_model_id.is_empty();
 
     let mut providers = state.list_provider_catalog_providers(false).await.ok()?;
-    let all_provider_ids = providers
-        .iter()
-        .map(|provider| provider.id.clone())
-        .collect::<Vec<_>>();
-    let all_endpoints = if !requires_api_format_filter || all_provider_ids.is_empty() {
+    let need_endpoints = requires_api_format_filter || require_active_endpoint;
+    let all_provider_ids = if need_endpoints || requires_model_filter {
+        providers
+            .iter()
+            .map(|provider| provider.id.clone())
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let all_endpoints = if !need_endpoints || all_provider_ids.is_empty() {
         Vec::new()
     } else {
         state
@@ -123,7 +145,14 @@ pub(crate) async fn build_admin_providers_summary_payload(
     };
 
     let mut api_formats_by_provider = BTreeMap::<String, BTreeSet<String>>::new();
-    for endpoint in &all_endpoints {
+    let mut with_active_endpoint = BTreeSet::new();
+    for endpoint in all_endpoints {
+        if require_active_endpoint && endpoint.is_active {
+            with_active_endpoint.insert(endpoint.provider_id.clone());
+        }
+        if !requires_api_format_filter {
+            continue;
+        }
         api_formats_by_provider
             .entry(endpoint.provider_id.clone())
             .or_default()
@@ -154,6 +183,10 @@ pub(crate) async fn build_admin_providers_summary_payload(
             _ => {}
         }
 
+        if require_active_endpoint && !with_active_endpoint.contains(&provider.id) {
+            return false;
+        }
+
         if requires_api_format_filter
             && !api_formats_by_provider
                 .get(&provider.id)
@@ -179,6 +212,7 @@ pub(crate) async fn build_admin_providers_summary_payload(
             .cmp(&left.is_active)
             .then_with(|| left.provider_priority.cmp(&right.provider_priority))
             .then_with(|| left.created_at_unix_ms.cmp(&right.created_at_unix_ms))
+            .then_with(|| left.id.cmp(&right.id))
     });
 
     let total = providers.len();
@@ -188,6 +222,31 @@ pub(crate) async fn build_admin_providers_summary_payload(
         .skip(offset)
         .take(page_size)
         .collect::<Vec<_>>();
+    let response = |items: Vec<serde_json::Value>| {
+        json!({
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "pagination": Pagination::page(total as u64, page, page_size),
+            "items": items,
+        })
+    };
+    // A picker needs only identity and status. Do not fetch key or model
+    // statistics, or serialize provider configuration, for these rows.
+    if options_only {
+        return Some(response(
+            providers
+                .into_iter()
+                .map(|provider| {
+                    json!({
+                        "id": provider.id,
+                        "name": provider.name,
+                        "is_active": provider.is_active,
+                    })
+                })
+                .collect(),
+        ));
+    }
     let provider_ids = providers
         .iter()
         .map(|provider| provider.id.clone())
@@ -262,10 +321,5 @@ pub(crate) async fn build_admin_providers_summary_payload(
         ));
     }
 
-    Some(json!({
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-        "items": items,
-    }))
+    Some(response(items))
 }

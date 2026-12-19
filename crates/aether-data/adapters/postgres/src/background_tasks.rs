@@ -18,9 +18,7 @@ SELECT
   status,
   attempt,
   max_attempts,
-  owner_instance,
   progress_percent,
-  progress_message,
   payload_json,
   result_json,
   error_message,
@@ -33,6 +31,18 @@ SELECT
 FROM background_task_runs
 "#;
 
+const LIST_COLUMNS: &str = r#"
+SELECT id, task_key, kind, "trigger", status, attempt, max_attempts, progress_percent,
+       cancel_requested, created_by, created_at_unix_secs, started_at_unix_secs,
+       finished_at_unix_secs, updated_at_unix_secs,
+       payload_json IS NOT NULL AS has_payload,
+       result_json IS NOT NULL AS has_result,
+       status = 'failed' AND error_message IS NOT NULL AS has_error
+FROM background_task_runs
+"#;
+
+const RUN_ORDER: &str = " ORDER BY created_at_unix_secs DESC, updated_at_unix_secs DESC, id DESC";
+
 const EVENT_COLUMNS: &str = r#"
 SELECT
   id,
@@ -41,6 +51,13 @@ SELECT
   message,
   payload_json,
   created_at_unix_secs
+FROM background_task_events
+"#;
+
+// The event timeline needs only display fields. Avoid fetching or decoding
+// large JSON payloads for the list, including its one-row lookahead.
+const EVENT_SUMMARY_COLUMNS: &str = r#"
+SELECT id, run_id, event_type, message, NULL::jsonb AS payload_json, created_at_unix_secs
 FROM background_task_events
 "#;
 
@@ -54,16 +71,8 @@ impl SqlxBackgroundTaskRepository {
         Self { pool }
     }
 
-    fn apply_run_filter(
-        builder: &mut QueryBuilder<'_, Postgres>,
-        query: &BackgroundTaskListQuery,
-        include_where: bool,
-    ) {
-        let mut where_clause = if include_where {
-            WhereClause::with_existing_clause()
-        } else {
-            WhereClause::new()
-        };
+    fn apply_run_filter(builder: &mut QueryBuilder<'_, Postgres>, query: &BackgroundTaskListQuery) {
+        let mut where_clause = WhereClause::new();
         if let Some(kind) = query.kind {
             push_eq(builder, &mut where_clause, "kind", kind.as_database());
         }
@@ -87,6 +96,44 @@ impl SqlxBackgroundTaskRepository {
                 task_key_substring,
             );
         }
+    }
+
+    async fn page<T>(
+        &self,
+        query: &BackgroundTaskListQuery,
+        columns: &'static str,
+        project: fn(&PgRow) -> Result<T, DataLayerError>,
+    ) -> Result<(Vec<T>, usize), DataLayerError> {
+        // Count and page share one snapshot. Keep the count even for an empty
+        // last page, and let the ordered query use its index and stop at LIMIT.
+        let mut builder = QueryBuilder::<Postgres>::new(
+            "SELECT totals.total, runs.* FROM (SELECT COUNT(*) AS total FROM background_task_runs",
+        );
+        Self::apply_run_filter(&mut builder, query);
+        builder.push(") totals LEFT JOIN (").push(columns);
+        Self::apply_run_filter(&mut builder, query);
+        builder.push(RUN_ORDER);
+        push_limit_offset(
+            &mut builder,
+            i64_from_usize(query.limit.max(1), "background task run limit")?,
+            i64_from_usize(query.offset, "background task run offset")?,
+        );
+        builder.push(") runs ON TRUE").push(RUN_ORDER);
+        let rows = builder
+            .build()
+            .fetch_all(&self.pool)
+            .await
+            .map_postgres_err()?;
+        let mut total = 0;
+        let mut items = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let count: i64 = row.try_get("total").map_postgres_err()?;
+            total = usize::try_from(count).unwrap_or_default();
+            if total > query.offset {
+                items.push(project(row)?);
+            }
+        }
+        Ok((items, total))
     }
 }
 
@@ -112,39 +159,16 @@ impl BackgroundTaskReadRepository for SqlxBackgroundTaskRepository {
         &self,
         query: &BackgroundTaskListQuery,
     ) -> Result<StoredBackgroundTaskRunPage, DataLayerError> {
-        let limit = query.limit.max(1);
+        let (items, total) = self.page(query, RUN_COLUMNS, map_run_row).await?;
+        Ok(StoredBackgroundTaskRunPage { items, total })
+    }
 
-        let mut count_builder =
-            QueryBuilder::<Postgres>::new("SELECT COUNT(id) AS total FROM background_task_runs");
-        Self::apply_run_filter(&mut count_builder, query, false);
-        let total = count_builder
-            .build_query_scalar::<i64>()
-            .fetch_one(&self.pool)
-            .await
-            .map_postgres_err()?;
-
-        let mut builder = QueryBuilder::<Postgres>::new(RUN_COLUMNS);
-        Self::apply_run_filter(&mut builder, query, false);
-        builder.push(" ORDER BY created_at_unix_secs DESC, updated_at_unix_secs DESC");
-        push_limit_offset(
-            &mut builder,
-            i64_from_usize(limit, "background task run limit")?,
-            i64_from_usize(query.offset, "background task run offset")?,
-        );
-        let rows = builder
-            .build()
-            .fetch_all(&self.pool)
-            .await
-            .map_postgres_err()?;
-        let items = rows
-            .iter()
-            .map(map_run_row)
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(StoredBackgroundTaskRunPage {
-            items,
-            total: usize::try_from(total).unwrap_or_default(),
-        })
+    async fn list_run_summaries(
+        &self,
+        query: &BackgroundTaskListQuery,
+    ) -> Result<BackgroundTaskListPage, DataLayerError> {
+        let (items, total) = self.page(query, LIST_COLUMNS, map_list_item).await?;
+        Ok(BackgroundTaskListPage { items, total })
     }
 
     async fn list_events(
@@ -152,9 +176,14 @@ impl BackgroundTaskReadRepository for SqlxBackgroundTaskRepository {
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<Vec<StoredBackgroundTaskEvent>, DataLayerError> {
         let limit = limit.max(1);
-        let mut builder = QueryBuilder::<Postgres>::new(EVENT_COLUMNS);
+        let mut builder = QueryBuilder::<Postgres>::new(if include_payload {
+            EVENT_COLUMNS
+        } else {
+            EVENT_SUMMARY_COLUMNS
+        });
         let mut where_clause = WhereClause::new();
         push_eq(
             &mut builder,
@@ -177,47 +206,17 @@ impl BackgroundTaskReadRepository for SqlxBackgroundTaskRepository {
     }
 
     async fn summarize_runs(&self) -> Result<BackgroundTaskSummary, DataLayerError> {
-        let total = sqlx::query_scalar::<_, i64>("SELECT COUNT(id) FROM background_task_runs")
-            .fetch_one(&self.pool)
-            .await
-            .map_postgres_err()?;
-        let running_count = sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(id) FROM background_task_runs WHERE status = 'running'",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_postgres_err()?;
-        let status_rows = sqlx::query(
-            "SELECT status, COUNT(id) AS total FROM background_task_runs GROUP BY status",
+        let rows = sqlx::query_as::<_, (String, String, i64)>(
+            "SELECT status, kind, COUNT(*) FROM background_task_runs GROUP BY status, kind",
         )
         .fetch_all(&self.pool)
         .await
         .map_postgres_err()?;
-        let kind_rows =
-            sqlx::query("SELECT kind, COUNT(id) AS total FROM background_task_runs GROUP BY kind")
-                .fetch_all(&self.pool)
-                .await
-                .map_postgres_err()?;
-
-        let mut by_status = std::collections::BTreeMap::new();
-        for row in status_rows {
-            let key: String = row.try_get("status").map_postgres_err()?;
-            let count: i64 = row.try_get("total").map_postgres_err()?;
-            by_status.insert(key, u64::try_from(count).unwrap_or_default());
+        let mut summary = BackgroundTaskSummary::default();
+        for (status, kind, count) in rows {
+            summary.add_group(&status, &kind, u64::try_from(count).unwrap_or_default());
         }
-        let mut by_kind = std::collections::BTreeMap::new();
-        for row in kind_rows {
-            let key: String = row.try_get("kind").map_postgres_err()?;
-            let count: i64 = row.try_get("total").map_postgres_err()?;
-            by_kind.insert(key, u64::try_from(count).unwrap_or_default());
-        }
-
-        Ok(BackgroundTaskSummary {
-            total: u64::try_from(total).unwrap_or_default(),
-            running_count: u64::try_from(running_count).unwrap_or_default(),
-            by_status,
-            by_kind,
-        })
+        Ok(summary)
     }
 }
 
@@ -315,7 +314,9 @@ ON CONFLICT(id) DO UPDATE SET
         updated_at_unix_secs: u64,
     ) -> Result<bool, DataLayerError> {
         let affected = sqlx::query(
-            "UPDATE background_task_runs SET cancel_requested = TRUE, updated_at_unix_secs = $2 WHERE id = $1",
+            "UPDATE background_task_runs
+             SET cancel_requested = TRUE, updated_at_unix_secs = $2
+             WHERE id = $1 AND NOT cancel_requested AND status IN ('queued', 'running', 'retrying')",
         )
         .bind(run_id)
         .bind(u64_to_i64(updated_at_unix_secs, "updated_at_unix_secs")?)
@@ -372,7 +373,7 @@ ON CONFLICT(id) DO UPDATE SET
     }
 }
 
-fn map_run_row(row: &PgRow) -> Result<StoredBackgroundTaskRun, DataLayerError> {
+fn map_run_header(row: &PgRow) -> Result<StoredBackgroundTaskRun, DataLayerError> {
     let kind: String = row.try_get("kind").map_postgres_err()?;
     let status: String = row.try_get("status").map_postgres_err()?;
     let attempt: i32 = row.try_get("attempt").map_postgres_err()?;
@@ -385,7 +386,7 @@ fn map_run_row(row: &PgRow) -> Result<StoredBackgroundTaskRun, DataLayerError> {
         row.try_get("finished_at_unix_secs").map_postgres_err()?;
     let updated_at_unix_secs: i64 = row.try_get("updated_at_unix_secs").map_postgres_err()?;
 
-    let mut run = StoredBackgroundTaskRun {
+    Ok(StoredBackgroundTaskRun {
         id: row.try_get("id").map_postgres_err()?,
         task_key: row.try_get("task_key").map_postgres_err()?,
         kind: BackgroundTaskKind::from_database(&kind)?,
@@ -393,19 +394,35 @@ fn map_run_row(row: &PgRow) -> Result<StoredBackgroundTaskRun, DataLayerError> {
         status: BackgroundTaskStatus::from_database(&status)?,
         attempt: u32::try_from(attempt).unwrap_or_default(),
         max_attempts: u32::try_from(max_attempts).unwrap_or_default(),
-        owner_instance: row.try_get("owner_instance").map_postgres_err()?,
+        owner_instance: None,
         progress_percent: u16::try_from(progress_percent).unwrap_or_default(),
-        progress_message: row.try_get("progress_message").map_postgres_err()?,
-        payload_json: row.try_get("payload_json").map_postgres_err()?,
-        result_json: row.try_get("result_json").map_postgres_err()?,
-        error_message: row.try_get("error_message").map_postgres_err()?,
+        progress_message: None,
+        payload_json: None,
+        result_json: None,
+        error_message: None,
         cancel_requested: row.try_get("cancel_requested").map_postgres_err()?,
         created_by: row.try_get("created_by").map_postgres_err()?,
         created_at_unix_secs: u64::try_from(created_at_unix_secs).unwrap_or_default(),
         started_at_unix_secs: started_at_unix_secs.and_then(|value| u64::try_from(value).ok()),
         finished_at_unix_secs: finished_at_unix_secs.and_then(|value| u64::try_from(value).ok()),
         updated_at_unix_secs: u64::try_from(updated_at_unix_secs).unwrap_or_default(),
-    };
+    })
+}
+
+fn map_list_item(row: &PgRow) -> Result<BackgroundTaskListItem, DataLayerError> {
+    Ok(BackgroundTaskListItem {
+        has_payload: row.try_get("has_payload").map_postgres_err()?,
+        has_result: row.try_get("has_result").map_postgres_err()?,
+        has_error: row.try_get("has_error").map_postgres_err()?,
+        ..BackgroundTaskListItem::from(&map_run_header(row)?)
+    })
+}
+
+fn map_run_row(row: &PgRow) -> Result<StoredBackgroundTaskRun, DataLayerError> {
+    let mut run = map_run_header(row)?;
+    run.payload_json = row.try_get("payload_json").map_postgres_err()?;
+    run.result_json = row.try_get("result_json").map_postgres_err()?;
+    run.error_message = row.try_get("error_message").map_postgres_err()?;
     run.sanitize_persisted_data();
     Ok(run)
 }
@@ -441,3 +458,6 @@ fn u32_to_i32(value: u32, label: &str) -> Result<i32, DataLayerError> {
         DataLayerError::UnexpectedValue(format!("background task {label} overflow: {value}"))
     })
 }
+
+#[cfg(test)]
+mod tests;

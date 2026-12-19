@@ -6,7 +6,7 @@ use self::body_buffer::{
     buffer_and_normalize_request_body, build_request_body_buffer_error_response,
     RequestBodyBufferError, RequestBodyBufferPolicy,
 };
-use self::local::maybe_build_local_admin_proxy_response;
+use self::local::maybe_build_local_console_response;
 pub(crate) use self::websocket::live::{live_websocket, maybe_handle_live_http};
 pub(crate) use self::websocket::realtime::realtime_websocket;
 pub(crate) use self::websocket::responses::responses_websocket;
@@ -38,8 +38,7 @@ use crate::api::frontdoor_loop_guard::{
     frontdoor_self_loop_public_ai_path, request_has_execution_runtime_loop_guard,
 };
 use crate::api::handlers::shared::{
-    build_admin_proxy_auth_required_response, build_unhandled_admin_proxy_response, ip_rules_allow,
-    local_proxy_route_requires_buffered_body, request_enables_control_execute,
+    ip_rules_allow, local_proxy_route_requires_buffered_body, request_enables_control_execute,
     sanitize_upstream_path_and_query, should_strip_forwarded_provider_credential_header,
     should_strip_forwarded_trusted_admin_header,
 };
@@ -1582,11 +1581,12 @@ async fn proxy_request_inner(
             request_permit.take(),
         ));
     }
-    if let Some(response) = maybe_build_local_admin_proxy_response(
+    if let Some(response) = maybe_build_local_console_response(
         &state,
         &request_context,
         &remote_addr,
         &parts.headers,
+        client_ip,
         local_proxy_body.as_ref(),
     )
     .await?
@@ -1599,95 +1599,6 @@ async fn proxy_request_inner(
             &remote_addr,
             &request_context,
             execution_path,
-            &started_at,
-            request_permit.take(),
-        ));
-    }
-    if request_context
-        .control_decision
-        .as_ref()
-        .is_some_and(|decision| {
-            decision.route_class.as_deref() == Some("admin_proxy")
-                && decision.admin_principal.is_none()
-        })
-    {
-        let response = build_admin_proxy_auth_required_response(&request_context);
-        return Ok(finalize_gateway_response_with_context(
-            &state,
-            response,
-            &remote_addr,
-            &request_context,
-            EXECUTION_PATH_PUBLIC_PROXY_PASSTHROUGH,
-            &started_at,
-            request_permit.take(),
-        ));
-    }
-    if request_context
-        .control_decision
-        .as_ref()
-        .is_some_and(|decision| {
-            decision.route_class.as_deref() == Some("admin_proxy")
-                && decision.admin_principal.is_some()
-        })
-    {
-        let response = build_unhandled_admin_proxy_response(&request_context);
-        return Ok(finalize_gateway_response_with_context(
-            &state,
-            response,
-            &remote_addr,
-            &request_context,
-            EXECUTION_PATH_PUBLIC_PROXY_PASSTHROUGH,
-            &started_at,
-            request_permit.take(),
-        ));
-    }
-    if request_context.request_path.starts_with("/api/admin/") {
-        let response = build_unhandled_admin_proxy_response(&request_context);
-        return Ok(finalize_gateway_response_with_context(
-            &state,
-            response,
-            &remote_addr,
-            &request_context,
-            EXECUTION_PATH_PUBLIC_PROXY_PASSTHROUGH,
-            &started_at,
-            request_permit.take(),
-        ));
-    }
-    if let Some(response) = super::public::maybe_build_local_public_support_response(
-        &state,
-        &request_context,
-        &parts.headers,
-        &remote_addr,
-        client_ip,
-        local_proxy_body.as_ref(),
-    )
-    .await
-    {
-        let execution_path =
-            resolve_local_proxy_execution_path(&response, EXECUTION_PATH_PUBLIC_PROXY_PASSTHROUGH);
-        return Ok(finalize_gateway_response_with_context(
-            &state,
-            response,
-            &remote_addr,
-            &request_context,
-            execution_path,
-            &started_at,
-            request_permit.take(),
-        ));
-    }
-    if request_context
-        .control_decision
-        .as_ref()
-        .and_then(|decision| decision.route_class.as_deref())
-        == Some("public_support")
-    {
-        let response = super::public::build_unhandled_public_support_response(&request_context);
-        return Ok(finalize_gateway_response_with_context(
-            &state,
-            response,
-            &remote_addr,
-            &request_context,
-            EXECUTION_PATH_PUBLIC_PROXY_PASSTHROUGH,
             &started_at,
             request_permit.take(),
         ));

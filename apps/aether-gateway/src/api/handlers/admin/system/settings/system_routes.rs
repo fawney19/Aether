@@ -18,7 +18,9 @@ use crate::api::handlers::admin::system::shared::settings::{
     build_admin_system_settings_payload, build_admin_system_stats_payload, current_aether_version,
     fetch_admin_system_releases, fetch_latest_admin_system_release, resolve_update_target,
 };
-use crate::api::handlers::admin::system::shared::smtp::build_admin_smtp_test_payload;
+use crate::api::handlers::admin::system::shared::smtp::{
+    apply_smtp_settings, build_admin_smtp_test_payload,
+};
 use crate::api::handlers::admin::system::shared::update::{
     build_admin_system_update_capability_payload, current_self_update_blocker,
     prepare_admin_system_update_task, read_update_history, read_update_task_status,
@@ -29,7 +31,9 @@ use crate::api::handlers::admin::system::{
     try_acquire_admin_system_import_lease, AdminSystemImportLockError,
 };
 use crate::background::maintenance::{ManualUsageCleanupMode, ManualUsageCleanupOptions};
-use crate::infrastructure::notifications::important::build_important_notification_test_payload;
+use crate::infrastructure::notifications::important::{
+    build_important_notification_test_payload, ImportantNotificationTestRequest,
+};
 use crate::GatewayError;
 use aether_data_contracts::repository::usage::UsageCleanupTargets;
 use aether_runtime_state::RuntimeLockLease;
@@ -449,6 +453,24 @@ pub(super) async fn maybe_build_local_admin_system_settings_response(
         ));
     }
 
+    if decision.route_kind.as_deref() == Some("smtp_set")
+        && request_method == http::Method::PUT
+        && request_path == "/api/admin/system/smtp"
+    {
+        return Ok(Some(
+            match apply_smtp_settings(state, request_body).await? {
+                Ok(payload) => attach_admin_audit_response(
+                    Json(payload).into_response(),
+                    "admin_smtp_settings_updated",
+                    "update_smtp_settings",
+                    "system_settings",
+                    "smtp",
+                ),
+                Err((status, payload)) => (status, Json(payload)).into_response(),
+            },
+        ));
+    }
+
     if decision.route_kind.as_deref() == Some("smtp_test")
         && request_method == http::Method::POST
         && request_path == "/api/admin/system/smtp/test"
@@ -462,9 +484,18 @@ pub(super) async fn maybe_build_local_admin_system_settings_response(
         && request_method == http::Method::POST
         && request_path == "/api/admin/system/important-notification/test"
     {
+        let request = match ImportantNotificationTestRequest::parse(request_body.map(Bytes::as_ref))
+        {
+            Ok(request) => request,
+            Err(message) => {
+                return Ok(Some(crate::api::handlers::shared::console::error_response(
+                    http::StatusCode::BAD_REQUEST,
+                    message,
+                )))
+            }
+        };
         return Ok(Some(
-            Json(build_important_notification_test_payload(state, request_body).await?)
-                .into_response(),
+            Json(build_important_notification_test_payload(state, request).await?).into_response(),
         ));
     }
 

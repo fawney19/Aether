@@ -5,6 +5,7 @@ use super::support::{
     build_admin_billing_collector_payload_from_record, build_admin_billing_not_found_response,
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use axum::{
     body::Body,
@@ -54,6 +55,7 @@ pub(super) async fn build_admin_list_dimension_collectors_response(
         "total": total,
         "page": page,
         "page_size": page_size,
+        "pagination": Pagination::page(total, page as usize, page_size as usize),
         "pages": admin_billing_pages(total, page_size),
     }))
     .into_response())

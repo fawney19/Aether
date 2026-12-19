@@ -247,6 +247,7 @@ impl VideoTaskReadRepository for InMemoryVideoTaskRepository {
                 .created_at_unix_ms
                 .cmp(&left.created_at_unix_ms)
                 .then_with(|| right.updated_at_unix_secs.cmp(&left.updated_at_unix_secs))
+                .then_with(|| right.id.cmp(&left.id))
         });
         Ok(tasks.into_iter().skip(offset).take(limit).collect())
     }

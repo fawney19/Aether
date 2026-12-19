@@ -406,6 +406,9 @@ pub(in super::super) async fn build_admin_user_batch_action_response(
     let total = success + failed;
     let mut response_payload = json!({
         "total": total,
+        "batch": aether_admin::console::BatchSummary::interrupted(
+            success, failed, unprocessed_user_ids.len(), uncertain_user_ids.len(),
+        ),
         "success": success,
         "failed": failed,
         "failures": failures,
@@ -782,6 +785,9 @@ async fn build_admin_user_wallet_balance_batch_response(
     let total = success + failed;
     let mut response_payload = json!({
         "total": total,
+        "batch": aether_admin::console::BatchSummary::interrupted(
+            success, failed, unprocessed_user_ids.len(), uncertain_user_ids.len(),
+        ),
         "success": success,
         "failed": failed,
         "failures": failures,

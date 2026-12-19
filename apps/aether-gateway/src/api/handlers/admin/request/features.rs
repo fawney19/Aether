@@ -2,14 +2,14 @@ use super::{AdminAppState, AdminCancelVideoTaskError};
 use crate::GatewayError;
 
 impl<'a> AdminAppState<'a> {
-    pub(crate) async fn list_background_task_runs(
+    pub(crate) async fn list_background_task_summaries(
         &self,
         query: &aether_data_contracts::repository::background_tasks::BackgroundTaskListQuery,
     ) -> Result<
-        aether_data_contracts::repository::background_tasks::StoredBackgroundTaskRunPage,
+        aether_data_contracts::repository::background_tasks::BackgroundTaskListPage,
         GatewayError,
     > {
-        self.app.list_background_task_runs(query).await
+        self.app.list_background_task_summaries(query).await
     }
 
     pub(crate) async fn find_background_task_run(
@@ -27,12 +27,13 @@ impl<'a> AdminAppState<'a> {
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<
         Vec<aether_data_contracts::repository::background_tasks::StoredBackgroundTaskEvent>,
         GatewayError,
     > {
         self.app
-            .list_background_task_events(run_id, offset, limit)
+            .list_background_task_events(run_id, offset, limit, include_payload)
             .await
     }
 
@@ -163,11 +164,11 @@ impl<'a> AdminAppState<'a> {
         crate::background::async_task::read_video_task_detail(self.app, task_id).await
     }
 
-    pub(crate) async fn read_video_task_video_source(
+    pub(crate) async fn video_task_video_source_from_task(
         &self,
-        task_id: &str,
+        task: &aether_data_contracts::repository::video_tasks::StoredVideoTask,
     ) -> Result<Option<crate::background::async_task::VideoTaskVideoSource>, GatewayError> {
-        crate::background::async_task::read_video_task_video_source(self.app, task_id).await
+        crate::background::async_task::video_task_video_source_from_task(self.app, task).await
     }
 
     pub(crate) async fn build_video_task_video_response(

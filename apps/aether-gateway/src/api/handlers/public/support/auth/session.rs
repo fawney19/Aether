@@ -2,10 +2,12 @@ use super::{
     auth_access_token_expiry_hours, auth_now, auth_refresh_cookie_name, auth_user_agent,
     build_auth_error_response, build_auth_internal_error_response, build_auth_json_response,
     build_auth_refresh_cookie_clear_header, build_auth_refresh_cookie_header, extract_bearer_token,
-    extract_client_device_id, extract_client_device_id_header, extract_cookie_value, http, json,
-    AppState, Body, GatewayPublicRequestContext, Response, AUTH_REFRESH_TOKEN_EXPIRATION_DAYS,
+    extract_cookie_value, http, invalid_device_response, json, AppState, Body,
+    GatewayPublicRequestContext, Response, AUTH_REFRESH_TOKEN_EXPIRATION_DAYS,
 };
+use crate::api::handlers::public::build_public_user_modules_status_payload;
 use crate::api::handlers::public::support::mark_sensitive_response_no_store;
+use crate::api::handlers::shared::query_param_optional_bool;
 use crate::identity::local_auth_token::LocalAuthTokenType;
 use crate::GatewayUserSessionView;
 use uuid::Uuid;
@@ -14,27 +16,10 @@ fn auth_token_error_is_internal(detail: &str) -> bool {
     !matches!(detail, "无效的Token" | "Token已过期") && !detail.starts_with("Token类型错误:")
 }
 
-pub(crate) fn create_auth_token(
-    token_type: LocalAuthTokenType,
-    payload: serde_json::Map<String, serde_json::Value>,
-    expires_at: chrono::DateTime<chrono::Utc>,
-) -> Result<String, String> {
-    crate::identity::local_auth_token::create_local_auth_token(token_type, payload, expires_at)
-}
-
-pub(crate) fn decode_auth_token(
-    token: &str,
-    expected_type: LocalAuthTokenType,
-) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-    crate::identity::local_auth_token::decode_local_auth_token(token, expected_type)
-}
-
-pub(super) fn auth_token_identity_matches_user(
-    payload: &serde_json::Map<String, serde_json::Value>,
-    user: &aether_data_runtime::repository::users::StoredUserAuthRecord,
-) -> bool {
-    crate::identity::local_auth_token::local_auth_token_identity_matches_user(payload, user)
-}
+pub(crate) use crate::identity::local_auth_token::{
+    create_local_auth_token as create_auth_token, decode_local_auth_token as decode_auth_token,
+};
+use crate::identity::session::{resolve_session, SessionError, SessionUse, ValidatedSession};
 
 pub(crate) fn build_auth_wallet_summary_payload(
     wallet: Option<&aether_data_runtime::repository::wallet::StoredWalletSnapshot>,
@@ -131,104 +116,50 @@ pub(crate) async fn resolve_authenticated_local_user(
             ));
         }
     };
-    let Some(user_id) = claims.get("user_id").and_then(serde_json::Value::as_str) else {
-        return Err(build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "无效的用户令牌",
-            false,
-        ));
-    };
-    let Some(session_id) = claims.get("session_id").and_then(serde_json::Value::as_str) else {
-        return Err(build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "登录会话已失效，请重新登录",
-            false,
-        ));
-    };
-    let user = match state.find_user_auth_by_id(user_id).await {
-        Ok(Some(user)) => user,
-        Ok(None) => {
-            return Err(build_auth_error_response(
-                http::StatusCode::FORBIDDEN,
-                "用户不存在或已禁用",
-                false,
-            ))
-        }
-        Err(err) => {
-            return Err(build_auth_internal_error_response(
-                "auth_session_user_lookup_failed",
-                err,
-                false,
-            ))
-        }
-    };
-    if !user.is_active || user.is_deleted {
-        return Err(build_auth_error_response(
-            http::StatusCode::FORBIDDEN,
-            "用户不存在或已禁用",
-            false,
-        ));
-    }
-    if !auth_token_identity_matches_user(&claims, &user) {
-        return Err(build_auth_error_response(
-            http::StatusCode::FORBIDDEN,
-            "无效的用户令牌",
-            false,
-        ));
-    }
-    let client_device_id = match extract_client_device_id(request_context, headers) {
-        Ok(value) => value,
-        Err(response) => return Err(response),
-    };
-    let now = auth_now();
-    let Some(session) = (match state.find_user_session(user_id, session_id).await {
-        Ok(value) => value,
-        Err(err) => {
-            return Err(build_auth_internal_error_response(
-                "auth_session_lookup_failed",
-                err,
-                false,
-            ))
-        }
-    }) else {
-        return Err(build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "登录会话已失效，请重新登录",
-            false,
-        ));
-    };
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-    {
-        return Err(build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "登录会话已失效，请重新登录",
-            false,
-        ));
-    }
-    if session.client_device_id != client_device_id {
-        return Err(build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "设备标识与登录会话不匹配",
-            false,
-        ));
-    }
-    if session.should_touch(now) {
-        let _ = state
-            .touch_user_session(
-                user_id,
-                session_id,
-                now,
-                None,
-                auth_user_agent(headers).as_deref(),
-            )
-            .await;
-    }
+    let validated = resolve_session(
+        state,
+        &claims,
+        headers,
+        request_context.request_query_string.as_deref(),
+        SessionUse::Account,
+    )
+    .await
+    .map_err(|err| session_error_response(err, false))?;
     Ok(AuthenticatedLocalUserContext {
-        user,
-        session_id: session.id,
+        user: validated.user,
+        session_id: validated.session.id,
     })
+}
+
+fn session_error_response(error: SessionError, refresh: bool) -> Response<Body> {
+    use http::StatusCode;
+    use SessionError::*;
+    let (status, detail) = match error {
+        SessionLookup(err) => {
+            return build_auth_internal_error_response(
+                if refresh {
+                    "auth_refresh_session_lookup_failed"
+                } else {
+                    "auth_session_lookup_failed"
+                },
+                err,
+                refresh,
+            )
+        }
+        InvalidDevice => return invalid_device_response(),
+        InvalidUserId | MissingSessionId | UnknownUser | IdentityMismatch if refresh => {
+            (StatusCode::UNAUTHORIZED, "无效的刷新令牌")
+        }
+        InvalidUserId => (StatusCode::UNAUTHORIZED, "无效的用户令牌"),
+        IdentityMismatch | NotAdmin => (StatusCode::FORBIDDEN, "无效的用户令牌"),
+        Disabled if refresh => (StatusCode::FORBIDDEN, "用户已禁用"),
+        Disabled | Deleted | UnknownUser => (StatusCode::FORBIDDEN, "用户不存在或已禁用"),
+        MissingSessionId | InvalidSession => {
+            (StatusCode::UNAUTHORIZED, "登录会话已失效，请重新登录")
+        }
+        DeviceMismatch => (StatusCode::UNAUTHORIZED, "设备标识与登录会话不匹配"),
+    };
+    build_auth_error_response(status, detail, refresh)
 }
 
 pub(crate) async fn handle_auth_me(
@@ -240,12 +171,30 @@ pub(crate) async fn handle_auth_me(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let wallet = state
-        .read_wallet_snapshot_for_auth(&auth.user.id, "", false)
-        .await
-        .ok()
-        .flatten();
-    let feature_settings = match state.read_user_feature_settings(&auth.user.id).await {
+    let include_modules = query_param_optional_bool(
+        request_context.request_query_string.as_deref(),
+        "include_modules",
+    ) == Some(true);
+    let (wallet, feature_settings, modules) = tokio::join!(
+        state.read_wallet_snapshot_for_auth(&auth.user.id, "", false),
+        state.read_user_feature_settings(&auth.user.id),
+        async {
+            if !include_modules {
+                return None;
+            }
+            // Module availability must not prevent the user from signing in.
+            // Omit the field on error so the client can retry independently.
+            match build_public_user_modules_status_payload(state).await {
+                Ok(status) => Some(status),
+                Err(err) => {
+                    tracing::warn!(error = ?err, "failed to read user module status");
+                    None
+                }
+            }
+        },
+    );
+    let wallet = wallet.ok().flatten();
+    let feature_settings = match feature_settings {
         Ok(value) => value,
         Err(err) => {
             return build_auth_internal_error_response(
@@ -255,9 +204,21 @@ pub(crate) async fn handle_auth_me(
             )
         }
     };
+    let mut payload = build_auth_me_payload(&auth.user, wallet.as_ref(), feature_settings);
+    if include_modules {
+        // The device proxy uses a deployment flag independently of the admin menu.
+        payload["vscodex_enabled"] = json!(super::super::vscodex::vscodex_enabled());
+        if crate::identity::roles::can_access_admin_console(&auth.user.role) {
+            payload["provider_plugins_configured"] =
+                json!(crate::providers::plugins::host_configured());
+        }
+    }
+    if let Some(modules) = modules {
+        payload["user_modules"] = modules;
+    }
     mark_sensitive_response_no_store(build_auth_json_response(
         http::StatusCode::OK,
-        build_auth_me_payload(&auth.user, wallet.as_ref(), feature_settings),
+        payload,
         None,
     ))
 }
@@ -294,74 +255,13 @@ pub(super) async fn handle_auth_refresh(
             return build_auth_error_response(http::StatusCode::UNAUTHORIZED, "刷新令牌失败", true);
         }
     };
-    let Some(user_id) = claims.get("user_id").and_then(serde_json::Value::as_str) else {
-        return build_auth_error_response(http::StatusCode::UNAUTHORIZED, "无效的刷新令牌", true);
-    };
-    let Some(session_id) = claims.get("session_id").and_then(serde_json::Value::as_str) else {
-        return build_auth_error_response(http::StatusCode::UNAUTHORIZED, "无效的刷新令牌", true);
-    };
-    let user = match state.find_user_auth_by_id(user_id).await {
-        Ok(Some(user)) => user,
-        Ok(None) => {
-            return build_auth_error_response(
-                http::StatusCode::UNAUTHORIZED,
-                "无效的刷新令牌",
-                true,
-            )
-        }
-        Err(err) => {
-            return build_auth_internal_error_response("auth_refresh_user_lookup_failed", err, true)
-        }
-    };
-    if !user.is_active {
-        return build_auth_error_response(http::StatusCode::FORBIDDEN, "用户已禁用", true);
-    }
-    if user.is_deleted {
-        return build_auth_error_response(http::StatusCode::FORBIDDEN, "用户不存在或已禁用", true);
-    }
-    if !auth_token_identity_matches_user(&claims, &user) {
-        return build_auth_error_response(http::StatusCode::UNAUTHORIZED, "无效的刷新令牌", true);
-    }
-    // Refresh is cookie-authenticated. Requiring a non-simple custom header keeps
-    // cross-site forms from rotating a victim's session via a query parameter.
-    let client_device_id = match extract_client_device_id_header(headers) {
-        Ok(value) => value,
-        Err(response) => return response,
-    };
-    let now = auth_now();
-    let Some(session) = (match state.find_user_session(user_id, session_id).await {
-        Ok(value) => value,
-        Err(err) => {
-            return build_auth_internal_error_response(
-                "auth_refresh_session_lookup_failed",
-                err,
-                true,
-            )
-        }
-    }) else {
-        return build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "登录会话已失效，请重新登录",
-            true,
-        );
-    };
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-    {
-        return build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "登录会话已失效，请重新登录",
-            true,
-        );
-    }
-    if session.client_device_id != client_device_id {
-        return build_auth_error_response(
-            http::StatusCode::UNAUTHORIZED,
-            "设备标识与登录会话不匹配",
-            true,
-        );
-    }
+    let ValidatedSession { user, session, now } =
+        match resolve_session(state, &claims, headers, None, SessionUse::RefreshCookie).await {
+            Ok(value) => value,
+            Err(err) => return session_error_response(err, true),
+        };
+    let user_id = &user.id;
+    let session_id = &session.id;
     let (is_valid, is_prev) = session.verify_refresh_token(&refresh_token, now);
     if !is_valid {
         match state
@@ -618,157 +518,66 @@ pub(crate) async fn build_auth_login_success_response(
     )
 }
 
-async fn try_auth_logout_with_access_token(
+async fn try_auth_logout(
     state: &AppState,
     request_context: &GatewayPublicRequestContext,
     headers: &http::HeaderMap,
+    token_type: LocalAuthTokenType,
 ) -> Option<Response<Body>> {
-    let token = extract_bearer_token(headers)?;
-    let claims = decode_auth_token(&token, LocalAuthTokenType::Access).ok()?;
-    let user_id = claims.get("user_id").and_then(serde_json::Value::as_str)?;
-    let session_id = claims
-        .get("session_id")
-        .and_then(serde_json::Value::as_str)?;
-    let user = match state.find_user_auth_by_id(user_id).await {
-        Ok(Some(user)) => user,
-        Ok(None) => return None,
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_user_lookup_failed",
-                err,
-                true,
-            ))
-        }
+    let (token, purpose, session_error, revoke_error) = match token_type {
+        LocalAuthTokenType::Access => (
+            extract_bearer_token(headers)?,
+            SessionUse::Logout,
+            "auth_logout_session_lookup_failed",
+            "auth_logout_session_revoke_failed",
+        ),
+        LocalAuthTokenType::Refresh => (
+            extract_cookie_value(headers, &auth_refresh_cookie_name())?,
+            SessionUse::RefreshCookie,
+            "auth_logout_refresh_session_lookup_failed",
+            "auth_logout_refresh_session_revoke_failed",
+        ),
     };
-    if !user.is_active || user.is_deleted || !auth_token_identity_matches_user(&claims, &user) {
-        return None;
-    }
-    let client_device_id = extract_client_device_id(request_context, headers).ok()?;
-    let now = auth_now();
-    let session = match state.find_user_session(user_id, session_id).await {
-        Ok(Some(session)) => session,
-        Ok(None) => return None,
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_session_lookup_failed",
-                err,
-                true,
-            ))
-        }
-    };
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-        || session.client_device_id != client_device_id
+    let claims = decode_auth_token(&token, token_type).ok()?;
+    let ValidatedSession { user, session, now } = match resolve_session(
+        state,
+        &claims,
+        headers,
+        request_context.request_query_string.as_deref(),
+        purpose,
+    )
+    .await
     {
-        return None;
-    }
-    match state
-        .revoke_user_session(user_id, session_id, now, "user_logout")
-        .await
-    {
-        Ok(true) => {}
-        Ok(false) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_session_revoke_failed",
-                "auth session was not revoked",
-                true,
-            ))
-        }
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_session_revoke_failed",
-                err,
-                true,
-            ))
-        }
-    }
-    Some(build_auth_json_response(
-        http::StatusCode::OK,
-        json!({ "message": "登出成功", "success": true }),
-        Some(build_auth_refresh_cookie_clear_header()),
-    ))
-}
-
-async fn try_auth_logout_with_refresh_cookie(
-    state: &AppState,
-    _request_context: &GatewayPublicRequestContext,
-    headers: &http::HeaderMap,
-) -> Option<Response<Body>> {
-    let refresh_token = extract_cookie_value(headers, &auth_refresh_cookie_name())?;
-    let claims = decode_auth_token(&refresh_token, LocalAuthTokenType::Refresh).ok()?;
-    let user_id = claims.get("user_id").and_then(serde_json::Value::as_str)?;
-    let session_id = claims
-        .get("session_id")
-        .and_then(serde_json::Value::as_str)?;
-    let user = match state.find_user_auth_by_id(user_id).await {
-        Ok(Some(user)) => user,
-        Ok(None) => return None,
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_refresh_user_lookup_failed",
-                err,
-                true,
-            ))
-        }
-    };
-    if !user.is_active || user.is_deleted || !auth_token_identity_matches_user(&claims, &user) {
-        return None;
-    }
-    // The cookie fallback must not accept the device binding from the URL: a
-    // cross-site form can submit query parameters but cannot set this header.
-    let client_device_id = match extract_client_device_id_header(headers) {
         Ok(value) => value,
-        Err(response) => return Some(response),
-    };
-    let now = auth_now();
-    let session = match state.find_user_session(user_id, session_id).await {
-        Ok(Some(session)) => session,
-        Ok(None) => return None,
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_refresh_session_lookup_failed",
-                err,
-                true,
-            ))
+        Err(SessionError::SessionLookup(err)) => {
+            return Some(build_auth_internal_error_response(session_error, err, true))
         }
+        Err(SessionError::InvalidDevice) if purpose == SessionUse::RefreshCookie => {
+            return Some(invalid_device_response())
+        }
+        Err(_) => return None,
     };
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-        || session.client_device_id != client_device_id
-    {
+    if purpose == SessionUse::RefreshCookie && !session.verify_refresh_token(&token, now).0 {
         return None;
     }
-    let (refresh_token_is_valid, _) = session.verify_refresh_token(&refresh_token, now);
-    if !refresh_token_is_valid {
-        return None;
-    }
-    match state
-        .revoke_user_session(user_id, session_id, now, "user_logout")
-        .await
-    {
-        Ok(true) => {}
-        Ok(false) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_refresh_session_revoke_failed",
+    Some(
+        match state
+            .revoke_user_session(&user.id, &session.id, now, "user_logout")
+            .await
+        {
+            Ok(true) => build_auth_json_response(
+                http::StatusCode::OK,
+                json!({ "message": "登出成功", "success": true }),
+                Some(build_auth_refresh_cookie_clear_header()),
+            ),
+            Ok(false) => build_auth_internal_error_response(
+                revoke_error,
                 "auth session was not revoked",
                 true,
-            ))
-        }
-        Err(err) => {
-            return Some(build_auth_internal_error_response(
-                "auth_logout_refresh_session_revoke_failed",
-                err,
-                true,
-            ))
-        }
-    }
-    Some(build_auth_json_response(
-        http::StatusCode::OK,
-        json!({ "message": "登出成功", "success": true }),
-        Some(build_auth_refresh_cookie_clear_header()),
-    ))
+            ),
+            Err(err) => build_auth_internal_error_response(revoke_error, err, true),
+        },
+    )
 }
 
 pub(super) async fn handle_auth_logout(
@@ -776,14 +585,10 @@ pub(super) async fn handle_auth_logout(
     request_context: &GatewayPublicRequestContext,
     headers: &http::HeaderMap,
 ) -> Response<Body> {
-    if let Some(response) = try_auth_logout_with_access_token(state, request_context, headers).await
-    {
-        return response;
-    }
-    if let Some(response) =
-        try_auth_logout_with_refresh_cookie(state, request_context, headers).await
-    {
-        return response;
+    for token_type in [LocalAuthTokenType::Access, LocalAuthTokenType::Refresh] {
+        if let Some(response) = try_auth_logout(state, request_context, headers, token_type).await {
+            return response;
+        }
     }
     build_auth_error_response(http::StatusCode::UNAUTHORIZED, "缺少认证令牌", true)
 }

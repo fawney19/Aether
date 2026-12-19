@@ -8,6 +8,7 @@ use super::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::unix_secs_to_rfc3339;
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_runtime::repository::wallet::stored_timestamp_unix_secs;
 use axum::{
@@ -209,6 +210,7 @@ async fn build_admin_list_billing_rules_response(
         "total": total,
         "page": page,
         "page_size": page_size,
+        "pagination": Pagination::page(total, page as usize, page_size as usize),
         "pages": admin_billing_pages(total, page_size),
     }))
     .into_response())

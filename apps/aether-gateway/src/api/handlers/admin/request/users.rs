@@ -239,8 +239,8 @@ impl<'a> AdminAppState<'a> {
         self.app.add_user_to_group(group_id, user_id).await
     }
 
-    pub(crate) async fn add_all_users_to_group(&self, group_id: &str) -> Result<(), GatewayError> {
-        self.app.add_all_users_to_group(group_id).await
+    pub(crate) async fn assign_ungrouped_users(&self, group_id: &str) -> Result<(), GatewayError> {
+        self.app.assign_ungrouped_users(group_id).await
     }
 
     pub(crate) async fn is_other_user_auth_email_taken(

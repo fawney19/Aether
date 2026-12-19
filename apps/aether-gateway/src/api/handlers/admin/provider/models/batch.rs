@@ -1,8 +1,11 @@
-use super::payloads::{admin_provider_model_name_exists, build_admin_provider_model_response};
+use super::payloads::build_admin_provider_model_response;
 use crate::api::handlers::admin::provider::shared::paths::admin_provider_models_batch_path;
 use crate::api::handlers::admin::provider::shared::payloads::AdminProviderModelCreateRequest;
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
+use crate::api::handlers::admin::shared::attach_admin_audit_response;
+use crate::api::handlers::shared::console;
 use crate::GatewayError;
+use aether_data_contracts::repository::global_models::ProviderModelsCreation;
 use axum::{
     body::{Body, Bytes},
     http,
@@ -40,11 +43,78 @@ fn validate_admin_provider_model_batch(
     Ok(normalized)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mapping {
+    provider_id: String,
+    model_id: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeleteMappings {
+    items: Vec<Mapping>,
+}
+
+async fn delete_mappings(
+    state: &AdminAppState<'_>,
+    body: Option<&Bytes>,
+) -> Result<Response<Body>, GatewayError> {
+    let bad = |detail| console::error_response(http::StatusCode::BAD_REQUEST, detail);
+    let Some(request) = body.and_then(|bytes| serde_json::from_slice::<DeleteMappings>(bytes).ok())
+    else {
+        return Ok(bad("请提供待移除的模型关联列表 items"));
+    };
+    let submitted = request.items.len();
+    if !(1..=MAX_ADMIN_PROVIDER_MODEL_BATCH_ITEMS).contains(&submitted) {
+        return Ok(bad("每次批量移除需提供 1 至 100 条模型关联"));
+    }
+    let mut owners = std::collections::BTreeMap::new();
+    let mut ids = Vec::with_capacity(submitted);
+    for item in request.items {
+        let id = item.model_id.trim();
+        let provider = item.provider_id.trim();
+        if id.is_empty() || provider.is_empty() {
+            return Ok(bad("模型关联 ID 和提供商 ID 不能为空"));
+        }
+        match owners.insert(id.to_owned(), provider.to_owned()) {
+            None => ids.push(id.to_owned()),
+            Some(owner) if owner != provider => return Ok(bad("同一关联不能指定不同的提供商")),
+            _ => {}
+        }
+    }
+    if !state.has_global_model_data_writer() {
+        return Ok(console::error_response(
+            http::StatusCode::SERVICE_UNAVAILABLE,
+            "模型写入暂不可用",
+        ));
+    }
+    let deleted = state
+        .delete_admin_provider_models(&owners)
+        .await?
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    Ok(attach_admin_audit_response(
+        Json(console::deletion_result(submitted, &ids, &deleted)).into_response(),
+        "admin_provider_models_batch_deleted",
+        "batch_delete_provider_models",
+        "provider_models_batch",
+        "batch",
+    ))
+}
+
 pub(super) async fn maybe_handle(
     state: &AdminAppState<'_>,
     request_context: &AdminRequestContext<'_>,
     request_body: Option<&Bytes>,
 ) -> Result<Option<Response<Body>>, GatewayError> {
+    if request_context.route_family() == Some("provider_models_manage")
+        && request_context.route_kind() == Some("batch_delete_provider_models")
+        && request_context.method() == http::Method::POST
+        && request_context.path() == "/api/admin/provider-models/batch-delete"
+    {
+        return delete_mappings(state, request_body).await.map(Some);
+    }
     if request_context.route_family() == Some("provider_models_manage")
         && request_context.route_kind() == Some("batch_create_provider_models")
         && request_context.method() == http::Method::POST
@@ -110,14 +180,20 @@ pub(super) async fn maybe_handle(
 
         // Complete request validation before the first write so a bad later item cannot leave
         // an earlier subset committed while the endpoint returns a validation error.
+        let names = payloads
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>();
+        let existing = state
+            .provider_model_ids_by_name(&provider_id, &names)
+            .await?;
         let mut staged = Vec::new();
         for (normalized_name, payload) in payloads {
-            if admin_provider_model_name_exists(state, &provider_id, &normalized_name, None).await?
-            {
+            if existing.contains_key(&normalized_name) {
                 continue;
             }
             let record = match state
-                .build_admin_provider_model_create_record(&provider_id, payload)
+                .build_admin_provider_model_create_record(&provider_id, payload, Some(&existing))
                 .await
             {
                 Ok(record) => record,
@@ -134,19 +210,15 @@ pub(super) async fn maybe_handle(
             staged.push(record);
         }
 
-        let mut created = Vec::with_capacity(staged.len());
-        for record in staged {
-            let Some(model) = state.create_admin_provider_model(&record).await? else {
-                return Ok(Some(
-                    (
-                        http::StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(json!({ "detail": "批量创建模型失败" })),
-                    )
-                        .into_response(),
-                ));
-            };
-            created.push(model);
-        }
+        let created = match state.create_admin_provider_models(&staged).await? {
+            ProviderModelsCreation::Created(created) => created,
+            ProviderModelsCreation::UnknownGlobalModel(id) => {
+                return Ok(Some(console::error_response(
+                    http::StatusCode::BAD_REQUEST,
+                    format!("GlobalModel {id} 不存在"),
+                )));
+            }
+        };
         let now_unix_secs = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .ok()

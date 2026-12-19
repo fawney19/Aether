@@ -405,6 +405,7 @@ impl<'a> AdminAppState<'a> {
                             signature.to_string(),
                             api_family.to_string(),
                             endpoint_kind.to_string(),
+                            imported_endpoint.is_active,
                             invalid!(normalize_admin_base_url(&imported_endpoint.base_url)),
                             imported_endpoint.custom_path,
                             prepare_imported_secret_safe_header_rules(

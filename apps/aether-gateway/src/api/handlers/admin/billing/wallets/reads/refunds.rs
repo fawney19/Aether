@@ -6,6 +6,7 @@ use super::super::shared::{
     ADMIN_WALLETS_API_KEY_REFUND_DETAIL,
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use axum::{
     body::Body,
@@ -60,6 +61,7 @@ pub(in super::super) async fn build_admin_wallet_refunds_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
     }))
     .into_response())
 }

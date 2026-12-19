@@ -45,7 +45,7 @@ impl std::fmt::Debug for AdminProviderOpsCredentialSnapshot {
 pub(super) struct AdminProviderOpsMergedCredentialSnapshot {
     pub(super) provider: StoredProviderCatalogProvider,
     pub(super) credentials: serde_json::Map<String, serde_json::Value>,
-    pub(super) saved_binding: ProviderOpsCredentialBinding,
+    pub(super) saved_binding: Option<ProviderOpsCredentialBinding>,
     pub(super) reused_saved_secret: bool,
 }
 
@@ -203,6 +203,22 @@ pub(super) async fn admin_provider_ops_merge_credentials(
     provider: &StoredProviderCatalogProvider,
     mut request_credentials: serde_json::Map<String, serde_json::Value>,
 ) -> Result<AdminProviderOpsMergedCredentialSnapshot, String> {
+    // A new provider has no previous connection or credentials to merge.
+    // Only an absent configuration takes this path. A malformed or unreadable
+    // saved configuration must still fail the normal snapshot checks.
+    if provider.config.as_ref().is_none_or(|config| {
+        config
+            .as_object()
+            .is_some_and(|fields| !fields.contains_key("provider_ops"))
+    }) {
+        return Ok(AdminProviderOpsMergedCredentialSnapshot {
+            provider: provider.clone(),
+            credentials: request_credentials,
+            saved_binding: None,
+            reused_saved_secret: false,
+        });
+    }
+
     let snapshot = admin_provider_ops_credential_snapshot(state, provider)
         .await
         .map_err(|_| "已保存的 Provider Ops 凭据无法解密或迁移".to_string())?;
@@ -239,7 +255,7 @@ pub(super) async fn admin_provider_ops_merge_credentials(
     Ok(AdminProviderOpsMergedCredentialSnapshot {
         provider: snapshot.provider,
         credentials: request_credentials,
-        saved_binding: snapshot.binding,
+        saved_binding: Some(snapshot.binding),
         reused_saved_secret,
     })
 }
@@ -429,6 +445,29 @@ pub(super) async fn persist_admin_provider_ops_runtime_credentials(
     ))
 }
 
+pub(super) async fn admin_provider_ops_requested_base_url(
+    state: &AdminAppState<'_>,
+    requested: Option<&str>,
+    provider: Option<&StoredProviderCatalogProvider>,
+    saved_binding: Option<&ProviderOpsCredentialBinding>,
+) -> Result<Option<String>, GatewayError> {
+    if let Some(url) = requested.map(str::trim).filter(|value| !value.is_empty()) {
+        return Ok(Some(url.to_string()));
+    }
+    if let Some(binding) = saved_binding {
+        return Ok(Some(binding.destination.base_url().to_string()));
+    }
+    let Some(provider) = provider else {
+        return Ok(None);
+    };
+    let endpoints = state
+        .list_provider_catalog_endpoints_by_provider_ids(std::slice::from_ref(&provider.id))
+        .await?;
+    Ok(resolve_admin_provider_ops_base_url(
+        provider, &endpoints, None,
+    ))
+}
+
 pub(super) async fn build_admin_provider_ops_saved_config_value(
     state: &AdminAppState<'_>,
     provider: &StoredProviderCatalogProvider,
@@ -452,14 +491,17 @@ pub(super) async fn build_admin_provider_ops_saved_config_value(
         payload.connector.credentials,
     )
     .await?;
-    let canonical_base_url = payload
-        .base_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| merged.saved_binding.destination.base_url());
+    let base_url = admin_provider_ops_requested_base_url(
+        state,
+        payload.base_url.as_deref(),
+        Some(&merged.provider),
+        merged.saved_binding.as_ref(),
+    )
+    .await
+    .map_err(|_| "无法读取 Provider Ops 端点".to_string())?
+    .ok_or_else(|| "请提供 API 地址".to_string())?;
     let canonical_destination =
-        canonicalize_provider_ops_base_url(canonical_base_url).map_err(ToString::to_string)?;
+        canonicalize_provider_ops_base_url(&base_url).map_err(ToString::to_string)?;
 
     let actions = payload
         .actions
@@ -494,15 +536,16 @@ pub(super) async fn build_admin_provider_ops_saved_config_value(
             .ok_or_else(|| "Provider Ops 配置格式无效".to_string())?,
         canonical_destination.base_url(),
     )?;
-    let same_secret_destination = merged.saved_binding.provider_id == new_binding.provider_id
-        && merged.saved_binding.architecture_id == new_binding.architecture_id
-        && merged.saved_binding.auth_type == new_binding.auth_type
-        && merged.saved_binding.destination == new_binding.destination;
-    if merged.reused_saved_secret && !same_secret_destination {
+    if merged.reused_saved_secret
+        && !merged
+            .saved_binding
+            .as_ref()
+            .is_some_and(|saved| saved.same_secret_destination(&new_binding))
+    {
         return Err("修改 Provider Ops 架构、认证类型或目标地址时必须重新填写凭据".to_string());
     }
     let mut merged_credentials = merged.credentials;
-    if merged.saved_binding != new_binding {
+    if merged.saved_binding.as_ref() != Some(&new_binding) {
         for field in PROVIDER_OPS_TRANSIENT_METADATA_FIELDS {
             merged_credentials.remove(*field);
         }
@@ -580,7 +623,6 @@ pub(super) async fn build_admin_provider_ops_config_payload(
     state: &AdminAppState<'_>,
     provider_id: &str,
     provider: Option<&StoredProviderCatalogProvider>,
-    endpoints: &[StoredProviderCatalogEndpoint],
 ) -> Result<serde_json::Value, GatewayError> {
     let Some(provider) = provider else {
         return Ok(json!({
@@ -611,11 +653,7 @@ pub(super) async fn build_admin_provider_ops_config_payload(
             .get("architecture_id")
             .and_then(serde_json::Value::as_str)
             .unwrap_or("generic_api"),
-        "base_url": resolve_admin_provider_ops_base_url(
-            provider,
-            endpoints,
-            Some(provider_ops_config),
-        ),
+        "base_url": snapshot.binding.destination.base_url(),
         "connector": {
             "auth_type": connector
                 .and_then(|connector| connector.get("auth_type"))

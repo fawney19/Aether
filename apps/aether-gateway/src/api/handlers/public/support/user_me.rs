@@ -37,6 +37,7 @@ use referral::*;
 mod profile;
 use profile::*;
 mod sessions;
+mod tasks;
 use sessions::*;
 mod shared;
 use shared::*;

@@ -1441,6 +1441,18 @@ impl StoredProviderCatalogKeyStats {
     }
 }
 
+impl StoredProviderCatalogKey {
+    pub fn has_active_capability(&self, capability: &str) -> bool {
+        self.is_active
+            && self
+                .capabilities
+                .as_ref()
+                .and_then(|v| v.get(capability))
+                .and_then(serde_json::Value::as_bool)
+                == Some(true)
+    }
+}
+
 #[async_trait]
 pub trait ProviderCatalogReadRepository: Send + Sync {
     fn clear_local_cache(&self) {}
@@ -1491,6 +1503,13 @@ pub trait ProviderCatalogReadRepository: Send + Sync {
         &self,
         provider_ids: &[String],
     ) -> Result<Vec<StoredProviderCatalogKey>, crate::DataLayerError>;
+
+    /// Only a literal JSON boolean on an active key counts. This check includes
+    /// disabled providers, just like the catalog used by the module settings.
+    async fn has_active_key_capability(
+        &self,
+        capability: &str,
+    ) -> Result<bool, crate::DataLayerError>;
 
     /// Returns at most one row per provider with active keys. Adapters should
     /// aggregate at the source and bypass cached health summaries.
@@ -1701,7 +1720,25 @@ pub trait ProviderCatalogWriteRepository: Send + Sync {
         updated_at_unix_secs: Option<u64>,
     ) -> Result<bool, crate::DataLayerError>;
 
-    async fn delete_key(&self, key_id: &str) -> Result<bool, crate::DataLayerError>;
+    /// Delete only matching rows and return their key ID -> provider ID mapping.
+    /// With a scope, a key reassigned to another provider must not be deleted.
+    async fn delete_keys(
+        &self,
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<std::collections::BTreeMap<String, String>, crate::DataLayerError>;
+
+    async fn delete_key(&self, key_id: &str) -> Result<bool, crate::DataLayerError> {
+        if key_id.trim().is_empty() {
+            return Err(crate::DataLayerError::InvalidInput(
+                "provider catalog key_id is empty".to_string(),
+            ));
+        }
+        Ok(!self
+            .delete_keys(&[key_id.to_owned()], None)
+            .await?
+            .is_empty())
+    }
 
     async fn compare_and_delete_key_oauth_credential(
         &self,

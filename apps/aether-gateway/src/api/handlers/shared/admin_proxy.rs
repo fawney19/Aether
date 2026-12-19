@@ -1,43 +1,37 @@
+use super::console;
 use crate::api::control::GatewayPublicRequestContext;
 use crate::observability::audit::attach_admin_audit_event;
-use axum::{
-    body::Body,
-    http,
-    response::{IntoResponse, Response},
-    Json,
-};
+use axum::{body::Body, http, response::Response};
 use serde_json::json;
 
 pub(crate) fn build_unhandled_admin_proxy_response(
     request_context: &GatewayPublicRequestContext,
 ) -> Response<Body> {
     let decision = request_context.control_decision.as_ref();
-    (
+    console::json_response(
         http::StatusCode::NOT_IMPLEMENTED,
-        Json(json!({
+        json!({
             "detail": "admin proxy route not implemented in rust frontdoor",
             "route_family": decision.and_then(|value| value.route_family.as_deref()),
             "route_kind": decision.and_then(|value| value.route_kind.as_deref()),
             "request_path": request_context.request_path,
-        })),
+        }),
     )
-        .into_response()
 }
 
 pub(crate) fn build_admin_proxy_auth_required_response(
     request_context: &GatewayPublicRequestContext,
 ) -> Response<Body> {
     let decision = request_context.control_decision.as_ref();
-    (
+    console::json_response(
         http::StatusCode::UNAUTHORIZED,
-        Json(json!({
+        json!({
             "detail": "admin authentication required",
             "route_family": decision.and_then(|value| value.route_family.as_deref()),
             "route_kind": decision.and_then(|value| value.route_kind.as_deref()),
             "request_path": request_context.request_path,
-        })),
+        }),
     )
-        .into_response()
 }
 
 pub(crate) fn attach_admin_audit_response(

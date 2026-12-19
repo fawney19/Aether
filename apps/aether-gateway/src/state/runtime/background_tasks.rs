@@ -1,8 +1,8 @@
 use crate::{AppState, GatewayError};
 use aether_data_contracts::repository::background_tasks::{
-    BackgroundTaskListQuery, BackgroundTaskSummary, StoredBackgroundTaskEvent,
-    StoredBackgroundTaskRun, StoredBackgroundTaskRunPage, UpsertBackgroundTaskEvent,
-    UpsertBackgroundTaskRun,
+    BackgroundTaskListPage, BackgroundTaskListQuery, BackgroundTaskSummary,
+    StoredBackgroundTaskEvent, StoredBackgroundTaskRun, StoredBackgroundTaskRunPage,
+    UpsertBackgroundTaskEvent, UpsertBackgroundTaskRun,
 };
 
 impl AppState {
@@ -12,6 +12,16 @@ impl AppState {
     ) -> Result<Option<StoredBackgroundTaskRun>, GatewayError> {
         self.data
             .find_background_task_run(run_id)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn list_background_task_summaries(
+        &self,
+        query: &BackgroundTaskListQuery,
+    ) -> Result<BackgroundTaskListPage, GatewayError> {
+        self.data
+            .list_background_task_summaries(query)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
@@ -31,9 +41,10 @@ impl AppState {
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<Vec<StoredBackgroundTaskEvent>, GatewayError> {
         self.data
-            .list_background_task_events(run_id, offset, limit)
+            .list_background_task_events(run_id, offset, limit, include_payload)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }

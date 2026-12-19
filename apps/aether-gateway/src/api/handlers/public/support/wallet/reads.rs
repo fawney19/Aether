@@ -3,6 +3,7 @@ use super::{
     query_param_value, resolve_authenticated_local_user, unix_secs_to_rfc3339, AppState, Body,
     GatewayPublicRequestContext, Response, WALLET_LEGACY_TIMEZONE,
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::round_to;
 use aether_data_contracts::repository::usage::UsageSettledCostSummaryQuery;
 use aether_data_runtime::repository::wallet::stored_timestamp_unix_secs;
@@ -411,6 +412,7 @@ pub(super) async fn handle_wallet_transactions(
             json!({
                 "items": [],
                 "total": 0,
+                "pagination": Pagination::offset(0, limit, offset),
                 "limit": limit,
                 "offset": offset,
             })
@@ -447,6 +449,7 @@ pub(super) async fn handle_wallet_transactions(
     let mut payload = json!({
         "items": items,
         "total": total,
+        "pagination": Pagination::offset(total, limit, offset),
         "limit": limit,
         "offset": offset,
     });

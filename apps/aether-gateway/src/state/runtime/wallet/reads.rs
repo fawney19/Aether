@@ -200,6 +200,17 @@ impl AppState {
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
+    pub(crate) async fn wallet_recharge_statuses(
+        &self,
+        user_id: &str,
+        order_ids: &[String],
+    ) -> Result<std::collections::BTreeMap<String, String>, GatewayError> {
+        self.data
+            .wallet_recharge_statuses(user_id, order_ids)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
     pub(crate) async fn find_wallet_payment_order_by_user_id(
         &self,
         user_id: &str,

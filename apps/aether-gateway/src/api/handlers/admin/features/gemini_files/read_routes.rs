@@ -10,6 +10,7 @@ use crate::api::handlers::admin::shared::{
     is_admin_gemini_files_mappings_root, is_admin_gemini_files_stats_root,
     query_param_optional_bool, query_param_value, unix_secs_to_rfc3339,
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use aether_data_contracts::repository::provider_catalog::StoredProviderCatalogKey;
 use axum::body::Body;
@@ -23,21 +24,20 @@ use std::collections::{BTreeMap, BTreeSet};
 struct AdminGeminiFilesPageQuery {
     page: usize,
     page_size: usize,
+    offset: usize,
     include_expired: bool,
     search: Option<String>,
 }
 
 fn admin_gemini_files_page_query(
     request_context: &AdminRequestContext<'_>,
-) -> Result<Option<AdminGeminiFilesPageQuery>, GatewayError> {
+) -> Result<AdminGeminiFilesPageQuery, &'static str> {
     let query = request_context.query_string();
     let page = match query_param_value(query, "page") {
         Some(raw) => raw.parse::<usize>().ok().filter(|value| *value >= 1),
         None => Some(ADMIN_GEMINI_FILES_DEFAULT_PAGE),
     }
-    .ok_or_else(|| {
-        GatewayError::Internal("admin gemini files page query should validate".to_string())
-    })?;
+    .ok_or("page must be a positive integer")?;
     let page_size = match query_param_value(query, "page_size") {
         Some(raw) => raw
             .parse::<usize>()
@@ -45,20 +45,27 @@ fn admin_gemini_files_page_query(
             .filter(|value| (1..=ADMIN_GEMINI_FILES_MAX_PAGE_SIZE).contains(value)),
         None => Some(ADMIN_GEMINI_FILES_DEFAULT_PAGE_SIZE),
     }
-    .ok_or_else(|| {
-        GatewayError::Internal("admin gemini files page_size query should validate".to_string())
-    })?;
-    let include_expired = query_param_optional_bool(query, "include_expired").unwrap_or(false);
+    .ok_or("page_size must be between 1 and 100")?;
+    let offset = (page - 1)
+        .checked_mul(page_size)
+        .filter(|value| i64::try_from(*value).is_ok())
+        .ok_or("page offset is out of range")?;
+    let include_expired = match query_param_optional_bool(query, "include_expired") {
+        Some(value) => value,
+        None if query_param_value(query, "include_expired").is_none() => false,
+        None => return Err("include_expired must be a boolean"),
+    };
     let search = query_param_value(query, "search").and_then(|value| {
         let trimmed = value.trim().to_string();
         (!trimmed.is_empty()).then_some(trimmed)
     });
-    Ok(Some(AdminGeminiFilesPageQuery {
+    Ok(AdminGeminiFilesPageQuery {
         page,
         page_size,
+        offset,
         include_expired,
         search,
-    }))
+    })
 }
 
 async fn admin_gemini_files_key_name_map(
@@ -168,9 +175,14 @@ pub(super) async fn maybe_build_local_admin_gemini_files_read_response(
                     ADMIN_GEMINI_FILES_DATA_UNAVAILABLE_DETAIL,
                 )));
             }
-            let page = match admin_gemini_files_page_query(request_context)? {
-                Some(value) => value,
-                None => return Ok(None),
+            let page = match admin_gemini_files_page_query(request_context) {
+                Ok(value) => value,
+                Err(detail) => {
+                    return Ok(Some(admin_gemini_files_error_response(
+                        http::StatusCode::BAD_REQUEST,
+                        detail,
+                    )))
+                }
             };
             let mappings = state
                 .list_gemini_file_mappings(
@@ -178,7 +190,7 @@ pub(super) async fn maybe_build_local_admin_gemini_files_read_response(
                         user_id: None,
                         include_expired: page.include_expired,
                         search: page.search.clone(),
-                        offset: (page.page - 1).saturating_mul(page.page_size),
+                        offset: page.offset,
                         limit: page.page_size,
                         now_unix_secs,
                     },
@@ -209,6 +221,7 @@ pub(super) async fn maybe_build_local_admin_gemini_files_read_response(
                     "total": mappings.total,
                     "page": page.page,
                     "page_size": page.page_size,
+                    "pagination": Pagination::page(mappings.total as u64, page.page, page.page_size),
                 }))
                 .into_response(),
             ))

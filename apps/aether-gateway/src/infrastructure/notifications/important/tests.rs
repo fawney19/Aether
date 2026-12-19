@@ -9,6 +9,46 @@ use crate::{data::GatewayDataState, AppState};
 use aether_crypto::DEVELOPMENT_ENCRYPTION_KEY;
 use serde_json::json;
 
+#[test]
+fn notification_test_rejects_invalid_channels_instead_of_using_defaults() {
+    use super::ImportantNotificationTestRequest as Request;
+
+    for input in [
+        r#"{"channel":"mailer"}"#,
+        r#"{"channel":""}"#,
+        r#"{"channel":null}"#,
+        r#"{"channel":true}"#,
+        r#"{"channeel":"bark"}"#,
+        r#"{"channel":"bark","channel":"all"}"#,
+        r#"{"channel":"bark","item_key":3}"#,
+        "[]",
+        "null",
+        "{",
+    ] {
+        assert!(Request::parse(Some(input.as_bytes())).is_err(), "{input}");
+    }
+    for input in [None, Some(""), Some("{}"), Some(r#"{"channel":"global"}"#)] {
+        let request = Request::parse(input.map(str::as_bytes)).unwrap();
+        assert_eq!(request.channel, None);
+    }
+    for (raw, expected) in [
+        ("email", ImportantNotificationChannelFilter::Email),
+        (" ALL ", ImportantNotificationChannelFilter::All),
+        (
+            "server_chan",
+            ImportantNotificationChannelFilter::ServerChan,
+        ),
+        ("serverchan", ImportantNotificationChannelFilter::ServerChan),
+        ("serve_chan", ImportantNotificationChannelFilter::ServerChan),
+        ("bark", ImportantNotificationChannelFilter::Bark),
+    ] {
+        let input = json!({"channel": raw, "item_key": "provider_quota_alert"}).to_string();
+        let request = Request::parse(Some(input.as_bytes())).unwrap();
+        assert_eq!(request.channel, Some(expected));
+        assert_eq!(request.item_key.as_deref(), Some("provider_quota_alert"));
+    }
+}
+
 #[tokio::test]
 async fn unused_email_channel_does_not_load_or_migrate_smtp_password() {
     for (email_enabled, recipients) in [(false, "ops@example.com"), (true, "")] {

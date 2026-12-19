@@ -18,14 +18,12 @@ use super::credentials::{
 };
 use super::gate::GatewayLocalAuthRejection;
 use super::principal::derive_principal_candidate;
+use super::session::{resolve_session, SessionError, SessionUse};
 use super::types::{
     GatewayCredentialCarrier, GatewayPrincipalCandidate, GatewayTrustedAuthHeaders,
 };
 use crate::api::control::GatewayControlDecision;
-use crate::api::headers::header_value_str;
-use crate::identity::local_auth_token::{
-    decode_local_auth_token, local_auth_token_identity_matches_user, LocalAuthTokenType,
-};
+use crate::identity::local_auth_token::{decode_local_auth_token, LocalAuthTokenType};
 use crate::infrastructure::cache::{AuthContextCacheGeneration, AuthContextInflightRegistration};
 
 const AUTH_CONTEXT_CACHE_TTL: Duration = Duration::from_secs(60);
@@ -401,7 +399,19 @@ async fn resolve_local_admin_principal(
         return Ok(None);
     }
 
-    resolve_local_admin_principal_from_claims(state, headers, uri, &claims).await
+    let resolved =
+        match resolve_session(state, &claims, headers, uri.query(), SessionUse::Admin).await {
+            Ok(value) => value,
+            Err(SessionError::SessionLookup(err)) => return Err(err),
+            Err(_) => return Ok(None),
+        };
+    Ok(Some(GatewayAdminPrincipalContext {
+        user_id: resolved.user.id,
+        user_role: resolved.user.role,
+        session_id: Some(resolved.session.id),
+        management_token_id: None,
+        management_token_permissions: None,
+    }))
 }
 
 pub(crate) async fn resolve_local_admin_session_principal(
@@ -410,93 +420,6 @@ pub(crate) async fn resolve_local_admin_session_principal(
     uri: &Uri,
 ) -> Result<Option<GatewayAdminPrincipalContext>, GatewayError> {
     resolve_local_admin_principal(state, headers, uri, Some("admin:operational")).await
-}
-
-async fn resolve_local_admin_principal_from_claims(
-    state: &AppState,
-    headers: &http::HeaderMap,
-    uri: &Uri,
-    claims: &serde_json::Map<String, Value>,
-) -> Result<Option<GatewayAdminPrincipalContext>, GatewayError> {
-    let Some(user_id) = claims.get("user_id").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    let Some(session_id) = claims.get("session_id").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    let Some(client_device_id) = extract_local_admin_client_device_id(headers, uri) else {
-        return Ok(None);
-    };
-
-    let Some(user) = state.find_user_auth_by_id(user_id).await? else {
-        return Ok(None);
-    };
-    if !user.is_active
-        || user.is_deleted
-        || !crate::identity::roles::can_access_admin_console(&user.role)
-    {
-        return Ok(None);
-    }
-    if !local_auth_token_identity_matches_user(claims, &user) {
-        return Ok(None);
-    }
-
-    let now = chrono::Utc::now();
-    let Some(session) = state.find_user_session(user_id, session_id).await? else {
-        return Ok(None);
-    };
-    if session.is_revoked()
-        || session.is_expired(now)
-        || session.security_version != user.security_version
-        || session.client_device_id != client_device_id
-    {
-        return Ok(None);
-    }
-
-    if session.should_touch(now) {
-        let _ = state
-            .touch_user_session(
-                user_id,
-                session_id,
-                now,
-                None,
-                local_admin_user_agent(headers).as_deref(),
-            )
-            .await;
-    }
-
-    Ok(Some(GatewayAdminPrincipalContext {
-        user_id: user.id,
-        user_role: user.role,
-        session_id: Some(session.id),
-        management_token_id: None,
-        management_token_permissions: None,
-    }))
-}
-
-fn extract_local_admin_client_device_id(headers: &http::HeaderMap, uri: &Uri) -> Option<String> {
-    let header_value = header_value_str(headers, "x-client-device-id");
-    let query_value = uri.query().and_then(|query| {
-        url::form_urlencoded::parse(query.as_bytes())
-            .find(|(key, _)| key == "client_device_id")
-            .map(|(_, value)| value.into_owned())
-    });
-    let candidate = header_value.or(query_value)?;
-    let candidate = candidate.trim();
-    if candidate.is_empty()
-        || candidate.len() > 128
-        || !candidate
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
-    {
-        return None;
-    }
-    Some(candidate.to_string())
-}
-
-fn local_admin_user_agent(headers: &http::HeaderMap) -> Option<String> {
-    header_value_str(headers, http::header::USER_AGENT.as_str())
-        .map(|value| value.chars().take(1000).collect())
 }
 
 pub(crate) async fn resolve_execution_runtime_auth_context(

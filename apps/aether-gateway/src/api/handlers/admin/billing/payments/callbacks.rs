@@ -4,6 +4,7 @@ use super::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::query_param_value;
+use crate::api::handlers::shared::console::Pagination;
 use crate::GatewayError;
 use axum::{
     body::Body,
@@ -53,6 +54,7 @@ async fn build_admin_payment_callbacks_response(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "pagination": Pagination::offset(total, limit, offset),
     }))
     .into_response())
 }

@@ -6,6 +6,7 @@ use super::{
     wallet_transaction_payload_from_record, AppState, Body, GatewayPublicRequestContext, Response,
     WALLET_LEGACY_TIMEZONE,
 };
+use crate::api::handlers::shared::console::Pagination;
 use serde_json::json;
 
 fn wallet_flow_sort_key(item_type: &str, payload: &serde_json::Value) -> (String, u8, String) {
@@ -88,6 +89,7 @@ pub(super) async fn handle_wallet_flow(
             "today_entry": serde_json::Value::Null,
             "items": [],
             "total": 0,
+            "pagination": Pagination::offset(0, limit, offset),
             "limit": limit,
             "offset": offset,
         });
@@ -194,6 +196,7 @@ pub(super) async fn handle_wallet_flow(
         "today_entry": today_entry,
         "items": items,
         "total": total,
+        "pagination": Pagination::offset(total, limit, offset),
         "limit": limit,
         "offset": offset,
     });

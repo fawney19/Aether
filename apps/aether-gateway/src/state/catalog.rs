@@ -307,12 +307,46 @@ impl AppState {
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
+    pub(crate) async fn list_admin_global_model_options(
+        &self,
+        query: &global_models::AdminGlobalModelListQuery,
+    ) -> Result<
+        global_models::StoredAdminGlobalModelPage<global_models::StoredAdminGlobalModelOption>,
+        GatewayError,
+    > {
+        self.data
+            .list_admin_global_model_options(query)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<std::collections::BTreeMap<String, String>, GatewayError> {
+        self.data
+            .provider_model_ids_by_name(provider_id, names)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
     pub(crate) async fn list_admin_global_models(
         &self,
         query: &global_models::AdminGlobalModelListQuery,
     ) -> Result<global_models::StoredAdminGlobalModelPage, GatewayError> {
         self.data
             .list_admin_global_models(query)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
+    ) -> Result<Vec<global_models::StoredAdminProviderModel>, GatewayError> {
+        self.data
+            .list_admin_provider_models_by_provider_ids(provider_ids)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
@@ -368,6 +402,59 @@ impl AppState {
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
+    pub(crate) async fn import_admin_models(
+        &self,
+        request: &global_models::AdminModelImport,
+    ) -> Result<std::collections::BTreeMap<String, global_models::ImportedAdminModel>, GatewayError>
+    {
+        let rows = self
+            .data
+            .import_admin_models(request)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if rows
+            .values()
+            .any(|r| r.created_provider_model || r.created_global_model)
+        {
+            self.invalidate_provider_routing_caches();
+        }
+        Ok(rows)
+    }
+
+    pub(crate) async fn assign_admin_provider_models(
+        &self,
+        assignments: &[global_models::AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<global_models::ModelAssignmentOutcome>, GatewayError> {
+        let outcomes = self
+            .data
+            .assign_admin_provider_models(assignments, create_models)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if outcomes
+            .iter()
+            .any(global_models::ModelAssignmentOutcome::is_created)
+        {
+            self.invalidate_provider_routing_caches();
+        }
+        Ok(outcomes)
+    }
+
+    pub(crate) async fn create_admin_provider_models(
+        &self,
+        records: &[global_models::UpsertAdminProviderModelRecord],
+    ) -> Result<global_models::ProviderModelsCreation, GatewayError> {
+        let result = self
+            .data
+            .create_admin_provider_models(records)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if result.changed() {
+            self.invalidate_provider_routing_caches();
+        }
+        Ok(result)
+    }
+
     pub(crate) async fn create_admin_provider_model(
         &self,
         record: &global_models::UpsertAdminProviderModelRecord,
@@ -398,20 +485,33 @@ impl AppState {
         Ok(updated)
     }
 
+    pub(crate) async fn delete_admin_provider_models(
+        &self,
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, GatewayError> {
+        let deleted = self
+            .data
+            .delete_admin_provider_models(model_providers)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if !deleted.is_empty() {
+            self.invalidate_provider_routing_caches();
+        }
+        Ok(deleted)
+    }
+
     pub(crate) async fn delete_admin_provider_model(
         &self,
         provider_id: &str,
         model_id: &str,
     ) -> Result<bool, GatewayError> {
-        let deleted = self
-            .data
-            .delete_admin_provider_model(provider_id, model_id)
-            .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))?;
-        if deleted {
-            self.invalidate_provider_routing_caches();
-        }
-        Ok(deleted)
+        Ok(!self
+            .delete_admin_provider_models(&std::collections::BTreeMap::from([(
+                model_id.to_owned(),
+                provider_id.to_owned(),
+            )]))
+            .await?
+            .is_empty())
     }
 
     pub(crate) async fn create_admin_global_model(
@@ -449,11 +549,21 @@ impl AppState {
         global_model_id: &str,
     ) -> Result<bool, GatewayError> {
         let deleted = self
+            .delete_admin_global_models(&[global_model_id.to_string()])
+            .await?;
+        Ok(!deleted.is_empty())
+    }
+
+    pub(crate) async fn delete_admin_global_models(
+        &self,
+        ids: &[String],
+    ) -> Result<Vec<String>, GatewayError> {
+        let deleted = self
             .data
-            .delete_admin_global_model(global_model_id)
+            .delete_admin_global_models(ids)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))?;
-        if deleted {
+        if !deleted.is_empty() {
             self.invalidate_provider_routing_caches();
         }
         Ok(deleted)
@@ -537,6 +647,16 @@ impl AppState {
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))?;
         self.open_provider_catalog_keys(keys).await
+    }
+
+    pub(crate) async fn has_active_key_capability(
+        &self,
+        capability: &str,
+    ) -> Result<bool, GatewayError> {
+        self.data
+            .has_active_key_capability(capability)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
     }
 
     pub(crate) async fn active_key_routing_summaries(
@@ -799,25 +919,15 @@ impl AppState {
             )
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))?;
-        for key_id in key_ids {
-            if let Err(err) = self
-                .data
-                .delete_pool_member_scores_for_member(
-                    &pool_scores::PoolMemberIdentity::provider_api_key(
-                        provider_id.to_string(),
-                        key_id.to_string(),
-                    ),
-                )
-                .await
-            {
-                warn!(
-                    provider_id,
-                    key_id,
-                    error = ?err,
-                    "gateway provider catalog cleanup: failed to delete pool member scores"
-                );
-            }
-        }
+        self.clear_deleted_key_scores(
+            key_ids
+                .iter()
+                .map(|key_id| {
+                    pool_scores::PoolMemberIdentity::provider_api_key(provider_id, key_id)
+                })
+                .collect(),
+        )
+        .await;
         if !endpoint_ids.is_empty() || !key_ids.is_empty() {
             self.invalidate_provider_routing_caches();
         }
@@ -1151,45 +1261,66 @@ impl AppState {
         Ok(updated)
     }
 
+    async fn clear_deleted_key_scores(&self, identities: Vec<pool_scores::PoolMemberIdentity>) {
+        if identities.is_empty() {
+            return;
+        }
+        if let Err(err) = self
+            .data
+            .delete_pool_member_scores_for_members(&identities)
+            .await
+        {
+            warn!(
+                count = identities.len(),
+                error = ?err,
+                "gateway provider catalog cleanup: failed to delete pool member scores"
+            );
+        }
+    }
+
+    pub(crate) async fn delete_provider_catalog_keys(
+        &self,
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<std::collections::BTreeSet<String>, GatewayError> {
+        let deleted = self
+            .data
+            .delete_provider_catalog_keys(key_ids, provider_id)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        if deleted.is_empty() {
+            return Ok(Default::default());
+        }
+        // Invalidate once, immediately after the write, even if cleanup fails.
+        self.invalidate_provider_routing_caches();
+        self.clear_deleted_key_scores(
+            deleted
+                .iter()
+                .map(|(key_id, owner)| {
+                    pool_scores::PoolMemberIdentity::provider_api_key(owner, key_id)
+                })
+                .collect(),
+        )
+        .await;
+        let ids = deleted.into_keys().collect::<Vec<_>>();
+        if let Some(provider_id) = provider_id {
+            // Scoped pool operations also maintain provider-level references.
+            self.data
+                .cleanup_deleted_provider_catalog_refs(provider_id, false, &[], &ids)
+                .await
+                .map_err(|err| GatewayError::Internal(err.to_string()))?;
+        }
+        Ok(ids.into_iter().collect())
+    }
+
     pub(crate) async fn delete_provider_catalog_key(
         &self,
         key_id: &str,
     ) -> Result<bool, GatewayError> {
-        let existing_key = self
-            .data
-            .list_provider_catalog_keys_by_ids(&[key_id.to_string()])
-            .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))?
-            .into_iter()
-            .next();
         let deleted = self
-            .data
-            .delete_provider_catalog_key(key_id)
-            .await
-            .map_err(|err| GatewayError::Internal(err.to_string()))?;
-        if deleted {
-            if let Some(key) = existing_key {
-                if let Err(err) = self
-                    .data
-                    .delete_pool_member_scores_for_member(
-                        &pool_scores::PoolMemberIdentity::provider_api_key(
-                            key.provider_id.clone(),
-                            key.id.clone(),
-                        ),
-                    )
-                    .await
-                {
-                    warn!(
-                        provider_id = %key.provider_id,
-                        key_id = %key.id,
-                        error = ?err,
-                        "gateway provider catalog key delete: failed to delete pool member scores"
-                    );
-                }
-            }
-            self.invalidate_provider_routing_caches();
-        }
-        Ok(deleted)
+            .delete_provider_catalog_keys(&[key_id.to_owned()], None)
+            .await?;
+        Ok(!deleted.is_empty())
     }
 
     pub(crate) async fn compare_and_delete_provider_catalog_key_oauth_credential(

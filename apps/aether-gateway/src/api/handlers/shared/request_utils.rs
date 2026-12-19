@@ -244,6 +244,12 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                 | (Some("endpoints_manage"), http::Method::PUT, Some("update_key"))
                 | (Some("endpoints_manage"), http::Method::PUT, Some("update_endpoint"))
                 | (Some("modules_manage"), http::Method::PUT, Some("set_enabled"))
+                | (Some("tasks_manage"), http::Method::POST, Some("trigger"))
+                | (
+                    Some("referrals_manage"),
+                    http::Method::POST,
+                    Some("retry_referral_reward" | "void_referral_reward"),
+                )
                 | (Some("management_tokens_manage"), http::Method::POST, Some("create_token"))
                 | (Some("management_tokens_manage"), http::Method::PUT, Some("update_token"))
                 | (Some("oauth_manage"), http::Method::PUT, Some("upsert_provider"))
@@ -269,7 +275,7 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                 | (
                     Some("provider_oauth_manage"),
                     http::Method::POST,
-                    Some("start_batch_import_oauth_task"),
+                    Some("start_batch_import_oauth_task" | "start_agent_identity_import_task"),
                 )
                 | (Some("provider_oauth_manage"), http::Method::POST, Some("device_authorize"))
                 | (Some("provider_oauth_manage"), http::Method::POST, Some("device_poll"))
@@ -282,7 +288,11 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                 | (Some("system_manage"), http::Method::POST, Some("apply_update"))
                 | (Some("system_manage"), http::Method::PUT, Some("settings_set"))
                 | (Some("system_manage"), http::Method::PUT, Some("config_set"))
-                | (Some("system_manage"), http::Method::PUT, Some("referral_settings_set"))
+                | (
+                    Some("system_manage"),
+                    http::Method::PUT,
+                    Some("referral_settings_set" | "smtp_set"),
+                )
                 | (Some("system_manage"), http::Method::PUT, Some("email_template_set"))
                 | (Some("system_manage"), http::Method::POST, Some("email_template_preview"))
                 | (
@@ -303,7 +313,7 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                 | (
                     Some("provider_models_manage"),
                     http::Method::POST,
-                    Some("batch_create_provider_models"),
+                    Some("batch_create_provider_models" | "batch_delete_provider_models"),
                 )
                 | (
                     Some("provider_models_manage"),
@@ -322,7 +332,6 @@ pub(crate) fn admin_proxy_local_requires_buffered_body(
                     Some("execute_provider_action"),
                 )
                 | (Some("provider_ops_manage"), http::Method::POST, Some("batch_balance"))
-                | (Some("provider_ops_manage"), http::Method::POST, Some("connect_provider"))
                 | (Some("provider_ops_manage"), http::Method::POST, Some("verify_provider"))
                 | (Some("provider_ops_manage"), http::Method::PUT, Some("save_provider_config"))
                 | (Some("announcements_manage"), http::Method::POST, Some("create_announcement"))

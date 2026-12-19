@@ -2781,6 +2781,14 @@ pub trait WalletReadRepository: Send + Sync {
         user_id: &str,
     ) -> Result<u64, crate::DataLayerError>;
 
+    /// Look up payment states for a bounded set of the user's recharge orders.
+    /// Omit unknown IDs, other owners and plan purchases. Do not load checkouts.
+    async fn wallet_recharge_statuses(
+        &self,
+        user_id: &str,
+        order_ids: &[String],
+    ) -> Result<std::collections::BTreeMap<String, String>, crate::DataLayerError>;
+
     async fn find_wallet_payment_order_by_user_id(
         &self,
         user_id: &str,

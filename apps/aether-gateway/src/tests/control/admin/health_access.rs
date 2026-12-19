@@ -554,6 +554,29 @@ async fn gateway_handles_admin_health_summary_locally_with_trusted_admin_princip
     assert_eq!(payload["endpoints"]["total"], 2);
     assert_eq!(payload["endpoints"]["active"], 2);
     assert_eq!(payload["endpoints"]["unhealthy"], 1);
+    for (id, score) in [
+        ("endpoint-openai-healthy", 0.9),
+        ("endpoint-openai-unhealthy", 0.2),
+    ] {
+        let detail = reqwest::Client::new()
+            .get(format!(
+                "{gateway_url}/api/admin/endpoints/health/endpoint/{id}"
+            ))
+            .header(GATEWAY_HEADER, "rust-phase3b")
+            .header(TRUSTED_ADMIN_USER_ID_HEADER, "admin-user-123")
+            .header(TRUSTED_ADMIN_USER_ROLE_HEADER, "admin")
+            .header(TRUSTED_ADMIN_SESSION_ID_HEADER, "session-123")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(detail.status(), StatusCode::OK);
+        assert_eq!(
+            detail.json::<serde_json::Value>().await.unwrap(),
+            json!({
+                "endpoint_id": id, "endpoint_health_score": score, "endpoint_is_active": true,
+            })
+        );
+    }
     assert_eq!(payload["keys"]["total"], 2);
     assert_eq!(payload["keys"]["active"], 2);
     assert_eq!(payload["keys"]["unhealthy"], 1);

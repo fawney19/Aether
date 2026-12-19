@@ -889,6 +889,36 @@ impl UserReadRepository for InMemoryUserReadRepository {
         Ok(true)
     }
 
+    async fn assign_ungrouped_users(&self, group_id: &str) -> Result<u64, DataLayerError> {
+        if self.read_only
+            || !self
+                .groups_by_id
+                .read()
+                .expect("user repository lock")
+                .contains_key(group_id)
+        {
+            return Ok(0);
+        }
+        let mut eligible = self
+            .auth_by_id
+            .read()
+            .expect("user repository lock")
+            .values()
+            .filter(|user| !user.is_deleted && !user.role.eq_ignore_ascii_case("admin"))
+            .map(|user| user.id.clone())
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut members = self.group_members.write().expect("user repository lock");
+        for (_, user_id) in members.keys() {
+            eligible.remove(user_id);
+        }
+        let added = eligible.len() as u64;
+        let now = chrono::Utc::now();
+        for user_id in eligible {
+            members.insert((group_id.to_owned(), user_id), now);
+        }
+        Ok(added)
+    }
+
     async fn add_user_to_group(
         &self,
         group_id: &str,
@@ -2736,6 +2766,64 @@ mod tests {
             .expect("lookup should succeed");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0], user);
+    }
+
+    #[tokio::test]
+    async fn default_group_assignment_skips_existing_memberships_and_is_idempotent() {
+        let users = ["fresh", "grouped", "admin", "deleted"].map(|id| {
+            let role = if id == "admin" { "admin" } else { "user" };
+            StoredUserAuthRecord::new(
+                id.into(),
+                None,
+                false,
+                id.into(),
+                None,
+                role.into(),
+                "local".into(),
+                None,
+                None,
+                None,
+                true,
+                id == "deleted",
+                None,
+                None,
+            )
+            .expect("test user")
+        });
+        let repository = InMemoryUserReadRepository::seed_auth_users(users);
+        let existing = repository
+            .create_user_group(user_group_record("Existing", 1))
+            .await
+            .unwrap()
+            .expect("insert group");
+        let target = repository
+            .create_user_group(user_group_record("Target", 2))
+            .await
+            .unwrap()
+            .expect("insert group");
+        repository
+            .add_user_to_group(&existing.id, "grouped")
+            .await
+            .unwrap();
+        assert_eq!(
+            repository.assign_ungrouped_users(&target.id).await.unwrap(),
+            1
+        );
+        assert_eq!(
+            repository.assign_ungrouped_users(&target.id).await.unwrap(),
+            0
+        );
+        let added = repository
+            .list_user_group_members(&target.id)
+            .await
+            .unwrap();
+        assert_eq!(added.len(), 1);
+        assert_eq!(added[0].user_id, "fresh");
+        let retained = repository
+            .list_user_groups_for_user("grouped")
+            .await
+            .unwrap();
+        assert_eq!(retained, vec![existing]);
     }
 
     #[tokio::test]

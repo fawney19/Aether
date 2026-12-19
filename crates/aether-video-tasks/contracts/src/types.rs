@@ -17,6 +17,21 @@ pub enum VideoTaskStatus {
 }
 
 impl VideoTaskStatus {
+    /// Stable spelling shared by the database, public responses and admin counters.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            VideoTaskStatus::Pending => "pending",
+            VideoTaskStatus::Submitted => "submitted",
+            VideoTaskStatus::Queued => "queued",
+            VideoTaskStatus::Processing => "processing",
+            VideoTaskStatus::Completed => "completed",
+            VideoTaskStatus::Failed => "failed",
+            VideoTaskStatus::Cancelled => "cancelled",
+            VideoTaskStatus::Expired => "expired",
+            VideoTaskStatus::Deleted => "deleted",
+        }
+    }
+
     pub fn from_database(value: &str) -> Result<Self, crate::DataLayerError> {
         match value.trim().to_ascii_lowercase().as_str() {
             "pending" => Ok(Self::Pending),
@@ -497,6 +512,39 @@ pub struct VideoTaskQueryFilter {
     pub client_api_format: Option<String>,
 }
 
+/// Fields needed to render a personal task list, independent of admin diagnostics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersonalVideoTaskSummary {
+    pub id: String,
+    pub model: Option<String>,
+    pub status: VideoTaskStatus,
+    pub progress_percent: u16,
+    pub duration_seconds: Option<u32>,
+    pub resolution: Option<String>,
+    pub aspect_ratio: Option<String>,
+    pub created_at_unix_secs: u64,
+    pub updated_at_unix_secs: u64,
+    pub completed_at_unix_secs: Option<u64>,
+}
+
+impl From<&StoredVideoTask> for PersonalVideoTaskSummary {
+    fn from(task: &StoredVideoTask) -> Self {
+        Self {
+            id: task.id.clone(),
+            model: task.model.clone(),
+            status: task.status,
+            progress_percent: task.progress_percent,
+            duration_seconds: task.duration_seconds,
+            resolution: task.resolution.clone(),
+            aspect_ratio: task.aspect_ratio.clone(),
+            // The legacy field holds whole seconds, just like submitted_at.
+            created_at_unix_secs: task.created_at_unix_ms,
+            updated_at_unix_secs: task.updated_at_unix_secs,
+            completed_at_unix_secs: task.completed_at_unix_secs,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VideoTaskStatusCount {
     pub status: VideoTaskStatus,
@@ -549,6 +597,21 @@ pub trait VideoTaskReadRepository: Send + Sync {
         offset: usize,
         limit: usize,
     ) -> Result<Vec<StoredVideoTask>, crate::DataLayerError>;
+
+    async fn list_personal_page(
+        &self,
+        filter: &VideoTaskQueryFilter,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<PersonalVideoTaskSummary>, crate::DataLayerError> {
+        if filter.user_id.is_none() {
+            return Err(crate::DataLayerError::UnexpectedValue(
+                "personal tasks require an owner".into(),
+            ));
+        }
+        let rows = self.list_page_summary(filter, offset, limit).await?;
+        Ok(rows.iter().map(PersonalVideoTaskSummary::from).collect())
+    }
 
     async fn count(&self, filter: &VideoTaskQueryFilter) -> Result<u64, crate::DataLayerError>;
 

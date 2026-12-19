@@ -62,43 +62,45 @@ fn bounded_system_config_string(
     Ok(Some(value.to_string()))
 }
 
+pub(crate) const SMTP_KEYS: &[&str] = &[
+    "smtp_host",
+    "smtp_port",
+    "smtp_user",
+    "smtp_password",
+    "smtp_use_tls",
+    "smtp_use_ssl",
+    "smtp_from_email",
+    "smtp_from_name",
+];
+
 pub(crate) async fn read_smtp_delivery_config(
     state: &AppState,
 ) -> Result<Option<SmtpDeliveryConfig>, GatewayError> {
-    let smtp_host = state.read_system_config_json_value("smtp_host").await?;
-    let smtp_from_email = state
-        .read_system_config_json_value("smtp_from_email")
-        .await?;
-    let Some(host) = bounded_system_config_string("host", smtp_host.as_ref(), SMTP_MAX_HOST_BYTES)?
+    // Resolve the transport and its bound password from the same committed version.
+    let saved = state.system_config_snapshot(SMTP_KEYS).await?;
+    let Some(host) =
+        bounded_system_config_string("host", saved.get("smtp_host"), SMTP_MAX_HOST_BYTES)?
     else {
         return Ok(None);
     };
     let Some(from_email) = bounded_system_config_string(
         "from_email",
-        smtp_from_email.as_ref(),
+        saved.get("smtp_from_email"),
         SMTP_MAX_ADDRESS_BYTES,
     )?
     else {
         return Ok(None);
     };
 
-    let smtp_port = state.read_system_config_json_value("smtp_port").await?;
-    let smtp_user = state.read_system_config_json_value("smtp_user").await?;
-    let smtp_password = state.read_system_config_json_value("smtp_password").await?;
-    let smtp_use_tls = state.read_system_config_json_value("smtp_use_tls").await?;
-    let smtp_use_ssl = state.read_system_config_json_value("smtp_use_ssl").await?;
-    let smtp_from_name = state
-        .read_system_config_json_value("smtp_from_name")
-        .await?;
-
-    let port = system_config_u16(smtp_port.as_ref(), 587);
-    let user = bounded_system_config_string("user", smtp_user.as_ref(), SMTP_MAX_USERNAME_BYTES)?;
-    let use_tls = system_config_bool(smtp_use_tls.as_ref(), true);
-    let use_ssl = system_config_bool(smtp_use_ssl.as_ref(), false);
+    let port = system_config_u16(saved.get("smtp_port"), 587);
+    let user =
+        bounded_system_config_string("user", saved.get("smtp_user"), SMTP_MAX_USERNAME_BYTES)?;
+    let use_tls = system_config_bool(saved.get("smtp_use_tls"), true);
+    let use_ssl = system_config_bool(saved.get("smtp_use_ssl"), false);
     let password = match (
         bounded_system_config_string(
             "stored_password",
-            smtp_password.as_ref(),
+            saved.get("smtp_password"),
             SMTP_MAX_STORED_PASSWORD_BYTES,
         )?,
         smtp_password_binding(&host, port, user.as_deref(), use_tls, use_ssl),
@@ -124,7 +126,7 @@ pub(crate) async fn read_smtp_delivery_config(
         from_email,
         from_name: bounded_system_config_string(
             "from_name",
-            smtp_from_name.as_ref(),
+            saved.get("smtp_from_name"),
             SMTP_MAX_HEADER_VALUE_BYTES,
         )?
         .unwrap_or_else(|| "Aether".to_string()),
@@ -143,7 +145,7 @@ pub(crate) async fn send_smtp_email(
 }
 
 pub(crate) async fn probe_smtp_connection(config: SmtpDeliveryConfig) -> Result<(), GatewayError> {
-    validate_smtp_config(&config)?;
+    validate_smtp_config(&config, false)?;
     let stream = connect_tcp_stream(&config).await?;
     tokio::task::spawn_blocking(move || probe_smtp_connection_blocking(config, stream))
         .await
@@ -220,10 +222,13 @@ fn validate_smtp_address(field: &str, value: &str) -> Result<(), GatewayError> {
     Ok(())
 }
 
-fn validate_smtp_auth_config(config: &SmtpDeliveryConfig) -> Result<(), GatewayError> {
+fn validate_smtp_auth_config(
+    config: &SmtpDeliveryConfig,
+    retaining_password: bool,
+) -> Result<(), GatewayError> {
     let username = config.user.as_deref().map(str::trim);
     let has_username = username.is_some_and(|value| !value.is_empty());
-    let has_password = config.password.is_some();
+    let has_password = config.password.is_some() || retaining_password;
     if has_username != has_password {
         return Err(GatewayError::Internal(
             "smtp username and password must be configured together".to_string(),
@@ -243,7 +248,10 @@ fn validate_smtp_auth_config(config: &SmtpDeliveryConfig) -> Result<(), GatewayE
     Ok(())
 }
 
-fn validate_smtp_config(config: &SmtpDeliveryConfig) -> Result<(), GatewayError> {
+pub(crate) fn validate_smtp_config(
+    config: &SmtpDeliveryConfig,
+    retaining_password: bool,
+) -> Result<(), GatewayError> {
     validate_smtp_bounded_field("host", &config.host, SMTP_MAX_HOST_BYTES)?;
     if config.host.is_empty() || config.host.trim() != config.host {
         return Err(GatewayError::Internal(
@@ -267,14 +275,14 @@ fn validate_smtp_config(config: &SmtpDeliveryConfig) -> Result<(), GatewayError>
     }
     validate_smtp_address("from_email", &config.from_email)?;
     validate_smtp_bounded_field("from_name", &config.from_name, SMTP_MAX_HEADER_VALUE_BYTES)?;
-    validate_smtp_auth_config(config)
+    validate_smtp_auth_config(config, retaining_password)
 }
 
 fn validate_smtp_delivery_inputs(
     config: &SmtpDeliveryConfig,
     email: &ComposedEmail,
 ) -> Result<(), GatewayError> {
-    validate_smtp_config(config)?;
+    validate_smtp_config(config, false)?;
     validate_smtp_address("to_email", &email.to_email)?;
     validate_smtp_bounded_field("subject", &email.subject, SMTP_MAX_HEADER_VALUE_BYTES)?;
     validate_smtp_body_field("html_body", &email.html_body)?;

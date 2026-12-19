@@ -331,6 +331,7 @@ pub fn build_admin_provider_endpoint_record(
     normalized_api_format: String,
     api_family: String,
     endpoint_kind: String,
+    is_active: bool,
     base_url: String,
     custom_path: Option<String>,
     header_rules: Option<Value>,
@@ -347,7 +348,7 @@ pub fn build_admin_provider_endpoint_record(
         normalized_api_format,
         Some(api_family),
         Some(endpoint_kind),
-        true,
+        is_active,
     )
     .map_err(|err| err.to_string())?
     .with_timestamps(Some(now_unix_secs), Some(now_unix_secs))

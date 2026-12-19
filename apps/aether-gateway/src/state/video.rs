@@ -2,8 +2,8 @@ use super::{AppState, GatewayError};
 
 use crate::background::{async_task, video_tasks};
 use aether_data_contracts::repository::video_tasks::{
-    StoredVideoTask, UpsertVideoTask, VideoTaskLookupKey, VideoTaskModelCount,
-    VideoTaskQueryFilter, VideoTaskStatusCount,
+    PersonalVideoTaskSummary, StoredVideoTask, UpsertVideoTask, VideoTaskLookupKey,
+    VideoTaskModelCount, VideoTaskQueryFilter, VideoTaskStatusCount,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,6 +251,18 @@ impl AppState {
     ) -> Result<Vec<StoredVideoTask>, GatewayError> {
         self.data
             .list_video_task_page_summary(filter, offset, limit)
+            .await
+            .map_err(|err| GatewayError::Internal(err.to_string()))
+    }
+
+    pub(crate) async fn list_personal_video_task_page(
+        &self,
+        filter: &VideoTaskQueryFilter,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<PersonalVideoTaskSummary>, GatewayError> {
+        self.data
+            .list_personal_video_task_page(filter, offset, limit)
             .await
             .map_err(|err| GatewayError::Internal(err.to_string()))
     }

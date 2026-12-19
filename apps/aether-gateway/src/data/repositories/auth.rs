@@ -89,6 +89,18 @@ impl GatewayDataState {
         repository.find_user_auth_by_username(username).await
     }
 
+    pub(crate) async fn find_user_auth_session(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<Option<aether_data_contracts::repository::users::UserAuthSession>, DataLayerError>
+    {
+        match &self.user_reader {
+            Some(repository) => repository.find_user_auth_session(user_id, session_id).await,
+            None => Ok(None),
+        }
+    }
+
     pub(crate) async fn find_user_auth_by_id(
         &self,
         user_id: &str,
@@ -266,6 +278,16 @@ impl GatewayDataState {
                     .await
             }
             None => Ok(false),
+        }
+    }
+
+    pub(crate) async fn assign_ungrouped_users(
+        &self,
+        group_id: &str,
+    ) -> Result<u64, DataLayerError> {
+        match &self.user_reader {
+            Some(repository) => repository.assign_ungrouped_users(group_id).await,
+            None => Ok(0),
         }
     }
 

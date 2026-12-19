@@ -554,6 +554,7 @@ async fn gateway_creates_admin_http_provider_endpoint_locally_with_trusted_admin
     assert_eq!(endpoints[0].provider_id, "provider-openai");
     assert_eq!(endpoints[0].api_format, "openai:chat");
     assert_eq!(endpoints[0].base_url, "http://api.openai.example:8080");
+    assert!(endpoints[0].is_active, "omitted is_active defaults to true");
     assert_eq!(endpoints[0].max_retries, Some(5));
 
     gateway_handle.abort();

@@ -651,10 +651,26 @@ pub(super) fn classify_public_support_route(
             false,
         ))
     } else if method == http::Method::GET
+        && (has_single_segment_after_prefix(normalized_path, "/api/users/me/tasks/")
+            || has_single_nested_suffix_after_prefix(
+                normalized_path,
+                "/api/users/me/tasks/",
+                "video",
+            ))
+    {
+        Some(classified(
+            "public_support",
+            "users_me",
+            "task_detail",
+            "user:self",
+            false,
+        ))
+    } else if method == http::Method::GET
         && matches!(
             normalized_path,
             "/api/users/me"
                 | "/api/users/me/sessions"
+                | "/api/users/me/tasks"
                 | "/api/users/me/api-keys"
                 | "/api/users/me/usage"
                 | "/api/users/me/usage/active"
@@ -674,6 +690,7 @@ pub(super) fn classify_public_support_route(
         let route_kind = match normalized_path {
             "/api/users/me" => "detail",
             "/api/users/me/sessions" => "sessions",
+            "/api/users/me/tasks" => "tasks",
             "/api/users/me/api-keys" => "api_keys_list",
             "/api/users/me/usage" => "usage",
             "/api/users/me/usage/active" => "usage_active",

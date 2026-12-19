@@ -85,6 +85,7 @@ mod daily;
 mod dashboard;
 mod module_status;
 mod routing_groups;
+mod tasks;
 mod vscodex;
 
 #[tokio::test]
@@ -142,6 +143,7 @@ async fn health_v2_public_scope_filters_summary_lists_and_details_before_project
             "{resource} includes only the published model"
         );
         if resource == "objects" {
+            assert!(body["data"].get("summary").is_none());
             assert_eq!(body["data"]["total"], 1);
             assert!(!metrics["timeline"].as_array().unwrap().is_empty());
         }
@@ -162,6 +164,51 @@ async fn health_v2_public_scope_filters_summary_lists_and_details_before_project
                 "{resource} leaked {forbidden}"
             );
         }
+    }
+    for offset in [0, 1] {
+        let combined = client
+            .get(format!(
+                "{gateway_url}/api/public/health/v2/objects?kind=model&limit=1&offset={offset}&include_summary=true"
+            ))
+            .send().await.unwrap();
+        assert_eq!(combined.status(), StatusCode::OK);
+        let payload: serde_json::Value = combined.json().await.unwrap();
+        let page = &payload["data"];
+        assert_eq!(page["items"].as_array().unwrap().len(), 1 - offset);
+        assert_eq!(page["total"], 1);
+        assert_eq!(page["summary"]["object_count"], 1);
+        assert_eq!(page["summary"]["unknown_count"], 1);
+        assert_eq!(page["summary"]["requests"]["request_count"], 1);
+        if offset == 0 {
+            assert!(!page["items"][0]["timeline"].as_array().unwrap().is_empty());
+            assert_eq!(page["items"][0]["id"], "model-api");
+        }
+        let encoded = payload.to_string();
+        for field in [
+            "internal-",
+            "unpublished-model",
+            "private-",
+            "source_value",
+            "attempts",
+            "provider_id",
+            "api_key_id",
+            "analytics_failure",
+        ] {
+            assert!(
+                !encoded.contains(field),
+                "unexpected field {field} on page {offset}"
+            );
+        }
+    }
+    for resource in ["summary", "objects/model-api"] {
+        let response = client
+            .get(format!(
+                "{gateway_url}/api/public/health/v2/{resource}?kind=model&include_summary=true"
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
     let empty_scope = client
         .get(format!(
@@ -229,7 +276,9 @@ async fn health_v2_authenticated_user_access_does_not_publish_anonymous_status()
         ));
     let (gateway_url, gateway_handle) = start_server(build_router_with_state(state)).await;
     let client = reqwest::Client::new();
-    let url = format!("{gateway_url}/api/users/me/health/v2/objects?kind=api_format");
+    let url = format!(
+        "{gateway_url}/api/users/me/health/v2/objects?kind=api_format&include_summary=true"
+    );
     let anonymous = client.get(&url).send().await.unwrap();
     assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
     let authenticated = client
@@ -243,6 +292,11 @@ async fn health_v2_authenticated_user_access_does_not_publish_anonymous_status()
     assert_eq!(authenticated.status(), StatusCode::OK);
     let body: serde_json::Value = authenticated.json().await.unwrap();
     assert_eq!(body["meta"]["scope"]["kind"], "authenticated");
+    assert_eq!(body["data"]["summary"]["object_count"], 1);
+    assert_eq!(body["data"]["summary"]["requests"]["request_count"], 1);
+    assert!(body["data"]["summary"]["requests"]
+        .get("attempts")
+        .is_none());
     assert_eq!(body["data"]["total"], 1);
     assert_eq!(body["data"]["items"][0]["request_count"], 1);
     assert!(body["data"]["items"][0].get("attempts").is_none());
@@ -3793,6 +3847,24 @@ async fn gateway_lists_required_unread_announcements_locally_without_proxying_up
     let payload: serde_json::Value = response.json().await.expect("json body should parse");
     assert_eq!(payload["total"], 1);
     assert_eq!(payload["items"][0]["id"], "announcement-required");
+    assert!(payload.get("unread_count").is_none());
+    let combined: serde_json::Value = reqwest::Client::new()
+        .get(format!(
+            "{gateway_url}/api/announcements/users/me/required-unread?include_count=true"
+        ))
+        .bearer_auth(&access_token)
+        .header("x-client-device-id", "device-announcement-required-1")
+        .header("user-agent", "AetherTest/1.0")
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(combined["items"], payload["items"]);
+    assert_eq!(combined["unread_count"], 2);
     assert_eq!(payload["items"][0]["requires_ack"], true);
     assert_eq!(*upstream_hits.lock().expect("mutex should lock"), 0);
 
@@ -11073,6 +11145,27 @@ async fn gateway_handles_auth_me_locally_without_proxying_upstream() {
     assert_eq!(payload["username"], "alice");
     assert_eq!(payload["billing"]["id"], "wallet-auth-1");
     assert_eq!(payload["billing"]["balance"], 15.5);
+    assert!(payload.get("user_modules").is_none());
+    assert!(payload.get("vscodex_enabled").is_none());
+    assert!(payload.get("provider_plugins_configured").is_none());
+
+    let response = reqwest::Client::new()
+        .get(format!("{gateway_url}/api/users/me?include_modules=true"))
+        .bearer_auth(&access_token)
+        .header("x-client-device-id", "device-auth-1")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[http::header::CACHE_CONTROL], "no-store");
+    let payload: serde_json::Value = response.json().await.unwrap();
+    assert!(payload["vscodex_enabled"].is_boolean());
+    let modules = payload["user_modules"].as_object().unwrap();
+    assert_eq!(modules.len(), 2);
+    for key in ["referral", "management_tokens"] {
+        assert!(modules[key]["active"].is_boolean());
+        assert!(modules[key].get("admin_route").is_none());
+    }
     assert_eq!(*upstream_hits.lock().expect("mutex should lock"), 0);
 
     gateway_handle.abort();

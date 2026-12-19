@@ -4,12 +4,15 @@ use crate::api::handlers::shared::{
     system_config_string,
 };
 use crate::infrastructure::notifications::email::{
-    probe_smtp_connection, system_config_u16, SmtpDeliveryConfig,
+    probe_smtp_connection, system_config_u16, SmtpDeliveryConfig, SMTP_KEYS,
 };
 use crate::GatewayError;
 use axum::body::Bytes;
 use serde::Deserialize;
 use serde_json::json;
+
+mod save;
+pub(crate) use save::apply_smtp_settings;
 
 #[derive(Default, Deserialize)]
 struct AdminSmtpTestRequest {
@@ -63,48 +66,48 @@ pub(crate) async fn build_admin_smtp_test_payload(
     })
 }
 
+fn saved_password_binding(
+    saved: &serde_json::Map<String, serde_json::Value>,
+) -> Option<crate::api::handlers::shared::SmtpPasswordBinding> {
+    smtp_password_binding(
+        &system_config_string(saved.get("smtp_host"))?,
+        system_config_u16(saved.get("smtp_port"), 587),
+        system_config_string(saved.get("smtp_user")).as_deref(),
+        system_config_bool(saved.get("smtp_use_tls"), true),
+        system_config_bool(saved.get("smtp_use_ssl"), false),
+    )
+}
+
 async fn resolve_admin_smtp_config(
     state: &AdminAppState<'_>,
     request: AdminSmtpTestRequest,
 ) -> Result<ResolvedSmtpConfig, GatewayError> {
-    let smtp_host = state.read_system_config_json_value("smtp_host").await?;
-    let smtp_port = state.read_system_config_json_value("smtp_port").await?;
-    let smtp_user = state.read_system_config_json_value("smtp_user").await?;
-    let smtp_password = state.read_system_config_json_value("smtp_password").await?;
-    let smtp_use_tls = state.read_system_config_json_value("smtp_use_tls").await?;
-    let smtp_use_ssl = state.read_system_config_json_value("smtp_use_ssl").await?;
-    let smtp_from_email = state
-        .read_system_config_json_value("smtp_from_email")
-        .await?;
-    let smtp_from_name = state
-        .read_system_config_json_value("smtp_from_name")
-        .await?;
-
+    let saved = state.app().system_config_snapshot(SMTP_KEYS).await?;
     let host = request
         .smtp_host
         .as_ref()
         .and_then(|value| system_config_string(Some(value)))
-        .or_else(|| system_config_string(smtp_host.as_ref()));
+        .or_else(|| system_config_string(saved.get("smtp_host")));
     let port = request
         .smtp_port
         .as_ref()
         .map(|value| system_config_u16(Some(value), 587))
-        .unwrap_or_else(|| system_config_u16(smtp_port.as_ref(), 587));
+        .unwrap_or_else(|| system_config_u16(saved.get("smtp_port"), 587));
     let user = request
         .smtp_user
         .as_ref()
         .and_then(|value| system_config_string(Some(value)))
-        .or_else(|| system_config_string(smtp_user.as_ref()));
+        .or_else(|| system_config_string(saved.get("smtp_user")));
     let use_tls = request
         .smtp_use_tls
         .as_ref()
         .map(|value| system_config_bool(Some(value), true))
-        .unwrap_or_else(|| system_config_bool(smtp_use_tls.as_ref(), true));
+        .unwrap_or_else(|| system_config_bool(saved.get("smtp_use_tls"), true));
     let use_ssl = request
         .smtp_use_ssl
         .as_ref()
         .map(|value| system_config_bool(Some(value), false))
-        .unwrap_or_else(|| system_config_bool(smtp_use_ssl.as_ref(), false));
+        .unwrap_or_else(|| system_config_bool(saved.get("smtp_use_ssl"), false));
     let requested_password = request
         .smtp_password
         .as_ref()
@@ -112,21 +115,13 @@ async fn resolve_admin_smtp_config(
     let password = if requested_password.is_some() {
         requested_password
     } else {
-        let saved_binding = system_config_string(smtp_host.as_ref()).and_then(|saved_host| {
-            smtp_password_binding(
-                &saved_host,
-                system_config_u16(smtp_port.as_ref(), 587),
-                system_config_string(smtp_user.as_ref()).as_deref(),
-                system_config_bool(smtp_use_tls.as_ref(), true),
-                system_config_bool(smtp_use_ssl.as_ref(), false),
-            )
-        });
+        let saved_binding = saved_password_binding(&saved);
         let effective_binding = host.as_deref().and_then(|effective_host| {
             smtp_password_binding(effective_host, port, user.as_deref(), use_tls, use_ssl)
         });
         match (saved_binding.as_ref(), effective_binding.as_ref()) {
-            (Some(saved), Some(effective)) if saved == effective => {
-                match system_config_string(smtp_password.as_ref()) {
+            (Some(original), Some(effective)) if original == effective => {
+                match system_config_string(saved.get("smtp_password")) {
                     Some(value) => Some(
                         decrypt_or_migrate_smtp_password(state.as_ref(), effective, value).await?,
                     ),
@@ -148,12 +143,12 @@ async fn resolve_admin_smtp_config(
             .smtp_from_email
             .as_ref()
             .and_then(|value| system_config_string(Some(value)))
-            .or_else(|| system_config_string(smtp_from_email.as_ref())),
+            .or_else(|| system_config_string(saved.get("smtp_from_email"))),
         from_name: request
             .smtp_from_name
             .as_ref()
             .and_then(|value| system_config_string(Some(value)))
-            .or_else(|| system_config_string(smtp_from_name.as_ref()))
+            .or_else(|| system_config_string(saved.get("smtp_from_name")))
             .unwrap_or_else(|| "Aether".to_string()),
     })
 }
@@ -174,6 +169,14 @@ impl ResolvedSmtpConfig {
 }
 
 fn missing_smtp_fields(config: &ResolvedSmtpConfig) -> Vec<&'static str> {
+    // A relay without authentication is also supported by the delivery path.
+    if config.host.is_some()
+        && config.from_email.is_some()
+        && config.user.is_none()
+        && config.password.is_none()
+    {
+        return Vec::new();
+    }
     let mut fields = Vec::new();
     if config
         .host

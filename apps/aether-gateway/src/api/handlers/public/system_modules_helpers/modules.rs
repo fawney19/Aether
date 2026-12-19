@@ -78,8 +78,10 @@ pub(crate) fn ldap_module_config_is_valid(
 pub(crate) async fn build_public_auth_modules_status_payload(
     state: &AppState,
 ) -> Result<serde_json::Value, GatewayError> {
-    let oauth_providers = state.list_enabled_oauth_module_providers().await?;
-    let ldap_config = state.get_ldap_module_config().await?;
+    let (oauth_providers, ldap_config) = tokio::try_join!(
+        state.list_enabled_oauth_module_providers(),
+        state.get_ldap_module_config()
+    )?;
     let oauth_active = oauth_module_config_is_valid(&oauth_providers);
     let ldap_active = ldap_module_config_is_valid(ldap_config.as_ref());
 

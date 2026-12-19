@@ -253,8 +253,29 @@ pub fn apply_group_patch(
             "routing_group_version_conflict".to_string(),
         ));
     }
-    let previous_version = group.version;
-    let config_changed = patch.config_json.is_some();
+    // A draft may edit the group's properties without changing its JSON.
+    // Every editable field participates in the same optimistic lock. Publishing
+    // alone keeps the explicit snapshot version chosen by the publisher.
+    let edited = patch.config_json.is_some()
+        || patch.name.as_ref().is_some_and(|v| v != &group.name)
+        || patch
+            .description
+            .as_ref()
+            .is_some_and(|v| v != &group.description)
+        || patch.enabled.is_some_and(|v| v != group.enabled)
+        || patch
+            .is_system_default
+            .is_some_and(|v| v != group.is_system_default)
+        || patch
+            .sort_order
+            .is_some_and(|v| v.max(0) != group.sort_order);
+    let minimum_version = if edited {
+        group.version.checked_add(1).ok_or_else(|| {
+            crate::DataLayerError::InvalidInput("routing_group_version_conflict".to_string())
+        })?
+    } else {
+        group.version
+    };
     if let Some(name) = patch.name {
         if name.trim().is_empty() {
             return Err(crate::DataLayerError::InvalidInput(
@@ -283,15 +304,10 @@ pub fn apply_group_patch(
         }
         group.config_json = config_json;
     }
-    if let Some(version) = patch.version {
-        group.version = if config_changed {
-            version.max(previous_version.saturating_add(1))
-        } else {
-            version.max(previous_version)
-        };
-    } else if config_changed {
-        group.version = previous_version.saturating_add(1);
-    }
+    group.version = patch
+        .version
+        .unwrap_or(minimum_version)
+        .max(minimum_version);
     if let Some(published_at) = patch.published_at {
         group.published_at = published_at;
     }

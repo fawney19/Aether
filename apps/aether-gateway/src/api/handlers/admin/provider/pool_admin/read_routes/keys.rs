@@ -9,6 +9,7 @@ use super::super::{
 };
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::provider_key_status_snapshot_payload;
+use crate::api::handlers::shared::console::Pagination;
 use crate::execution::serving::{provider_key_pool_score_id, provider_key_pool_score_scope};
 use crate::providers::provider_key_auth::provider_key_auth_semantics;
 use crate::GatewayError;
@@ -778,6 +779,7 @@ pub(in super::super) async fn build_admin_pool_list_keys_response(
         "total": total,
         "page": page,
         "page_size": page_size,
+        "pagination": Pagination::page(total as u64, page, page_size),
         "keys": items,
     }))
     .into_response())

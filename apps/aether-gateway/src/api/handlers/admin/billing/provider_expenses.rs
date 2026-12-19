@@ -8,6 +8,7 @@ use crate::api::handlers::admin::{
     request::{AdminAppState, AdminRequestContext},
     shared::{attach_admin_audit_response, query_param_value},
 };
+use crate::api::handlers::shared::console::Pagination;
 use crate::api::handlers::shared::normalize_payment_currency;
 use crate::GatewayError;
 use aether_data_contracts::repository::billing::*;
@@ -205,6 +206,7 @@ pub(super) async fn response(
                     "items": page.items.iter().map(expense_json).collect::<Vec<_>>(),
                     "total": page.total, "totals": page.totals, "providers": page.providers,
                     "limit": q.limit, "offset": q.offset,
+                    "pagination": Pagination::range(page.total, u64::from(q.limit), q.offset),
                     "from": datetime(q.from_unix_ms), "to": datetime(q.to_unix_ms),
                     "time_basis": "paid_at", "source": "manual_ledger",
                 })),

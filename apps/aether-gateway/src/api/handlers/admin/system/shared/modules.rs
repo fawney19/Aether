@@ -257,49 +257,25 @@ pub(crate) fn ldap_module_config_is_valid(
 pub(crate) async fn build_admin_module_runtime_state(
     state: &AdminAppState<'_>,
 ) -> Result<AdminModuleRuntimeState, GatewayError> {
-    let oauth_providers = state.list_enabled_oauth_module_providers().await?;
-    let ldap_config = state.get_ldap_module_config().await?;
-
-    let provider_ids = state
-        .list_provider_catalog_providers(false)
-        .await
-        .ok()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|provider| provider.id)
-        .collect::<Vec<_>>();
-    let gemini_files_has_capable_key = if provider_ids.is_empty() {
-        false
-    } else {
-        state
-            .list_provider_catalog_key_summaries_by_provider_ids(&provider_ids)
-            .await
-            .ok()
-            .unwrap_or_default()
-            .into_iter()
-            .any(|key| {
-                key.is_active
-                    && key
-                        .capabilities
-                        .as_ref()
-                        .and_then(|value| value.get("gemini_files"))
-                        .and_then(serde_json::Value::as_bool)
-                        == Some(true)
-            })
-    };
-
-    let notification_configured = important_notification_configured(state.app()).await?;
-    let server_chan_configured = server_chan_push_configured(state.app()).await?;
-    let bark_configured = bark_push_configured(state.app()).await?;
-    let backup_configured = s3_backup_configured(state.app()).await;
+    // Check independent integrations concurrently. The catalog returns one
+    // boolean even when the pool contains millions of keys.
+    let (oauth, ldap, files, notifications, server_chan, bark, backup_configured) = tokio::join!(
+        state.list_enabled_oauth_module_providers(),
+        state.get_ldap_module_config(),
+        state.app().has_active_key_capability("gemini_files"),
+        important_notification_configured(state.app()),
+        server_chan_push_configured(state.app()),
+        bark_push_configured(state.app()),
+        s3_backup_configured(state.app()),
+    );
 
     Ok(AdminModuleRuntimeState {
-        oauth_providers,
-        ldap_config,
-        gemini_files_has_capable_key,
-        important_notification_configured: notification_configured,
-        server_chan_push_configured: server_chan_configured,
-        bark_push_configured: bark_configured,
+        oauth_providers: oauth?,
+        ldap_config: ldap?,
+        gemini_files_has_capable_key: files.unwrap_or(false),
+        important_notification_configured: notifications?,
+        server_chan_push_configured: server_chan?,
+        bark_push_configured: bark?,
         s3_backup_configured: backup_configured,
     })
 }
@@ -383,12 +359,18 @@ pub(crate) async fn build_admin_modules_status_payload(
     state: &AdminAppState<'_>,
 ) -> Result<serde_json::Value, GatewayError> {
     let runtime = build_admin_module_runtime_state(state).await?;
+    // Keep cold config reads bounded even as the module catalog grows.
     let mut payload = serde_json::Map::new();
-    for module in ADMIN_MODULE_DEFINITIONS {
-        payload.insert(
-            module.name.to_string(),
-            build_admin_module_status_payload(state, module, &runtime).await?,
-        );
+    for batch in ADMIN_MODULE_DEFINITIONS.chunks(4) {
+        let statuses = futures_util::future::try_join_all(
+            batch
+                .iter()
+                .map(|module| build_admin_module_status_payload(state, module, &runtime)),
+        )
+        .await?;
+        for (module, status) in batch.iter().zip(statuses) {
+            payload.insert(module.name.to_owned(), status);
+        }
     }
     Ok(serde_json::Value::Object(payload))
 }

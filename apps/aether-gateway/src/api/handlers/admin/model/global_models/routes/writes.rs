@@ -242,34 +242,27 @@ async fn build_batch_delete_global_models_response(
         Ok(payload) => payload,
         Err(response) => return Ok(response),
     };
+    let submitted = payload.ids.len();
     let ids = match normalize_admin_global_model_batch_ids(payload.ids, "ids") {
         Ok(ids) => ids,
         Err(detail) => return Ok(bad_request_response(detail)),
     };
 
-    let mut success_count = 0usize;
-    let mut failed = Vec::new();
-    for id in ids {
-        if id.trim().is_empty() {
-            failed.push(json!({"id": id, "error": "not found"}));
-            continue;
-        }
-        let Some(existing) = state.get_admin_global_model_by_id(&id).await? else {
-            failed.push(json!({"id": id, "error": "not found"}));
-            continue;
-        };
-        if state.delete_admin_global_model(&existing.id).await? {
-            success_count += 1;
-        } else {
-            failed.push(json!({"id": existing.id, "error": "delete failed"}));
-        }
-    }
+    let valid_ids = ids
+        .iter()
+        .filter(|id| !id.trim().is_empty())
+        .cloned()
+        .collect::<Vec<_>>();
+    let deleted = state
+        .delete_admin_global_models(&valid_ids)
+        .await?
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>();
 
     Ok(attach_admin_audit_response(
-        Json(json!({
-            "success_count": success_count,
-            "failed": failed,
-        }))
+        Json(crate::api::handlers::shared::console::deletion_result(
+            submitted, &ids, &deleted,
+        ))
         .into_response(),
         "admin_global_models_batch_deleted",
         "batch_delete_global_models",
@@ -292,6 +285,7 @@ async fn build_assign_to_providers_response(
         Ok(payload) => payload,
         Err(response) => return Ok(response),
     };
+    let submitted = payload.provider_ids.len();
     let provider_ids =
         match normalize_admin_global_model_batch_ids(payload.provider_ids, "provider_ids") {
             Ok(provider_ids) => provider_ids,
@@ -301,6 +295,7 @@ async fn build_assign_to_providers_response(
         state,
         &global_model_id,
         provider_ids,
+        submitted,
         payload.create_models.unwrap_or(false),
     )
     .await

@@ -44,26 +44,7 @@ pub(crate) async fn read_video_task_page(
     page: usize,
     page_size: usize,
 ) -> Result<VideoTaskPageResponse, GatewayError> {
-    let page = page.max(1);
-    let page_size = page_size.clamp(1, 100);
-    let total = state.count_video_tasks(filter).await?;
-    let offset = page_size.saturating_mul(page.saturating_sub(1));
-    let items = state
-        .list_video_task_page(filter, offset, page_size)
-        .await?;
-    let pages = if total == 0 {
-        0
-    } else {
-        ((total as usize) + page_size - 1) / page_size
-    };
-
-    Ok(VideoTaskPageResponse {
-        items,
-        total,
-        page,
-        page_size,
-        pages,
-    })
+    video_task_page(state, filter, page, page_size, TaskProjection::Full).await
 }
 
 pub(crate) async fn read_video_task_page_summary(
@@ -72,18 +53,35 @@ pub(crate) async fn read_video_task_page_summary(
     page: usize,
     page_size: usize,
 ) -> Result<VideoTaskPageResponse, GatewayError> {
+    video_task_page(state, filter, page, page_size, TaskProjection::Summary).await
+}
+
+enum TaskProjection {
+    Full,
+    Summary,
+}
+
+async fn video_task_page(
+    state: &AppState,
+    filter: &VideoTaskQueryFilter,
+    page: usize,
+    page_size: usize,
+    projection: TaskProjection,
+) -> Result<VideoTaskPageResponse, GatewayError> {
     let page = page.max(1);
     let page_size = page_size.clamp(1, 100);
-    let total = state.count_video_tasks(filter).await?;
-    let offset = page_size.saturating_mul(page.saturating_sub(1));
-    let items = state
-        .list_video_task_page_summary(filter, offset, page_size)
-        .await?;
-    let pages = if total == 0 {
-        0
-    } else {
-        ((total as usize) + page_size - 1) / page_size
-    };
+    let offset = page_size.saturating_mul(page - 1);
+    let (total, items) = tokio::try_join!(state.count_video_tasks(filter), async {
+        match projection {
+            TaskProjection::Full => state.list_video_task_page(filter, offset, page_size).await,
+            TaskProjection::Summary => {
+                state
+                    .list_video_task_page_summary(filter, offset, page_size)
+                    .await
+            }
+        }
+    })?;
+    let pages = (total as usize).div_ceil(page_size);
 
     Ok(VideoTaskPageResponse {
         items,
@@ -217,12 +215,12 @@ pub(crate) async fn read_video_task_stats(
     filter: &VideoTaskQueryFilter,
     now_unix_secs: u64,
 ) -> Result<VideoTaskStatsResponse, GatewayError> {
-    let total = state.count_video_tasks(filter).await?;
-    let by_status = state.count_video_tasks_by_status(filter).await?;
-    let by_model = state.top_video_task_models(filter, 10).await?;
-    let today_count = state
-        .count_video_tasks_created_since(filter, start_of_utc_day(now_unix_secs))
-        .await?;
+    let (by_status, by_model, today_count) = tokio::try_join!(
+        state.count_video_tasks_by_status(filter),
+        state.top_video_task_models(filter, 10),
+        state.count_video_tasks_created_since(filter, start_of_utc_day(now_unix_secs)),
+    )?;
+    let total = by_status.iter().map(|entry| entry.count).sum();
     let processing_count = by_status
         .iter()
         .filter(|entry| {
@@ -246,7 +244,7 @@ pub(crate) async fn read_video_task_stats(
 fn map_status_counts(counts: Vec<VideoTaskStatusCount>) -> BTreeMap<String, u64> {
     counts
         .into_iter()
-        .map(|entry| (status_key(entry.status), entry.count))
+        .map(|entry| (entry.status.as_str().to_owned(), entry.count))
         .collect()
 }
 
@@ -255,21 +253,6 @@ fn map_model_counts(counts: Vec<VideoTaskModelCount>) -> BTreeMap<String, u64> {
         .into_iter()
         .map(|entry| (entry.model, entry.count))
         .collect()
-}
-
-fn status_key(status: VideoTaskStatus) -> String {
-    match status {
-        VideoTaskStatus::Pending => "pending",
-        VideoTaskStatus::Submitted => "submitted",
-        VideoTaskStatus::Queued => "queued",
-        VideoTaskStatus::Processing => "processing",
-        VideoTaskStatus::Completed => "completed",
-        VideoTaskStatus::Failed => "failed",
-        VideoTaskStatus::Cancelled => "cancelled",
-        VideoTaskStatus::Expired => "expired",
-        VideoTaskStatus::Deleted => "deleted",
-    }
-    .to_string()
 }
 
 fn start_of_utc_day(now_unix_secs: u64) -> u64 {

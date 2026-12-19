@@ -122,7 +122,7 @@ async fn worker_boot_registration_is_shared_without_instance_identifiers() {
     assert_eq!(page.items[0].owner_instance, None);
 
     let events = repository
-        .list_events("boot:usage.queue.worker", 0, 10)
+        .list_events("boot:usage.queue.worker", 0, 10, true)
         .await
         .expect("worker boot events should load");
     assert_eq!(events.len(), 2);

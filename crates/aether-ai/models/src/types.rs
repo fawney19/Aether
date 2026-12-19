@@ -814,8 +814,16 @@ pub struct StoredPublicGlobalModelPage {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct StoredAdminGlobalModelPage {
-    pub items: Vec<StoredAdminGlobalModel>,
+pub struct StoredAdminGlobalModelOption {
+    pub id: String,
+    pub name: String,
+    pub display_name: String,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct StoredAdminGlobalModelPage<T = StoredAdminGlobalModel> {
+    pub items: Vec<T>,
     pub total: usize,
 }
 
@@ -900,9 +908,29 @@ pub trait GlobalModelReadRepository: Send + Sync {
         query: &AdminGlobalModelListQuery,
     ) -> Result<StoredAdminGlobalModelPage, crate::DataLayerError>;
 
+    /// The selection view omits prices, configurations and provider aggregates.
+    async fn list_admin_global_model_options(
+        &self,
+        query: &AdminGlobalModelListQuery,
+    ) -> Result<StoredAdminGlobalModelPage<StoredAdminGlobalModelOption>, crate::DataLayerError>;
+
+    /// Return names and IDs for this provider, including disabled mappings.
+    async fn provider_model_ids_by_name(
+        &self,
+        provider_id: &str,
+        names: &[String],
+    ) -> Result<std::collections::BTreeMap<String, String>, crate::DataLayerError>;
+
     async fn list_admin_provider_models(
         &self,
         query: &AdminProviderModelListQuery,
+    ) -> Result<Vec<StoredAdminProviderModel>, crate::DataLayerError>;
+
+    /// Read all associations (including disabled rows) from one snapshot.
+    /// Within a provider, keep the same ordering as list_admin_provider_models.
+    async fn list_admin_provider_models_by_provider_ids(
+        &self,
+        provider_ids: &[String],
     ) -> Result<Vec<StoredAdminProviderModel>, crate::DataLayerError>;
 
     async fn list_admin_provider_available_source_models(
@@ -942,8 +970,117 @@ pub trait GlobalModelReadRepository: Send + Sync {
     ) -> Result<Vec<StoredProviderActiveGlobalModel>, crate::DataLayerError>;
 }
 
+/// Default mapping from a provider to an existing global model. The name is
+/// read from the global model at write time, never supplied by a client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdminModelAssignment {
+    pub provider_model_id: String,
+    pub provider_id: String,
+    pub global_model_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelAssignmentOutcome {
+    Created { global_model_name: String },
+    UnknownGlobalModel,
+    AlreadyAssigned,
+    NameConflict,
+    CreationDisabled,
+}
+
+impl ModelAssignmentOutcome {
+    pub fn is_created(&self) -> bool {
+        matches!(self, Self::Created { .. })
+    }
+}
+
+/// Candidate IDs are used only if there is no current row. Share one pricing
+/// definition across the request, independent of the number of model names.
+#[derive(Debug, Clone)]
+pub struct AdminModelImportIds {
+    pub global_model_id: String,
+    pub provider_model_id: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct AdminModelImport {
+    pub provider_id: String,
+    pub candidates: std::collections::BTreeMap<String, AdminModelImportIds>,
+    pub price_per_request: Option<f64>,
+    pub tiered_pricing: Option<Value>,
+    pub default_tiered_pricing: Value,
+}
+
+impl AdminModelImport {
+    pub fn validate(&self) -> Result<(), crate::DataLayerError> {
+        if self.provider_id.trim().is_empty()
+            || self.candidates.iter().any(|(name, ids)| {
+                name.trim().is_empty()
+                    || name.len() > 100
+                    || name.contains('\0')
+                    || ids.global_model_id.trim().is_empty()
+                    || ids.provider_model_id.trim().is_empty()
+            })
+        {
+            return Err(crate::DataLayerError::UnexpectedValue(
+                "Invalid model import".to_string(),
+            ));
+        }
+        validate_provider_model_pricing(self.price_per_request)?;
+        validate_processing_tier_price_multipliers(
+            "global_models.default_tiered_pricing",
+            Some(&self.default_tiered_pricing),
+        )?;
+        validate_processing_tier_price_multipliers(
+            "models.tiered_pricing",
+            self.tiered_pricing.as_ref(),
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportedAdminModel {
+    pub provider_model_id: String,
+    pub global_model_id: String,
+    pub global_model_name: Option<String>,
+    pub created_global_model: bool,
+    pub created_provider_model: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ProviderModelsCreation {
+    Created(Vec<StoredAdminProviderModel>),
+    UnknownGlobalModel(String),
+}
+
+impl ProviderModelsCreation {
+    pub fn changed(&self) -> bool {
+        matches!(self, Self::Created(rows) if !rows.is_empty())
+    }
+}
+
 #[async_trait]
 pub trait GlobalModelWriteRepository: Send + Sync {
+    /// Create missing rows and reuse existing aliases under one write scope.
+    async fn import_admin_models(
+        &self,
+        request: &AdminModelImport,
+    ) -> Result<std::collections::BTreeMap<String, ImportedAdminModel>, crate::DataLayerError>;
+
+    /// Return one result per input in request order. Existing aliases also
+    /// count as assignments, even for disabled provider models.
+    async fn assign_admin_provider_models(
+        &self,
+        assignments: &[AdminModelAssignment],
+        create_models: bool,
+    ) -> Result<Vec<ModelAssignmentOutcome>, crate::DataLayerError>;
+
+    /// Skip names already present and never commit a partial batch.
+    async fn create_admin_provider_models(
+        &self,
+        records: &[UpsertAdminProviderModelRecord],
+    ) -> Result<ProviderModelsCreation, crate::DataLayerError>;
+
     async fn create_admin_provider_model(
         &self,
         record: &UpsertAdminProviderModelRecord,
@@ -954,11 +1091,25 @@ pub trait GlobalModelWriteRepository: Send + Sync {
         record: &UpsertAdminProviderModelRecord,
     ) -> Result<Option<StoredAdminProviderModel>, crate::DataLayerError>;
 
+    /// Mapping ID -> owning provider ID. Never delete global models.
+    async fn delete_admin_provider_models(
+        &self,
+        model_providers: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<String>, crate::DataLayerError>;
+
     async fn delete_admin_provider_model(
         &self,
         provider_id: &str,
         model_id: &str,
-    ) -> Result<bool, crate::DataLayerError>;
+    ) -> Result<bool, crate::DataLayerError> {
+        Ok(!self
+            .delete_admin_provider_models(&std::collections::BTreeMap::from([(
+                model_id.to_owned(),
+                provider_id.to_owned(),
+            )]))
+            .await?
+            .is_empty())
+    }
 
     async fn create_admin_global_model(
         &self,
@@ -970,10 +1121,22 @@ pub trait GlobalModelWriteRepository: Send + Sync {
         record: &UpdateAdminGlobalModelRecord,
     ) -> Result<Option<StoredAdminGlobalModel>, crate::DataLayerError>;
 
+    /// Remove the selected models and their provider mappings together.
+    /// Returned IDs are the subset that existed at deletion time.
+    async fn delete_admin_global_models(
+        &self,
+        global_model_ids: &[String],
+    ) -> Result<Vec<String>, crate::DataLayerError>;
+
     async fn delete_admin_global_model(
         &self,
         global_model_id: &str,
-    ) -> Result<bool, crate::DataLayerError>;
+    ) -> Result<bool, crate::DataLayerError> {
+        let ids = self
+            .delete_admin_global_models(&[global_model_id.to_string()])
+            .await?;
+        Ok(!ids.is_empty())
+    }
 }
 
 #[cfg(test)]

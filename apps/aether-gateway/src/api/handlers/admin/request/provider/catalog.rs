@@ -422,6 +422,16 @@ impl<'a> AdminAppState<'a> {
         self.app.create_provider_catalog_key(key).await
     }
 
+    pub(crate) async fn delete_provider_catalog_keys(
+        &self,
+        key_ids: &[String],
+        provider_id: Option<&str>,
+    ) -> Result<std::collections::BTreeSet<String>, GatewayError> {
+        self.app
+            .delete_provider_catalog_keys(key_ids, provider_id)
+            .await
+    }
+
     pub(crate) async fn delete_provider_catalog_key(
         &self,
         key_id: &str,

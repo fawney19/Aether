@@ -4,10 +4,10 @@ use std::sync::RwLock;
 use async_trait::async_trait;
 
 use super::{
-    BackgroundTaskListQuery, BackgroundTaskReadRepository, BackgroundTaskStatus,
-    BackgroundTaskSummary, BackgroundTaskWriteRepository, StoredBackgroundTaskEvent,
-    StoredBackgroundTaskRun, StoredBackgroundTaskRunPage, UpsertBackgroundTaskEvent,
-    UpsertBackgroundTaskRun,
+    BackgroundTaskListItem, BackgroundTaskListPage, BackgroundTaskListQuery,
+    BackgroundTaskReadRepository, BackgroundTaskStatus, BackgroundTaskSummary,
+    BackgroundTaskWriteRepository, StoredBackgroundTaskEvent, StoredBackgroundTaskRun,
+    StoredBackgroundTaskRunPage, UpsertBackgroundTaskEvent, UpsertBackgroundTaskRun,
 };
 use crate::DataLayerError;
 
@@ -48,6 +48,30 @@ impl InMemoryBackgroundTaskRepository {
         true
     }
 
+    fn page<T>(
+        &self,
+        query: &BackgroundTaskListQuery,
+        project: impl Fn(&StoredBackgroundTaskRun) -> T,
+    ) -> (Vec<T>, usize) {
+        let index = self.index.read().expect("background task repository lock");
+        let mut items = index
+            .runs
+            .values()
+            .filter(|run| Self::matches_filter(run, query))
+            .collect::<Vec<_>>();
+        items.sort_unstable_by_key(|run| {
+            std::cmp::Reverse((run.created_at_unix_secs, run.updated_at_unix_secs, &run.id))
+        });
+        let total = items.len();
+        let items = items
+            .into_iter()
+            .skip(query.offset)
+            .take(query.limit.max(1))
+            .map(project)
+            .collect();
+        (items, total)
+    }
+
     pub fn seed_runs<I>(runs: I) -> Self
     where
         I: IntoIterator<Item = StoredBackgroundTaskRun>,
@@ -82,30 +106,16 @@ impl BackgroundTaskReadRepository for InMemoryBackgroundTaskRepository {
         &self,
         query: &BackgroundTaskListQuery,
     ) -> Result<StoredBackgroundTaskRunPage, DataLayerError> {
-        let mut items = self
-            .index
-            .read()
-            .expect("background task repository lock")
-            .runs
-            .values()
-            .filter(|run| Self::matches_filter(run, query))
-            .cloned()
-            .collect::<Vec<_>>();
-        items.sort_by(|left, right| {
-            right
-                .created_at_unix_secs
-                .cmp(&left.created_at_unix_secs)
-                .then_with(|| right.updated_at_unix_secs.cmp(&left.updated_at_unix_secs))
-        });
-
-        let total = items.len();
-        let limit = query.limit.max(1);
-        let items = items
-            .into_iter()
-            .skip(query.offset)
-            .take(limit)
-            .collect::<Vec<_>>();
+        let (items, total) = self.page(query, StoredBackgroundTaskRun::clone);
         Ok(StoredBackgroundTaskRunPage { items, total })
+    }
+
+    async fn list_run_summaries(
+        &self,
+        query: &BackgroundTaskListQuery,
+    ) -> Result<BackgroundTaskListPage, DataLayerError> {
+        let (items, total) = self.page(query, |run| BackgroundTaskListItem::from(run));
+        Ok(BackgroundTaskListPage { items, total })
     }
 
     async fn list_events(
@@ -113,51 +123,40 @@ impl BackgroundTaskReadRepository for InMemoryBackgroundTaskRepository {
         run_id: &str,
         offset: usize,
         limit: usize,
+        include_payload: bool,
     ) -> Result<Vec<StoredBackgroundTaskEvent>, DataLayerError> {
-        let Some(events) = self
-            .index
-            .read()
-            .expect("background task repository lock")
-            .events_by_run
-            .get(run_id)
-            .cloned()
-        else {
+        let index = self.index.read().expect("background task repository lock");
+        let Some(events) = index.events_by_run.get(run_id) else {
             return Ok(Vec::new());
         };
-        let limit = limit.max(1);
-        Ok(events.into_iter().skip(offset).take(limit).collect())
+        Ok(events
+            .iter()
+            .skip(offset)
+            .take(limit.max(1))
+            .map(|event| {
+                if include_payload {
+                    event.clone()
+                } else {
+                    StoredBackgroundTaskEvent {
+                        id: event.id.clone(),
+                        run_id: event.run_id.clone(),
+                        event_type: event.event_type.clone(),
+                        message: event.message.clone(),
+                        payload_json: None,
+                        created_at_unix_secs: event.created_at_unix_secs,
+                    }
+                }
+            })
+            .collect())
     }
 
     async fn summarize_runs(&self) -> Result<BackgroundTaskSummary, DataLayerError> {
-        let runs = self
-            .index
-            .read()
-            .expect("background task repository lock")
-            .runs
-            .values()
-            .cloned()
-            .collect::<Vec<_>>();
-        let mut by_status = BTreeMap::new();
-        let mut by_kind = BTreeMap::new();
-        let mut running_count = 0_u64;
-        for run in runs {
-            *by_status
-                .entry(run.status.as_database().to_string())
-                .or_insert(0) += 1;
-            *by_kind
-                .entry(run.kind.as_database().to_string())
-                .or_insert(0) += 1;
-            if run.status == BackgroundTaskStatus::Running {
-                running_count += 1;
-            }
+        let index = self.index.read().expect("background task repository lock");
+        let mut summary = BackgroundTaskSummary::default();
+        for run in index.runs.values() {
+            summary.add_group(run.status.as_database(), run.kind.as_database(), 1);
         }
-        let total = by_status.values().copied().sum();
-        Ok(BackgroundTaskSummary {
-            total,
-            running_count,
-            by_status,
-            by_kind,
-        })
+        Ok(summary)
     }
 }
 
@@ -187,6 +186,16 @@ impl BackgroundTaskWriteRepository for InMemoryBackgroundTaskRepository {
         let Some(run) = guard.runs.get_mut(run_id) else {
             return Ok(false);
         };
+        if run.cancel_requested
+            || !matches!(
+                run.status,
+                BackgroundTaskStatus::Queued
+                    | BackgroundTaskStatus::Running
+                    | BackgroundTaskStatus::Retrying
+            )
+        {
+            return Ok(false);
+        }
         run.cancel_requested = true;
         run.updated_at_unix_secs = updated_at_unix_secs;
         Ok(true)

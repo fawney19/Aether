@@ -1,3 +1,6 @@
+mod history;
+pub(super) use history::handle_wallet_recharge_list;
+
 use super::super::mark_sensitive_response_no_store;
 use super::super::payment::epay::{
     build_epay_checkout_url, configured_epay_channels, epay_callback_base_url, load_epay_config,
@@ -5,11 +8,10 @@ use super::super::payment::epay::{
 };
 use super::super::payment::gateway::{CreateCheckoutSessionInput, PaymentGatewayRegistry};
 use super::{
-    build_auth_error_response, build_auth_json_response, build_wallet_payload,
-    build_wallet_recharge_storage_unavailable_response, http, parse_wallet_limit,
-    parse_wallet_offset, resolve_authenticated_local_user, unix_secs_to_rfc3339,
-    wallet_normalize_optional_string_field, AppState, Body, GatewayPublicRequestContext, Response,
-    WALLET_SAFE_GATEWAY_RESPONSE_KEYS,
+    build_auth_error_response, build_auth_json_response,
+    build_wallet_recharge_storage_unavailable_response, http, resolve_authenticated_local_user,
+    unix_secs_to_rfc3339, wallet_normalize_optional_string_field, AppState, Body,
+    GatewayPublicRequestContext, Response, WALLET_SAFE_GATEWAY_RESPONSE_KEYS,
 };
 
 const MAX_PAYMENT_GATEWAY_RESPONSE_BYTES: usize = 1024 * 1024;
@@ -69,7 +71,7 @@ fn stripe_wallet_idempotency_key(order_no: &str, retry: bool) -> String {
 #[cfg(test)]
 use super::{
     record_wallet_test_recharge, wallet_test_recharge_order_by_id,
-    wallet_test_recharge_order_by_order_no, wallet_test_recharge_orders_for_user,
+    wallet_test_recharge_order_by_order_no,
 };
 use crate::api::handlers::shared::{
     create_alipay_direct_checkout, create_wxpay_direct_checkout, normalize_payment_currency,
@@ -2592,92 +2594,6 @@ pub(super) async fn handle_wallet_recharge_options(
         }
     }
     build_auth_json_response(http::StatusCode::OK, json!({ "items": methods }), None)
-}
-
-pub(super) async fn handle_wallet_recharge_list(
-    state: &AppState,
-    request_context: &GatewayPublicRequestContext,
-    headers: &http::HeaderMap,
-) -> Response<Body> {
-    let auth = match resolve_authenticated_local_user(state, request_context, headers).await {
-        Ok(value) => value,
-        Err(response) => return response,
-    };
-    let query = request_context.request_query_string.as_deref();
-    let limit = match parse_wallet_limit(query) {
-        Ok(value) => value,
-        Err(detail) => {
-            return build_auth_error_response(http::StatusCode::BAD_REQUEST, detail, false)
-        }
-    };
-    let offset = match parse_wallet_offset(query) {
-        Ok(value) => value,
-        Err(detail) => {
-            return build_auth_error_response(http::StatusCode::BAD_REQUEST, detail, false)
-        }
-    };
-    let wallet = match state
-        .find_wallet(
-            aether_data_runtime::repository::wallet::WalletLookupKey::UserId(&auth.user.id),
-        )
-        .await
-    {
-        Ok(value) => value,
-        Err(err) => {
-            return build_auth_error_response(
-                http::StatusCode::INTERNAL_SERVER_ERROR,
-                format!("wallet lookup failed: {err:?}"),
-                false,
-            )
-        }
-    };
-
-    let (items, total) = match state
-        .list_wallet_payment_orders_by_user_id(&auth.user.id, limit, offset)
-        .await
-    {
-        Ok(page) => (
-            page.items
-                .iter()
-                .map(wallet_payment_order_payload_from_record)
-                .collect::<Vec<_>>(),
-            page.total,
-        ),
-        Err(err) => {
-            return build_auth_error_response(
-                http::StatusCode::INTERNAL_SERVER_ERROR,
-                format!("wallet recharge lookup failed: {err:?}"),
-                false,
-            )
-        }
-    };
-    #[cfg(test)]
-    let (items, total) =
-        if !state.has_database_wallet_data_writer() && items.is_empty() && total == 0 {
-            let (items, total) = wallet_test_recharge_orders_for_user(&auth.user.id, limit, offset);
-            (
-                items
-                    .into_iter()
-                    .map(wallet_test_recharge_public_payload)
-                    .collect(),
-                total,
-            )
-        } else {
-            (items, total)
-        };
-
-    let mut payload = json!({
-        "items": items,
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-    });
-    if let Some(object) = payload.as_object_mut() {
-        if let Some(wallet_payload) = build_wallet_payload(wallet.as_ref()).as_object() {
-            object.extend(wallet_payload.clone());
-        }
-    }
-    build_auth_json_response(http::StatusCode::OK, payload, None)
 }
 
 pub(super) async fn handle_wallet_recharge_detail(

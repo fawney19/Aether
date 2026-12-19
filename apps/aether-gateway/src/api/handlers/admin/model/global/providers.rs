@@ -113,30 +113,39 @@ pub(crate) async fn build_admin_model_catalog_payload(
     if !state.has_global_model_data_reader() || !state.has_provider_catalog_data_reader() {
         return None;
     }
-    let global_models = state
-        .list_admin_global_models(&AdminGlobalModelListQuery {
-            offset: 0,
-            limit: 10_000,
-            is_active: Some(true),
-            search: None,
-        })
-        .await
-        .ok()?
-        .items;
-    let provider_ids = state
-        .list_provider_catalog_providers(false)
-        .await
+    let query = AdminGlobalModelListQuery {
+        offset: 0,
+        limit: 10_000,
+        is_active: Some(true),
+        search: None,
+    };
+    let (globals, owners) = tokio::join!(
+        state.list_admin_global_models(&query),
+        state.list_provider_catalog_providers(false),
+    );
+    let global_models = globals.ok()?.items;
+    let provider_ids = owners
         .ok()?
         .into_iter()
         .map(|provider| (provider.id.clone(), provider))
         .collect::<BTreeMap<_, _>>();
-    let mut models = Vec::new();
-    for global_model in global_models {
-        let provider_models = state
-            .list_admin_provider_models_by_global_model_id(&global_model.id)
+    let mut by_global = BTreeMap::<String, Vec<_>>::new();
+    if !global_models.is_empty() && !provider_ids.is_empty() {
+        let ids = provider_ids.keys().cloned().collect::<Vec<_>>();
+        let mappings = state
+            .list_admin_provider_models_by_provider_ids(&ids)
             .await
-            .ok()
-            .unwrap_or_default();
+            .ok()?;
+        for mapping in mappings {
+            by_global
+                .entry(mapping.global_model_id.clone())
+                .or_default()
+                .push(mapping);
+        }
+    }
+    let mut models = Vec::with_capacity(global_models.len());
+    for global_model in global_models {
+        let provider_models = by_global.remove(&global_model.id).unwrap_or_default();
         let price_range = build_admin_global_model_price_range(&global_model, &provider_models);
         let mut providers = Vec::new();
         let mut supports_vision = global_model

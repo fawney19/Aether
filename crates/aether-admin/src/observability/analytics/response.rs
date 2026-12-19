@@ -80,7 +80,7 @@ pub fn envelope(request: &OverviewRequest, snapshot: &StoredUsageAnalytics, data
         && metrics.pricing_available_count == metrics.request_count
         && metrics.settled_count == metrics.request_count
         && metrics.allocation_available_count == metrics.request_count;
-    json!({
+    let mut response = json!({
         "meta": {
             "schema_version": 1, "metric_version": USAGE_ANALYTICS_VERSION,
             "scope": if let Some(id) = &query.actor_user_id {
@@ -108,8 +108,16 @@ pub fn envelope(request: &OverviewRequest, snapshot: &StoredUsageAnalytics, data
                 "unrecoverable_bucket_count": snapshot.unrecoverable_bucket_count,
             },
         },
-        "data": data,
-    })
+    });
+    if data.get("limit").is_some() && data.get("offset").is_some() {
+        response["pagination"] = json!(crate::console::Pagination::range(
+            snapshot.total,
+            u64::from(query.limit),
+            query.offset,
+        ));
+    }
+    response["data"] = data;
+    response
 }
 
 pub fn page_value(request: &OverviewRequest, snapshot: &StoredUsageAnalytics) -> Value {
@@ -144,7 +152,8 @@ pub fn page_value(request: &OverviewRequest, snapshot: &StoredUsageAnalytics) ->
             })
             .collect(),
     };
-    let mut page = json!({ "items": items, "total": snapshot.total, "limit": request.query.limit, "offset": request.query.offset });
+    let mut page = json!({ "total": snapshot.total, "limit": request.query.limit, "offset": request.query.offset });
+    page["items"] = Value::Array(items);
     if request.query.view == UsageAnalyticsView::Users {
         page["summary"] = snapshot
             .user_summary
@@ -195,7 +204,14 @@ pub fn user_payments_value(payments: Option<&UsageAnalyticsUserPayments>) -> Val
             })
         })
         .collect();
-    json!({ "items": items, "total": payments.total, "limit": payments.limit, "offset": payments.offset })
+    let mut page = json!({
+        "total": payments.total, "limit": payments.limit, "offset": payments.offset,
+        "pagination": crate::console::Pagination::range(
+            payments.total, u64::from(payments.limit), payments.offset,
+        ),
+    });
+    page["items"] = Value::Array(items);
+    page
 }
 
 pub fn consumption_value(row: &UsageAnalyticsConsumption) -> Value {

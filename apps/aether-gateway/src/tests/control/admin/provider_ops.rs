@@ -2673,10 +2673,9 @@ async fn gateway_rejects_admin_provider_ops_connect_locally_with_trusted_admin_p
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let payload: serde_json::Value = response.json().await.expect("json body should parse");
-    assert_eq!(
-        payload["detail"],
-        "Provider 连接仅支持 Rust execution runtime"
-    );
+    assert_eq!(payload["error"]["type"], "invalid_request");
+    assert_eq!(payload["error"]["message"], payload["detail"]);
+    assert!(payload["detail"].as_str().unwrap().contains("verify"));
     assert_eq!(*upstream_hits.lock().expect("mutex should lock"), 0);
 
     gateway_handle.abort();

@@ -3635,6 +3635,7 @@ pub fn build_admin_proxy_nodes_list_payload_response(
     Json(json!({
         "items": items,
         "total": total,
+        "pagination": crate::console::Pagination::offset(total as u64, limit, skip),
         "skip": skip,
         "limit": limit,
         "rollout": rollout,

@@ -8,6 +8,7 @@ use super::cache_config::{
     ADMIN_MONITORING_DYNAMIC_RESERVATION_STABLE_MIN_RESERVATION,
 };
 use super::cache_store::build_admin_monitoring_cache_snapshot;
+use super::cache_types::AdminMonitoringCacheSnapshot;
 use crate::api::handlers::admin::request::AdminAppState;
 use crate::GatewayError;
 use axum::{
@@ -21,54 +22,54 @@ use serde_json::json;
 pub(super) async fn build_admin_monitoring_cache_stats_response(
     state: &AdminAppState<'_>,
 ) -> Result<Response<Body>, GatewayError> {
-    let snapshot = build_admin_monitoring_cache_snapshot(state).await?;
+    let snapshot = build_admin_monitoring_cache_snapshot(state, None).await?;
 
-    Ok(Json(json!({
-        "status": "ok",
-        "data": {
-            "scheduler": snapshot.scheduler_name,
-            "total_affinities": snapshot.total_affinities,
-            "cache_hit_rate": snapshot.cache_hit_rate,
-            "provider_switches": snapshot.provider_switches,
-            "key_switches": snapshot.key_switches,
+    Ok(Json(json!({"status":"ok", "data": cache_stats(&snapshot)})).into_response())
+}
+
+pub(super) fn cache_stats(snapshot: &AdminMonitoringCacheSnapshot) -> serde_json::Value {
+    json!({
+        "scheduler": snapshot.scheduler_name,
+        "total_affinities": snapshot.total_affinities,
+        "cache_hit_rate": snapshot.cache_hit_rate,
+        "provider_switches": snapshot.provider_switches,
+        "key_switches": snapshot.key_switches,
+        "cache_hits": snapshot.cache_hits,
+        "cache_misses": snapshot.cache_misses,
+        "scheduler_metrics": {
             "cache_hits": snapshot.cache_hits,
             "cache_misses": snapshot.cache_misses,
-            "scheduler_metrics": {
-                "cache_hits": snapshot.cache_hits,
-                "cache_misses": snapshot.cache_misses,
-                "cache_hit_rate": snapshot.cache_hit_rate,
-                "total_batches": 0,
-                "last_batch_size": 0,
-                "total_candidates": 0,
-                "last_candidate_count": 0,
-                "concurrency_denied": 0,
-                "avg_candidates_per_batch": 0.0,
-                "scheduling_mode": snapshot.scheduling_mode,
-                "provider_priority_mode": snapshot.provider_priority_mode,
-            },
-            "affinity_stats": {
-                "storage_type": snapshot.storage_type,
-                "total_affinities": snapshot.total_affinities,
-                "active_affinities": snapshot.total_affinities,
-                "cache_hits": snapshot.cache_hits,
-                "cache_misses": snapshot.cache_misses,
-                "cache_hit_rate": snapshot.cache_hit_rate,
-                "cache_invalidations": snapshot.cache_invalidations,
-                "provider_switches": snapshot.provider_switches,
-                "key_switches": snapshot.key_switches,
-                "config": {
-                    "default_ttl": ADMIN_MONITORING_CACHE_AFFINITY_DEFAULT_TTL_SECS,
-                }
+            "cache_hit_rate": snapshot.cache_hit_rate,
+            "total_batches": 0,
+            "last_batch_size": 0,
+            "total_candidates": 0,
+            "last_candidate_count": 0,
+            "concurrency_denied": 0,
+            "avg_candidates_per_batch": 0.0,
+            "scheduling_mode": snapshot.scheduling_mode,
+            "provider_priority_mode": snapshot.provider_priority_mode,
+        },
+        "affinity_stats": {
+            "storage_type": snapshot.storage_type,
+            "total_affinities": snapshot.total_affinities,
+            "active_affinities": snapshot.total_affinities,
+            "cache_hits": snapshot.cache_hits,
+            "cache_misses": snapshot.cache_misses,
+            "cache_hit_rate": snapshot.cache_hit_rate,
+            "cache_invalidations": snapshot.cache_invalidations,
+            "provider_switches": snapshot.provider_switches,
+            "key_switches": snapshot.key_switches,
+            "config": {
+                "default_ttl": ADMIN_MONITORING_CACHE_AFFINITY_DEFAULT_TTL_SECS,
             }
         }
-    }))
-    .into_response())
+    })
 }
 
 pub(super) async fn build_admin_monitoring_cache_metrics_response(
     state: &AdminAppState<'_>,
 ) -> Result<Response<Body>, GatewayError> {
-    let snapshot = build_admin_monitoring_cache_snapshot(state).await?;
+    let snapshot = build_admin_monitoring_cache_snapshot(state, None).await?;
     let metrics = [
         (
             "cache_scheduler_total_batches",
@@ -175,36 +176,36 @@ pub(super) async fn build_admin_monitoring_cache_metrics_response(
 
 pub(super) async fn build_admin_monitoring_cache_config_response(
 ) -> Result<Response<Body>, GatewayError> {
-    Ok(Json(json!({
-        "status": "ok",
-        "data": {
-            "cache_ttl_seconds": ADMIN_MONITORING_CACHE_AFFINITY_DEFAULT_TTL_SECS,
-            "cache_reservation_ratio": ADMIN_MONITORING_CACHE_RESERVATION_RATIO,
-            "dynamic_reservation": {
-                "enabled": true,
-                "config": {
-                    "probe_phase_requests": ADMIN_MONITORING_DYNAMIC_RESERVATION_PROBE_PHASE_REQUESTS,
-                    "probe_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_PROBE_RESERVATION,
-                    "stable_min_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_STABLE_MIN_RESERVATION,
-                    "stable_max_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_STABLE_MAX_RESERVATION,
-                    "low_load_threshold": ADMIN_MONITORING_DYNAMIC_RESERVATION_LOW_LOAD_THRESHOLD,
-                    "high_load_threshold": ADMIN_MONITORING_DYNAMIC_RESERVATION_HIGH_LOAD_THRESHOLD,
-                },
-                "description": {
-                    "probe_phase_requests": "探测阶段请求数阈值",
-                    "probe_reservation": "探测阶段预留比例",
-                    "stable_min_reservation": "稳定阶段最小预留比例",
-                    "stable_max_reservation": "稳定阶段最大预留比例",
-                    "low_load_threshold": "低负载阈值（低于此值使用最小预留）",
-                    "high_load_threshold": "高负载阈值（高于此值根据置信度使用较高预留）",
-                },
+    Ok(Json(json!({"status":"ok", "data":cache_config()})).into_response())
+}
+
+pub(super) fn cache_config() -> serde_json::Value {
+    json!({
+        "cache_ttl_seconds": ADMIN_MONITORING_CACHE_AFFINITY_DEFAULT_TTL_SECS,
+        "cache_reservation_ratio": ADMIN_MONITORING_CACHE_RESERVATION_RATIO,
+        "dynamic_reservation": {
+            "enabled": true,
+            "config": {
+                "probe_phase_requests": ADMIN_MONITORING_DYNAMIC_RESERVATION_PROBE_PHASE_REQUESTS,
+                "probe_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_PROBE_RESERVATION,
+                "stable_min_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_STABLE_MIN_RESERVATION,
+                "stable_max_reservation": ADMIN_MONITORING_DYNAMIC_RESERVATION_STABLE_MAX_RESERVATION,
+                "low_load_threshold": ADMIN_MONITORING_DYNAMIC_RESERVATION_LOW_LOAD_THRESHOLD,
+                "high_load_threshold": ADMIN_MONITORING_DYNAMIC_RESERVATION_HIGH_LOAD_THRESHOLD,
             },
             "description": {
-                "cache_ttl": "缓存亲和性有效期（秒）",
-                "cache_reservation_ratio": "静态预留比例（已被动态预留替代）",
-                "dynamic_reservation": "动态预留机制配置",
+                "probe_phase_requests": "探测阶段请求数阈值",
+                "probe_reservation": "探测阶段预留比例",
+                "stable_min_reservation": "稳定阶段最小预留比例",
+                "stable_max_reservation": "稳定阶段最大预留比例",
+                "low_load_threshold": "低负载阈值（低于此值使用最小预留）",
+                "high_load_threshold": "高负载阈值（高于此值根据置信度使用较高预留）",
             },
-        }
-    }))
-    .into_response())
+        },
+        "description": {
+            "cache_ttl": "缓存亲和性有效期（秒）",
+            "cache_reservation_ratio": "静态预留比例（已被动态预留替代）",
+            "dynamic_reservation": "动态预留机制配置",
+        },
+    })
 }

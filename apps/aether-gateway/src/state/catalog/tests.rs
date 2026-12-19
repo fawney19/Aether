@@ -10,8 +10,8 @@ use aether_data_contracts::repository::candidate_selection::{
     StoredRequestedModelCandidateRowsQuery,
 };
 use aether_data_contracts::repository::global_models::{
-    CreateAdminGlobalModelRecord, StoredAdminGlobalModel, UpdateAdminGlobalModelRecord,
-    UpsertAdminProviderModelRecord,
+    AdminModelAssignment, CreateAdminGlobalModelRecord, ModelAssignmentOutcome,
+    StoredAdminGlobalModel, UpdateAdminGlobalModelRecord, UpsertAdminProviderModelRecord,
 };
 use aether_data_contracts::repository::provider_catalog::{
     StoredProviderCatalogEndpoint, StoredProviderCatalogKey, StoredProviderCatalogProvider,
@@ -288,6 +288,68 @@ async fn admin_model_writes_invalidate_candidate_selection_cache() {
         .await
         .expect("global model delete should succeed"));
     assert_eq!(candidate_repository.clear_count(), 6);
+}
+
+#[tokio::test]
+async fn model_batches_only_invalidate_routing_once_when_mappings_change() {
+    let candidates = Arc::new(ClearCountingCandidateSelectionReadRepository::default());
+    let mut other = sample_admin_global_model();
+    other.id = "global-2".into();
+    other.name = "second-model".into();
+    let models = Arc::new(
+        InMemoryGlobalModelReadRepository::seed(Vec::new())
+            .with_admin_global_models([sample_admin_global_model(), other]),
+    );
+    let state = AppState::new()
+        .expect("app state")
+        .with_data_state_for_tests(
+            GatewayDataState::with_minimal_candidate_selection_reader_for_tests(candidates.clone())
+                .with_global_model_repository_for_tests(models),
+        );
+    let batch = ["global-1", "global-2", "missing"].map(|id| AdminModelAssignment {
+        provider_model_id: format!("assigned-{id}"),
+        provider_id: "provider-1".into(),
+        global_model_id: id.into(),
+    });
+    let disabled = state
+        .assign_admin_provider_models(&batch, false)
+        .await
+        .unwrap();
+    assert_eq!(disabled[0], ModelAssignmentOutcome::CreationDisabled);
+    assert_eq!(disabled[2], ModelAssignmentOutcome::UnknownGlobalModel);
+    assert_eq!(candidates.clear_count(), 0);
+    let added = state
+        .assign_admin_provider_models(&batch, true)
+        .await
+        .unwrap();
+    assert!(added[0].is_created() && added[1].is_created());
+    assert_eq!(candidates.clear_count(), 1);
+    let repeated = state
+        .assign_admin_provider_models(&batch, true)
+        .await
+        .unwrap();
+    assert_eq!(repeated[1], ModelAssignmentOutcome::AlreadyAssigned);
+    assert_eq!(candidates.clear_count(), 1);
+    let ids = [
+        "global-1".to_string(),
+        "global-2".to_string(),
+        "missing".to_string(),
+    ];
+    assert_eq!(
+        state.delete_admin_global_models(&ids).await.unwrap(),
+        ids[..2]
+    );
+    assert!(state
+        .delete_admin_global_models(&ids)
+        .await
+        .unwrap()
+        .is_empty());
+    assert_eq!(candidates.clear_count(), 2);
+    assert!(state
+        .list_admin_provider_models_by_global_model_id("global-2")
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]

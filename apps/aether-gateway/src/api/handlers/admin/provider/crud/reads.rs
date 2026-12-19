@@ -3,6 +3,7 @@ use crate::api::handlers::admin::provider::shared::paths::{
     admin_provider_id_for_health_monitor, admin_provider_id_for_mapping_preview,
     admin_provider_id_for_pool_status, admin_provider_id_for_summary, is_admin_providers_root,
 };
+use crate::api::handlers::admin::provider::summary::ProviderSummaryQuery;
 use crate::api::handlers::admin::request::{AdminAppState, AdminRequestContext};
 use crate::api::handlers::admin::shared::{query_param_optional_bool, query_param_value};
 use crate::GatewayError;
@@ -70,15 +71,22 @@ pub(crate) async fn maybe_build_local_admin_provider_reads_response(
             .unwrap_or_else(|| "all".to_string());
         let model_id = query_param_value(request_context.query_string(), "model_id")
             .unwrap_or_else(|| "all".to_string());
+        let options_only =
+            query_param_value(request_context.query_string(), "view").as_deref() == Some("options");
+        let require_active_endpoint =
+            query_param_optional_bool(request_context.query_string(), "has_active_endpoint")
+                == Some(true);
         let Some(payload) = state
-            .build_admin_providers_summary_payload(
+            .build_admin_providers_summary_payload(ProviderSummaryQuery {
                 page,
                 page_size,
-                &search,
-                &status,
-                &api_format,
-                &model_id,
-            )
+                search,
+                status,
+                api_format,
+                model_id,
+                options_only,
+                require_active_endpoint,
+            })
             .await
         else {
             return Ok(Some(build_admin_providers_data_unavailable_response()));
