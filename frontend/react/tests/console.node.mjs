@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formerLocation } from '../src/bridge/links.ts'
+import { browserHref, formerLocation } from '../src/bridge/links.ts'
 import { adaptNavigation, selectedPath } from '../src/console/navigation.ts'
 import { catalog, skinStyles } from '../src/skins/types.ts'
 import { restoreSettings, defaults, saveSettings, preferenceKey } from '../src/domain/workspace.ts'
@@ -17,6 +17,21 @@ test('old links preserve filters, handles and route-specific fragments', () => {
   assert.equal(formerLocation('/', '#/motion'), '/lab/motion')
   assert.equal(formerLocation('/', '#/lab/gateway?agent=pi'), '/lab/gateway?agent=pi')
   assert.equal(formerLocation('/', '#/home'), '/')
+})
+test('Pages links use the deployment base once and router paths stay relative to it', () => {
+  const path = '/admin/providers?group=abc#drawer'
+  for (const base of ['/Aether', '/Aether/']) {
+    assert.equal(formerLocation('/Aether/', '#' + path, base), path)
+    assert.equal(formerLocation('/Aether', '#/admin', base), '/admin/dashboard')
+    assert.equal(formerLocation('/Aether/auth/callback', '#/admin', base), null)
+    assert.equal(formerLocation('/', '#/admin', base), null)
+    assert.equal(browserHref(path, base), '/Aether' + path)
+    assert.equal(browserHref('/', base), '/Aether/')
+    for (const href of ['https://example.org', '//example.org', '#anchor', '']) {
+      assert.equal(browserHref(href, base), href)
+    }
+  }
+  assert.equal(browserHref(path), path)
 })
 test('login callbacks, page anchors and off-site links are not rewritten', () => {
   for (const hash of [

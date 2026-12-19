@@ -14,7 +14,10 @@ DEV_RUST_LOG := $(RUST_LOG)
 endif
 export DEV_RUST_LOG
 
-.PHONY: dev dev-backend dev-frontend verify-console verify-console-api verify-console-services verify-console-full verify-console-external verify-console-routes benchmark-console benchmark-console-load db-status db-prepare migration backfill
+CONSOLE_BASELINE ?= origin/main
+export CONSOLE_BASELINE
+
+.PHONY: dev dev-backend dev-frontend dev-frontend-vue verify-console verify-console-api verify-console-services verify-console-full verify-console-external verify-console-routes verify-console-ui benchmark-console benchmark-console-load db-status db-prepare migration backfill
 
 define DEV_BACKEND_SCRIPT
 set -euo pipefail
@@ -462,7 +465,7 @@ backend_pid=$$!
 echo "=> 等待后端健康检查: http://127.0.0.1:$${APP_PORT}/_gateway/health"
 wait_for_backend_ready
 
-echo "=> 启动前端: cd frontend && npm run dev"
+echo "=> 启动新版控制台 http://127.0.0.1:5187"
 ( cd frontend && exec npm run dev ) &
 frontend_pid=$$!
 
@@ -577,6 +580,9 @@ dev-backend:
 dev-frontend:
 	@cd frontend && npm run dev
 
+dev-frontend-vue:
+	@cd frontend && npm run dev:vue
+
 verify-console:
 	cargo build --locked -p aether-gateway --bin aether-gateway
 	python3 -I tools/verify_console.py
@@ -606,8 +612,13 @@ verify-console-api: verify-console-routes
 	python3 -I tools/verify_console.py --api-coverage
 
 verify-console-full: verify-console-routes
-	python3 -I tools/verify_console_bundles.py origin/main
+	python3 -I tools/verify_console_bundles.py "$(CONSOLE_BASELINE)"
 	python3 -I tools/verify_console_services.py --with-console
+
+verify-console-ui:
+	npm --prefix frontend run build
+	cargo build --locked -p aether-gateway --bin aether-gateway
+	python3 -I tools/verify_console_ui.py
 
 db-status:
 	@DB_TASK_COMMAND="db status" DB_TASK_LABEL="数据库状态检查" $(SHELL) -euo pipefail -c "$$DB_TASK_SCRIPT"

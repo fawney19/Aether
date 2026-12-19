@@ -171,11 +171,17 @@ def docker(*args, env=None, data=None):
     return subprocess.check_output(["docker", *args], text=True, env=env, input=data, timeout=60).strip()
 
 
+def service_image(name):
+    compose = (ROOT / "docker-compose.yml").read_text()
+    match = re.search(rf"^\s*image:\s+({re.escape(name)}:\S+@sha256:[0-9a-f]{{64}})\s*$", compose, re.M)
+    if not match:
+        raise RuntimeError(f"Missing pinned {name} image in docker-compose.yml")
+    return match[1]
+
+
 @contextmanager
 def service(name, container_port, *args, env=None, command=()):
     """Only publish the exact image pinned in compose to a random local port."""
-    compose = (ROOT / "docker-compose.yml").read_text()
-    image = re.search(rf"^\s*image:\s+({name}:\S+@sha256:[0-9a-f]{{64}})\s*$", compose, re.M)[1]
     mount = "/var/lib/postgresql/data" if name == "postgres" else "/data"
     cid = docker(
         "run",
@@ -187,7 +193,7 @@ def service(name, container_port, *args, env=None, command=()):
         "--publish",
         f"127.0.0.1::{container_port}",
         *args,
-        image,
+        service_image(name),
         *command,
         env=env,
     )
@@ -210,13 +216,15 @@ def transport(cookies=None):
 
 
 @contextmanager
-def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None, release=False):
+def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None, release=False, static_dir=None):
     binary = ROOT / "target/release/aether-gateway" if release else GATEWAY
     if not binary.is_file():
         flag = " --release" if release else ""
         raise RuntimeError(f"Run cargo build --locked{flag} -p aether-gateway --bin aether-gateway first")
     with isolated_environment(track_sql=track_sql, plugin_host=plugin_host, codex_service=codex_service) as setup:
         work, env, base, pg, redis = setup
+        if static_dir is not None:
+            env["AETHER_GATEWAY_STATIC_DIR"] = str(static_dir.resolve(strict=True))
         gateway_port = base.rsplit(":", 1)[1]
         args = [binary, "--app-port", gateway_port, "--loopback-only", "--listener-shards", "1"]
         with gateway_process(work, env, base, args):
@@ -3378,6 +3386,10 @@ class ConsoleChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, signal.default_int_handler)
+    if sys.argv[1:] == ["--pull-images"]:
+        for name in ("postgres", "redis"):
+            subprocess.run(["docker", "pull", service_image(name)], check=True, timeout=600)
+        sys.exit(0)
     if "--api-coverage" in sys.argv:
         sys.argv.remove("--api-coverage")
         Client.coverage = ApiCoverage()

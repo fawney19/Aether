@@ -113,63 +113,13 @@ jobs:
         run: sccache --show-stats
 
   frontend:
-    name: Frontend checks and build
+    name: Verify and build console
     needs: source
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.source.outputs.sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            aether-vscodex/web/package-lock.json
-
-      # The frontend prebuild synchronizes the embedded VSCodex UI by running
-      # its build from a separate package. Install that package explicitly so
-      # vue-tsc can resolve vite/client, vitest/globals, and node types in a
-      # clean runner.
-      - name: Install VSCodex web dependencies
-        working-directory: aether-vscodex/web
-        run: npm ci
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Lint
-        working-directory: frontend
-        run: npx --no-install eslint .
-
-      - name: Type-check
-        working-directory: frontend
-        run: npm run type-check
-
-      - name: Run unit tests
-        working-directory: frontend
-        run: npm run test:run
-
-      - name: Build nightly frontend
-        working-directory: frontend
-        env:
-          AETHER_BUILD_VERSION: nightly-${{ needs.source.outputs.short_sha }}
-          AETHER_VERSION: nightly
-        run: npm run build
-
-      - name: Upload frontend artifact
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: nightly-frontend-dist
-          path: frontend/dist/
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
+    uses: ./.github/workflows/console-ci.yml
+    with:
+      artifact_name: nightly-frontend-dist
+      build_version: nightly-${{ needs.source.outputs.short_sha }}
+      retention_days: 7
 
   repository_health:
     name: Repository health checks

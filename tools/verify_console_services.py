@@ -122,6 +122,18 @@ def check_plugins(admin):
     assert admin.get(repositories)["repositories"] == [entry]
 
 
+@contextmanager
+def optional_gateway(*, static_dir=None):
+    with tempfile.TemporaryDirectory(prefix="aether-optional-") as directory:
+        work = Path(directory)
+        with (
+            plugins["fixture"](work, ROOT / "plugins" / "runtime", None, console_only=True) as host,
+            codex_sidecar(work) as codex,
+            console["isolated_gateway"](plugin_host=host, codex_service=codex, static_dir=static_dir) as (base, password, _, _),
+        ):
+            yield base, password
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
@@ -139,20 +151,14 @@ def main():
                 raise SystemExit(1)
         finally:
             checks.doClassCleanups()
-    with tempfile.TemporaryDirectory(prefix="aether-optional-") as directory:
-        work = Path(directory)
-        with (
-            plugins["fixture"](work, ROOT / "plugins" / "runtime", None, console_only=True) as host,
-            codex_sidecar(work) as codex,
-            console["isolated_gateway"](plugin_host=host, codex_service=codex) as (base, password, _, _),
-        ):
-            admin = Client(base)
-            admin.login(console["ADMIN"], password)
-            try:
-                check_devices(admin)
-                check_plugins(admin)
-            finally:
-                admin.logout()
+    with optional_gateway() as (base, password):
+        admin = Client(base)
+        admin.login(console["ADMIN"], password)
+        try:
+            check_devices(admin)
+            check_plugins(admin)
+        finally:
+            admin.logout()
     if options.with_console:
         external = runpy.run_path(str(TOOLS / "verify_console_external.py"))
         external["run"](console)

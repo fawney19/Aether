@@ -41,8 +41,10 @@ impl FrontdoorCorsConfig {
                 vec![
                     "http://localhost:3000".to_string(),
                     "http://localhost:5173".to_string(),
+                    "http://localhost:5187".to_string(),
                     "http://127.0.0.1:3000".to_string(),
                     "http://127.0.0.1:5173".to_string(),
+                    "http://127.0.0.1:5187".to_string(),
                 ],
                 allow_credentials,
             );
@@ -66,5 +68,30 @@ impl FrontdoorCorsConfig {
 
     pub(crate) fn allowed_origins(&self) -> &[String] {
         &self.allowed_origins
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FrontdoorCorsConfig;
+
+    #[test]
+    fn console_origins_are_only_defaults_for_development() {
+        let dev = FrontdoorCorsConfig::from_environment("development", None, true).unwrap();
+        let configured = FrontdoorCorsConfig::from_environment(
+            "development",
+            Some("https://console.example"),
+            true,
+        )
+        .unwrap();
+        for host in ["localhost", "127.0.0.1"] {
+            for port in [5173, 5187] {
+                let origin = format!("http://{host}:{port}");
+                assert!(dev.allows_origin(&origin));
+                assert!(!configured.allows_origin(&origin));
+            }
+        }
+        assert!(configured.allows_origin("https://console.example"));
+        assert!(FrontdoorCorsConfig::from_environment("production", None, true).is_none());
     }
 }

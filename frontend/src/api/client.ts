@@ -272,7 +272,7 @@ class ApiClient {
       if (isAccountLevelForbidden(status, errorDetail)) {
         log.info('User account issue detected, clearing auth', { errorDetail })
         this.clearAuth()
-        window.location.href = '/'
+        window.location.href = import.meta.env.BASE_URL
         return Promise.reject(error)
       }
     }

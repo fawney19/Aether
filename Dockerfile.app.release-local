@@ -8,20 +8,20 @@ ARG RUST_BASE_IMAGE=docker.m.daocloud.io/library/rust:${RUST_VERSION}-slim
 
 # ==================== 前端构建 ====================
 FROM ${NODE_BASE_IMAGE} AS frontend-builder
+ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /app/aether-vscodex/web
 COPY aether-vscodex/web/package*.json ./
 RUN --mount=type=cache,id=aether-vscodex-npm-cache,target=/root/.npm,sharing=locked \
-    npm config set registry https://registry.npmmirror.com && \
-    npm ci --no-audit --no-fund
+    npm ci --registry="$NPM_REGISTRY" --no-audit --no-fund
 COPY aether-vscodex/public /app/aether-vscodex/public
 COPY aether-vscodex/web/ ./
-RUN npm run build
 
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
+COPY frontend/react/package*.json ./react/
 RUN --mount=type=cache,id=aether-npm-cache,target=/root/.npm,sharing=locked \
-    npm config set registry https://registry.npmmirror.com && \
-    npm ci --no-audit --no-fund
+    npm ci --registry="$NPM_REGISTRY" --no-audit --no-fund && \
+    npm --prefix react ci --registry="$NPM_REGISTRY" --no-audit --no-fund
 COPY frontend/ ./
 ARG AETHER_BUILD_VERSION
 ENV AETHER_BUILD_VERSION=${AETHER_BUILD_VERSION} \

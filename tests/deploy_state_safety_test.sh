@@ -56,4 +56,27 @@ if find "${PROJECT_DIR}" -maxdepth 1 -name '.code-hash.tmp.*' -print -quit | gre
     fail_test "deploy left a temporary build-state file"
 fi
 
-echo "PASS: deploy build-state symlink and atomic-write fixtures"
+export AETHER_BUILD_VERSION=fixture
+fixture_hash() {
+    (cd -- "${PROJECT_DIR}" && PATH="${FAKE_BIN}:${PATH}" bash ./deploy.sh) >/dev/null
+    cat "${PROJECT_DIR}/.code-hash"
+}
+
+previous="$(fixture_hash)"
+for file in frontend/react/src/main.ts frontend/react/package-lock.json frontend/scripts/prepare-frontend.mjs \
+    aether-vscodex/web/src/main.ts aether-vscodex/public/icon.svg; do
+    mkdir -p "${PROJECT_DIR}/${file%/*}"
+    printf 'new input\n' >"${PROJECT_DIR}/${file}"
+    current="$(fixture_hash)"
+    [[ "${previous}" != "${current}" ]] || fail_test "ignored console source ${file}"
+    previous="${current}"
+done
+for file in frontend/react/node_modules/vite/index.js frontend/react/dist/index.html \
+    frontend/public/aether-vscodex/index.html aether-vscodex/web/dist/index.html \
+    aether-vscodex/web/tsconfig.tsbuildinfo; do
+    mkdir -p "${PROJECT_DIR}/${file%/*}"
+    printf 'generated\n' >"${PROJECT_DIR}/${file}"
+done
+[[ "${previous}" == "$(fixture_hash)" ]] || fail_test "generated console files changed the build hash"
+
+echo "PASS: deploy build-state safety and console source tracking"

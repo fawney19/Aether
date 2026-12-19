@@ -2,6 +2,7 @@ import { useLayoutEffect, useEffect, useState, useMemo, type ComponentType } fro
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { I18nProvider, RouterProvider } from 'react-aria-components'
+import { browserHref } from './links'
 import { preferenceKey, restoreSettings, saveSettings, type Preferences } from '../domain/workspace'
 import { registerCharts } from '../skins/charts'
 import { resolveSkin } from '../skins/registry'
@@ -19,6 +20,8 @@ import '../styles/navigation.css'
 import '../styles/sidebar.css'
 import '../styles/shared.css'
 import '../styles/motion.css'
+
+const useHref = (href: string) => browserHref(href, import.meta.env.BASE_URL)
 
 function settings() {
   const value = restoreSettings()
@@ -50,7 +53,7 @@ function WorkspaceApp({ data, Widgets }: { data: Workspace; Widgets: ComponentTy
   const tr = (zh: string, en: string) => (data.lang === 'zh' ? zh : en)
   return (
     <I18nProvider locale={tr('zh-CN', 'en-US')}>
-      <RouterProvider navigate={data.navigate}>
+      <RouterProvider navigate={data.navigate} useHref={useHref}>
         <Timing options={current}>
           <Feedback>
             <ConsoleContext.Provider value={{ ...data, options: current, change, tr }}>

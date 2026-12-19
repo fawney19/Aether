@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5187 --strictPort",
-    "preview": "vite preview --host 127.0.0.1 --port 4187 --strictPort",
+    "dev": "vite",
+    "preview": "vite preview",
     "build": "vite build",
     "typecheck": "../node_modules/.bin/vue-tsc -p tsconfig.json --noEmit --pretty false",
     "test": "node --experimental-strip-types --test tests/*.node.mjs",
@@ -29,15 +29,16 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/node": "4.3.5",
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
+    "playwright-core": "1.66.1",
+    "postcss": "8.5.35",
     "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "vite": "7.3.8",
-    "@tailwindcss/node": "4.3.5",
-    "postcss": "8.5.35"
+    "vite": "7.3.8"
   }
 }

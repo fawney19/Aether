@@ -34,6 +34,31 @@ import {
 // 当前登录用户的 token（用于判断角色）
 let currentUserToken: string | null = null
 
+// Static demos have no refresh cookie. Keep only the selected fixture role
+// across reloads, scoped to this deployment. Never persist a token.
+type DemoRole = 'admin' | 'user'
+const demoRoleKey = `aether.demo.role:${import.meta.env.BASE_URL}`
+
+function rememberDemoRole(role: DemoRole | null) {
+  try {
+    if (role) localStorage.setItem(demoRoleKey, role)
+    else localStorage.removeItem(demoRoleKey)
+  } catch {
+    // The current tab can still use its in-memory demo identity.
+  }
+}
+
+function restoreDemoRole(): DemoRole | null {
+  try {
+    const role = localStorage.getItem(demoRoleKey)
+    return role === 'admin' || role === 'user' ? role : null
+  } catch {
+    if (currentUserToken === MOCK_LOGIN_RESPONSE_ADMIN.access_token) return 'admin'
+    if (currentUserToken === MOCK_LOGIN_RESPONSE_USER.access_token) return 'user'
+    return null
+  }
+}
+
 // 模拟网络延迟
 function delay(ms: number = 150): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms + Math.random() * 200))
@@ -52,7 +77,7 @@ function createMockResponse<T>(data: T, status: number = 200): AxiosResponse<T> 
 
 // 判断当前是否为管理员
 function isCurrentUserAdmin(): boolean {
-  return currentUserToken === 'demo-access-token-admin'
+  return currentUserToken === MOCK_LOGIN_RESPONSE_ADMIN.access_token
 }
 
 // 获取当前用户
@@ -1317,14 +1342,13 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
     const body = JSON.parse(config.data || '{}')
     const { email, password } = body
 
-    if (email === DEMO_ACCOUNTS.admin.email && password === DEMO_ACCOUNTS.admin.password) {
-      currentUserToken = 'demo-access-token-admin'
-      return createMockResponse(MOCK_LOGIN_RESPONSE_ADMIN)
-    }
-
-    if (email === DEMO_ACCOUNTS.user.email && password === DEMO_ACCOUNTS.user.password) {
-      currentUserToken = 'demo-access-token-user'
-      return createMockResponse(MOCK_LOGIN_RESPONSE_USER)
+    for (const role of ['admin', 'user'] as const) {
+      const account = DEMO_ACCOUNTS[role]
+      if (email !== account.email || password !== account.password) continue
+      const login = role === 'admin' ? MOCK_LOGIN_RESPONSE_ADMIN : MOCK_LOGIN_RESPONSE_USER
+      rememberDemoRole(role)
+      currentUserToken = login.access_token
+      return createMockResponse(login)
     }
 
     throw { response: createMockResponse({ detail: '邮箱或密码错误' }, 401) }
@@ -1332,16 +1356,18 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
 
   'POST /api/auth/logout': async () => {
     await delay(100)
+    rememberDemoRole(null)
     currentUserToken = null
     return createMockResponse({ message: '已登出' })
   },
 
   'POST /api/auth/refresh': async () => {
     await delay(100)
-    if (isCurrentUserAdmin()) {
-      return createMockResponse(MOCK_LOGIN_RESPONSE_ADMIN)
-    }
-    return createMockResponse(MOCK_LOGIN_RESPONSE_USER)
+    const role = restoreDemoRole()
+    if (!role) throw { response: createMockResponse({ detail: '未登录' }, 401) }
+    const login = role === 'admin' ? MOCK_LOGIN_RESPONSE_ADMIN : MOCK_LOGIN_RESPONSE_USER
+    currentUserToken = login.access_token
+    return createMockResponse(login)
   },
 
   // ========== 用户信息 ==========

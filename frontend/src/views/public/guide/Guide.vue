@@ -30,10 +30,10 @@ const developer = ref(false)
 const gateway = ref(window.location.origin)
 const base = computed(() => guideApiBase(gateway.value))
 const install = computed(() => developer.value
-  ? 'npm --prefix frontend ci\nnpm --prefix frontend/react ci\nmake dev-backend'
+  ? 'npm --prefix frontend ci\nnpm --prefix frontend/react ci\nnpm --prefix aether-vscodex/web ci'
   : 'git clone https://github.com/fawney19/Aether.git\ncd Aether\ncp .env.example .env\nchmod 600 .env\n./generate_keys.sh')
 const start = computed(() => developer.value
-  ? 'APP_PORT=8084 npm --prefix frontend run dev:react'
+  ? 'make dev'
   : 'docker compose pull && docker compose up -d')
 const example = computed(() => `curl "${base.value}/models" \\\n  -H "Authorization: Bearer $AETHER_API_KEY"`)
 const results = computed(() => {
@@ -218,7 +218,7 @@ onBeforeUnmount(() => clearTimeout(timer))
               </button>
             </div>
             <p v-if="developer">
-              {{ tr('在已有项目根目录安装依赖并启动网关。先准备好 Rust、Node.js、Docker 和项目的 .env 文件。', 'Prepare Rust, Node.js, Docker and the project .env file. Install dependencies and start the gateway from the repository root.') }}
+              {{ tr('准备好 Rust、Node.js 22.13+、Docker 和项目的 .env 文件。在仓库根目录安装依赖。', 'Prepare Rust, Node.js 22.13+, Docker and the project .env file. Install dependencies from the repository root.') }}
             </p>
             <div class="code">
               <pre><code>{{ install }}</code></pre>
@@ -230,7 +230,7 @@ onBeforeUnmount(() => clearTimeout(timer))
                 <Check v-if="copied === 'install'" /><Copy v-else />
               </button>
             </div>
-            <p>{{ developer ? tr('保留网关进程，在另一个终端启动 React 控制台。', 'Keep the gateway running and start the React console in another terminal.') : tr('在 .env 中设置初始管理员密码 ADMIN_PASSWORD，再启动服务。', 'Set the initial ADMIN_PASSWORD in .env before starting the services.') }}</p>
+            <p>{{ developer ? tr('同时启动网关和 React 控制台，然后打开 http://127.0.0.1:5187。', 'Start the gateway and React console together, then open http://127.0.0.1:5187.') : tr('在 .env 中设置初始管理员密码 ADMIN_PASSWORD，再启动服务。', 'Set the initial ADMIN_PASSWORD in .env before starting the services.') }}</p>
             <div class="code">
               <pre><code>{{ start }}</code></pre>
               <button

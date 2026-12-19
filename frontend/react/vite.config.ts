@@ -59,6 +59,7 @@ export default defineConfig(({ mode }) => {
   const tw3 = fromShared('tailwindcss')
   const twConfig = fromShared('tailwindcss/loadConfig')(resolve(shared, 'tailwind.config.js'))
   return {
+    base: process.env.GITHUB_PAGES === 'true' ? '/Aether/' : '/',
     plugins: [heroStyles(), vue() as Plugin, react({ include: /\.tsx$/ })],
     publicDir: resolve(shared, 'public'),
     envDir: shared,

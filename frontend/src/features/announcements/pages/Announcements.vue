@@ -243,6 +243,7 @@
                     variant="ghost"
                     size="icon"
                     class="h-8 w-8"
+                    :aria-label="t('ui.editAnnouncement')"
                     @click="openEditDialog(announcement)"
                   >
                     <SquarePen class="w-4 h-4" />
@@ -251,6 +252,7 @@
                     variant="ghost"
                     size="icon"
                     class="h-9 w-9 hover:bg-rose-500/10 hover:text-rose-600"
+                    :aria-label="t('ui.delete')"
                     @click="confirmDelete(announcement)"
                   >
                     <Trash2 class="w-4 h-4" />
@@ -342,6 +344,7 @@
                   variant="ghost"
                   size="icon"
                   class="h-7 w-7"
+                  :aria-label="t('ui.editAnnouncement')"
                   @click="openEditDialog(announcement)"
                 >
                   <SquarePen class="w-3.5 h-3.5" />
@@ -350,6 +353,7 @@
                   variant="ghost"
                   size="icon"
                   class="h-7 w-7 hover:text-destructive"
+                  :aria-label="t('ui.delete')"
                   @click="confirmDelete(announcement)"
                 >
                   <Trash2 class="w-3.5 h-3.5" />

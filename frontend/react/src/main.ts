@@ -35,7 +35,7 @@ router.addRoute({
   ],
 })
 window.addEventListener('hashchange', () => {
-  const target = formerLocation(location.pathname, location.hash)
+  const target = formerLocation(location.pathname, location.hash, import.meta.env.BASE_URL)
   if (target) void router.replace(target)
 })
 app.use(router)

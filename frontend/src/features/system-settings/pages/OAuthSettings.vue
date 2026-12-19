@@ -195,7 +195,7 @@
                 <Input
                   v-model="form.frontend_callback_url"
                   class="mt-1"
-                  placeholder="http://localhost:5173/auth/callback"
+                  placeholder="http://127.0.0.1:5187/auth/callback"
                   autocomplete="off"
                 />
               </div>

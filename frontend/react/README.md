@@ -4,16 +4,15 @@
 
 ## 本地启动
 
-使用 Node.js 22.13 或更高版本与 npm。先启动本地网关。首次安装时，从仓库根目录执行以下命令。
+使用 Node.js 22.13+ 和 npm。准备好项目根目录的 `.env` 后，在仓库根目录运行 `make dev`。已有网关时用 `make dev-frontend` 或 `npm --prefix frontend run dev`。两者默认打开 5187 端口，`dev:react` 仍可用。
+
+前端会先核对共享页面、React 和 VS Codex Web 的直接依赖，缺失或版本不匹配时按各自的锁文件执行 `npm ci`，随后同步内嵌 VS Codex。React 使用 Tailwind 4，共享 Vue 页面使用 Tailwind 3。三个目录的依赖需要分别安装。要手动准备干净的构建环境，可在仓库根目录执行以下命令。
 
 ```sh
-cd frontend
-npm ci
-npm --prefix react ci
-APP_PORT=8084 npm run dev:react
+npm --prefix frontend ci
+npm --prefix frontend/react ci
+npm --prefix aether-vscodex/web ci
 ```
-
-后续在 `frontend` 下运行 `npm run dev:react` 即可。命令会先同步 VS Codex 静态资源。两个前端包共用 `frontend/src` 和部分依赖，保留两份锁文件。
 
 - [管理控制台](http://127.0.0.1:5187/admin/dashboard) 和 [个人控制台](http://127.0.0.1:5187/dashboard) 使用现有账号登录。旧样板的 `/#/admin/dashboard` 链接会自动转换。
 - 开发代理优先读取进程的 `APP_PORT`，其次读取仓库根目录的环境配置，默认使用本机 8084。客户端沿用原项目的 `VITE_API_URL` 和 `VITE_DEMO_MODE`。本地联调请确认 API 地址和演示模式设置。**连接真实网关后，保存、删除等操作会直接修改该网关的数据。**
@@ -67,11 +66,14 @@ APP_PORT=8084 npm run dev:react
 | 命令 | 用途 |
 | --- | --- |
 | `npm run check:react` | 同步 VS Codex，运行新版测试、类型检查与生产构建 |
-| `npm run build:react` | 生成 `frontend/react/dist/` |
-| `npm --prefix react run preview` | 在本机 4187 预览新版构建产物 |
+| `npm run build` / `npm run preview` | 生成 `frontend/dist/`，在本机 4187 预览发布产物 |
+| `npm run build:with-typecheck` | 先检查两套前端类型，再执行默认构建 |
+| `npm run build:react` / `npm --prefix react run preview` | 保留原有的独立输出 `frontend/react/dist/` 和预览命令 |
 | `npm run type-check` | 检查原前端类型 |
 | `npm run check:api-compatibility` | 与本地 `origin/main` 比对 API 方法和路径。完整的[网关路由和隔离数据库验收](../../docs/api/console-session.md#验证入口)从仓库根目录运行 |
 | `npm run test:run -- --maxWorkers=4 src/` | 回归原前端功能和共享组件 |
-| `npm run dev` / `npm run build` | 启动原版开发服务或生成 `frontend/dist/` |
+| `npm run dev:vue` / `npm run build:vue` / `npm run preview:vue` | 在 5173 开发旧版、单独生成或预览 `frontend/dist-vue/` |
 
-部署新版时将站点根目录指向 `frontend/react/dist/`。保留静态资源访问和 `/api/`、`/_gateway/`、`/v1/`、`/v1beta/`、`/health` 的网关转发，包含所需的 WebSocket 升级。只有其余前端路由回退到根目录的 `index.html`，从而支持直接刷新控制台深层链接。
+从仓库根目录执行 `make verify-console-ui` 可用 Chrome 验收发布目录、登录和页面跳转。
+
+部署时将站点根目录指向 `frontend/dist/`。保留静态资源访问和 `/api/`、`/_gateway/`、`/v1/`、`/v1beta/`、`/health` 的网关转发，包含所需的 WebSocket 升级。只有其余前端路由回退到根目录的 `index.html`，从而支持直接刷新控制台深层链接。

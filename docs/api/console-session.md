@@ -227,9 +227,15 @@ PostgreSQL 只读取候选用户 ID，按 ID 顺序加锁，再次排除已有�
 
 ## 验证入口
 
+### 发布入口和浏览器验收
+
+[Console CI](../../.github/workflows/console-ci.yml) 在相关推送、拉取请求和发布构建中执行。它从锁文件安装三套前端依赖，运行 ESLint、Vue 和 React 测试与类型检查，构建 `frontend/dist/`，再运行接口验收和浏览器测试。Release 与 Nightly 直接打包通过验收的目录。GitHub Pages 单独构建 `/Aether/` 子路径下的演示站点。
+
+在本机安装 Chrome 或将 `CHROME_BIN` 指向 Chromium 的可执行文件。按下文准备网关工具链、Go、Docker 和数据库镜像，然后运行 `make verify-console-ui`。已有当前版本的网关与发布目录时，可直接运行 `python3 -I tools/verify_console_ui.py`。测试在随机本地端口启动隔离服务，用临时账号检查公共页、管理端、个人端、实验室、旧书签、刷新恢复、角色限制和退出。它不会使用开发库或日常浏览器的用户资料。
+
 ### 全部接口联合检查
 
-执行 `make verify-console-full`。它运行静态检查、网关分派测试、网关构建、`origin/main` 与当前两套生产包的对照，以及下述核心场景、可选服务联调和外部服务模拟。默认使用本地 `origin/main` 引用，如需验收云端最新提交，先同步该引用。运行条件包含两个前端的依赖、Go、npm、Rust 和下述容器环境。
+执行 `make verify-console-full`。它运行静态检查、网关分派测试、网关构建、`origin/main` 与当前两套生产包的对照，以及下述核心场景、可选服务联调和外部服务模拟。本地默认用 `origin/main`，要验收云端最新提交请先同步该引用。CI 固定使用旧版 `74b7668a4`，可在本机用 `make verify-console-full CONSOLE_BASELINE=74b7668a4` 复现。此步骤会执行基线内的构建代码，仅指定受信任的提交。运行条件包含两个前端的依赖、Go、npm、Rust 和下述容器环境。
 
 - 已有最新构建产物且只需联合 HTTP 报告时，执行 `python3 -I tools/verify_console_services.py --with-console`。同一个统计器合并三组隔离场景。缺少路径、遗漏批量结果或任意仍支持的接口没有成功响应，都会使联合检查失败。已废弃的 `connect` 必须分别验证管理员 400 和审计管理员 403。
 - `gateway_tested` 统计具有 HTTP 状态断言的模板，`untested` 是没有记录的模板。`without_2xx` 只列出已请求但没有 2xx 的模板，`unobserved` 还包括未请求的模板。`baseline_2xx`、`current_2xx` 和 `gateway_2xx` 对应不同范围，不能相加。
@@ -247,7 +253,7 @@ PostgreSQL 只读取候选用户 ID，按 ID 顺序加锁，再次排除已有�
 
 ### 隔离环境验收
 
-在仓库根目录运行 `make verify-console`。需要 Rust 工具链、Python 3.9+、Docker 和项目锁定的 PostgreSQL、Redis 镜像。首次运行若缺少镜像，可用 `docker compose pull postgres redis` 准备。
+在仓库根目录运行 `make verify-console`。需要 Rust 工具链、Python 3.9+、Docker 和项目锁定的 PostgreSQL、Redis 镜像。首次运行若缺少镜像，可用 `python3 -I tools/verify_console.py --pull-images` 拉取 Compose 固定的镜像。
 
 目标会先构建当前网关，再调用[控制台验证脚本](../../tools/verify_console.py)。脚本从临时目录启动网关，为两个数据库容器分配随机本地端口并使用内存卷。测试创建独立账号、设备和会话。退出时关闭网关并移除测试容器。无需开发账号、现有数据库连接或外部服务凭据。
 

@@ -21,7 +21,10 @@ function getGitVersion(): string {
   }
 
   try {
-    const version = normalizeVersion(execSync('git describe --tags --match "v[0-9]*" --always --dirty').toString())
+    const version = normalizeVersion(execSync('git describe --tags --match "v[0-9]*" --always --dirty', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }))
     return version || '0.0.0.dev0'
   } catch {
     return '0.0.0.dev0'
@@ -31,7 +34,7 @@ function getGitVersion(): string {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(__dirname, '..'), '')
-  const appPort = rootEnv.APP_PORT || process.env.APP_PORT || '8084'
+  const appPort = process.env.APP_PORT || rootEnv.APP_PORT || '8084'
   const gatewayTarget = `http://127.0.0.1:${appPort}`
 
   return {

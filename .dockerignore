@@ -10,7 +10,15 @@ target/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/dist-vue/
+frontend/react/node_modules/
+frontend/react/dist/
+frontend/react/.vite/
+frontend/public/aether-vscodex/
 frontend/.vite/
+**/*.tsbuildinfo
+frontend/**/.env*
+aether-vscodex/web/.env*
 aether-vscodex/web/node_modules/
 aether-vscodex/web/dist/
 aether-vscodex/vscode-extension/node_modules/

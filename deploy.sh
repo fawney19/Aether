@@ -119,12 +119,10 @@ emit_file_for_hash() {
 emit_tree_for_hash() {
     local root="$1"
     [ -d "$root" ] || return 0
-    find "$root" -type f \
-        ! -path '*/node_modules/*' \
-        ! -path '*/target/*' \
-        ! -path '*/dist/*' \
-        ! -path '*/.mypy_cache/*' \
-        ! -path '*/.vite/*' \
+    find "$root" \
+        \( -type d \( -name node_modules -o -name target -o -name dist -o -name dist-vue \
+            -o -name .mypy_cache -o -name .vite -o -path 'frontend/public/aether-vscodex' \) -prune \) \
+        -o \( -type f ! -name '*.tsbuildinfo' ! -name '.DS_Store' -print \) \
         2>/dev/null | sort | while IFS= read -r path; do
         emit_file_for_hash "$path"
     done
@@ -155,7 +153,8 @@ calc_code_hash() {
             emit_file_for_hash "$file"
         done
 
-        for dir in frontend/src frontend/public apps crates; do
+        for dir in frontend/src frontend/public frontend/scripts frontend/react \
+            aether-vscodex/web aether-vscodex/public apps crates; do
             emit_tree_for_hash "$dir"
         done
     } | hash_stream

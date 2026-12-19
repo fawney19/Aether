@@ -66,40 +66,12 @@ jobs:
           fi
 
   frontend:
-    name: Build frontend
+    name: Verify and build console
     needs: preflight
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            aether-vscodex/web/package-lock.json
-
-      - name: Build aether-vscodex web
-        working-directory: aether-vscodex/web
-        run: |
-          npm ci
-          npm run build
-
-      - name: Install & build
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
-
-      - name: Upload frontend artifact
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: frontend-dist
-          path: frontend/dist/
-          if-no-files-found: error
-          retention-days: 1
+    uses: ./.github/workflows/console-ci.yml
+    with:
+      artifact_name: frontend-dist
+      build_version: ${{ needs.preflight.outputs.version_tag }}
 
   vscodex:
     name: Build VS Code Codex extension

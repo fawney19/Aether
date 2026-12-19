@@ -82,14 +82,17 @@ Docker Compose 用户可在部署目录的 `.env` 中设置 `APP_IMAGE=ghcr.io/f
 
 [代码目录与改动入口](docs/code-layout.md)说明增加调度策略、计费模式、套餐优惠和日报指标分别要改哪些模块。[架构与代码审查](docs/architecture.md)介绍模块边界、提供商插件调用链、系统导入与回滚，以及对应的回归测试。模型请求可按[账号池调度](docs/pool-scheduling.md)、[准入、计费与结算](docs/charging.md)、[每日洞察](docs/daily-insights.md)追踪。
 
-依赖 Docker、Rust toolchain、Node.js 和 make。
+依赖 Docker、Rust toolchain、Node.js 22.13+、npm 和 make。
 首次启动前需要在 `.env` 中设置 `ADMIN_PASSWORD`，用于创建本地管理员。
 
 ```bash
 make dev
 ```
 
-`make dev` 会同时启动后端 `aether-gateway` 和前端 `frontend` 的 Vite dev server。需要单独启动时可使用 `make dev-backend` 或 `make dev-frontend`。
+`make dev` 启动 Rust 网关和 [React 控制台](http://127.0.0.1:5187/admin/dashboard)。首次运行会按锁文件安装前端、React 和内嵌 VS Codex 的依赖。网关默认监听本机 8084，控制台使用 5187。单独启动可用 `make dev-backend` 或 `make dev-frontend`。
+
+`npm --prefix frontend run build` 生成发布目录 `frontend/dist/`，本地 Docker、Release 和 Nightly 使用同一个入口。旧版 Vue 可通过 `make dev-frontend-vue` 单独启动，`npm --prefix frontend run build:vue` 只写入 `frontend/dist-vue/`。详见[控制台开发说明](frontend/react/README.md)和[隔离验收](docs/api/console-session.md#验证入口)。
+
 Postgres / Redis 本地依赖未就绪时，`make dev` 会自动执行 `docker compose up -d postgres redis`。
 `make dev` 会先完成后端编译，再开始计算服务健康检查超时。数据库 schema 和必要的派生数据准备也会在启动时自动完成；通常不需要手动区分 migration 与 backfill。升级不会主动重写或清除已有业务历史记录，新写入会直接遵循当前的数据持久化策略。排查或部署前预执行时可使用：
 

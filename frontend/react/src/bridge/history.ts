@@ -1,5 +1,6 @@
-import { formerLocation } from './links'
+import { browserHref, formerLocation } from './links'
 
 // Run before createWebHistory so router.currentRoute and back/forward agree.
-const prior = formerLocation(location.pathname, location.hash)
-if (prior) history.replaceState(history.state, '', prior)
+const base = import.meta.env.BASE_URL
+const prior = formerLocation(location.pathname, location.hash, base)
+if (prior) history.replaceState(history.state, '', browserHref(prior, base))

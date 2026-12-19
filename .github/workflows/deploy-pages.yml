@@ -53,26 +53,30 @@ jobs:
           cache: 'npm'
           cache-dependency-path: |
             frontend/package-lock.json
+            frontend/react/package-lock.json
             aether-vscodex/web/package-lock.json
 
-      - name: Build aether-vscodex web
-        working-directory: aether-vscodex/web
+      - name: Install locked console dependencies
         run: |
-          npm ci
-          npm run build
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
+          npm --prefix frontend ci
+          npm --prefix frontend/react ci
+          npm --prefix aether-vscodex/web ci
 
       - name: Build
         working-directory: frontend
         env:
           GITHUB_PAGES: 'true'
+          VITE_DEMO_MODE: 'true'
         run: npm run build
 
       - name: Copy index.html to 404.html for SPA routing
         run: cp frontend/dist/index.html frontend/dist/404.html
+
+      - name: Verify Pages navigation and demo session in Chrome
+        working-directory: frontend/react
+        env:
+          GITHUB_PAGES: 'true'
+        run: node tests/pages-browser.mjs
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

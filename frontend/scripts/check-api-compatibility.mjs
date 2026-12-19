@@ -41,7 +41,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
 })
 if (positionals.length > 1) throw new Error('Expected at most one Git reference')
-const ref = positionals[0] || 'origin/main'
+const ref = positionals[0] || process.env.CONSOLE_BASELINE || 'origin/main'
 const revision = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).trim()
 const baseline = collect(revision)
 const { found: previous, direct, sources: original } = baseline

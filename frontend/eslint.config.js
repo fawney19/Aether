@@ -7,7 +7,7 @@ export default [
   // 忽略的文件和目录
   {
     // react/dist 是构建产物，public/aether-vscodex 由 sync-vscodex.mjs 从独立应用同步。
-    ignores: ['dist/**', 'react/dist/**', 'public/aether-vscodex/**', 'node_modules/**', '*.config.js', '*.config.ts'],
+    ignores: ['dist/**', 'dist-vue/**', 'react/dist/**', 'public/aether-vscodex/**', 'node_modules/**', '*.config.js', '*.config.ts'],
   },
 
   // JavaScript 基础配置
