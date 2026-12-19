@@ -995,26 +995,6 @@ interface MockRoutingGroup {
   published_at: number | null
 }
 
-interface MockRoutingGroupVersion {
-  id: string
-  group_id: string
-  version: number
-  config_json: Record<string, unknown>
-  created_at: number
-  created_by: string | null
-}
-
-interface MockRoutingGroupBinding {
-  id: string
-  group_id: string
-  subject_type: 'user' | 'api_key' | 'user_group'
-  subject_id: string
-  is_default: boolean
-  allow_explicit_select: boolean
-  created_at: number
-  updated_at: number
-}
-
 const mockRoutingNow = Math.floor(Date.now() / 1000)
 const MOCK_ROUTING_GROUPS: MockRoutingGroup[] = [
   {
@@ -1052,25 +1032,8 @@ const MOCK_ROUTING_GROUPS: MockRoutingGroup[] = [
   },
 ]
 
-const MOCK_ROUTING_GROUP_VERSIONS: MockRoutingGroupVersion[] = [
-  {
-    id: 'routing-default-v1',
-    group_id: 'routing-default',
-    version: 1,
-    config_json: MOCK_ROUTING_GROUPS[0].config_json,
-    created_at: MOCK_ROUTING_GROUPS[0].published_at ?? mockRoutingNow,
-    created_by: null,
-  },
-]
-
-const MOCK_ROUTING_GROUP_BINDINGS: MockRoutingGroupBinding[] = []
-
 function cloneMockRoutingGroup(group: MockRoutingGroup): MockRoutingGroup {
   return JSON.parse(JSON.stringify(group)) as MockRoutingGroup
-}
-
-function cloneMockRoutingVersion(version: MockRoutingGroupVersion): MockRoutingGroupVersion {
-  return JSON.parse(JSON.stringify(version)) as MockRoutingGroupVersion
 }
 
 function unsetOtherMockRoutingDefaults(groupId: string): void {
@@ -2033,34 +1996,6 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
     return createMockResponse(cloneMockRoutingGroup(group))
   },
 
-  'GET /api/admin/routing/bindings': async () => {
-    await delay()
-    requireAdmin()
-    return createMockResponse({
-      items: MOCK_ROUTING_GROUP_BINDINGS.map(binding => ({ ...binding })),
-      total: MOCK_ROUTING_GROUP_BINDINGS.length,
-    })
-  },
-
-  'POST /api/admin/routing/bindings': async (config) => {
-    await delay()
-    requireAdmin()
-    const body = JSON.parse(config.data || '{}') as Partial<MockRoutingGroupBinding>
-    const now = Math.floor(Date.now() / 1000)
-    const binding: MockRoutingGroupBinding = {
-      id: body.id || `routing-binding-demo-${Date.now()}`,
-      group_id: body.group_id || 'routing-default',
-      subject_type: body.subject_type || 'api_key',
-      subject_id: body.subject_id || 'demo',
-      is_default: body.is_default ?? false,
-      allow_explicit_select: body.allow_explicit_select ?? false,
-      created_at: now,
-      updated_at: now,
-    }
-    MOCK_ROUTING_GROUP_BINDINGS.unshift(binding)
-    return createMockResponse({ ...binding })
-  },
-
   // ========== Admin: Model Mappings / Aliases ==========
   'GET /api/admin/models/mappings': async () => {
     await delay()
@@ -2297,24 +2232,6 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   // ========== 公开接口 ==========
-  'GET /api/public/global-models': async () => {
-    await delay()
-    return createMockResponse({
-      models: MOCK_GLOBAL_MODELS.map(m => ({
-        id: m.id,
-        name: m.name,
-        display_name: m.display_name,
-        is_active: m.is_active,
-        default_tiered_pricing: m.default_tiered_pricing,
-        default_price_per_request: m.default_price_per_request,
-        supported_capabilities: m.supported_capabilities,
-        supports_embedding: m.supports_embedding,
-        config: m.config
-      })),
-      total: MOCK_GLOBAL_MODELS.length
-    })
-  },
-
   'GET /api/public/models': async () => {
     await delay()
     return createMockResponse({
@@ -3801,16 +3718,6 @@ registerDynamicRoute('POST', '/api/admin/models/global/:modelId/assign-to-provid
   return createMockResponse({ success, errors, total_success: success.length, total_errors: errors.length })
 })
 
-registerDynamicRoute('GET', '/api/admin/routing/groups/:groupId', async (_config, params) => {
-  await delay()
-  requireAdmin()
-  const group = MOCK_ROUTING_GROUPS.find(item => item.id === params.groupId)
-  if (!group) {
-    throw { response: createMockResponse({ detail: '调度策略不存在' }, 404) }
-  }
-  return createMockResponse(cloneMockRoutingGroup(group))
-})
-
 registerDynamicRoute('PATCH', '/api/admin/routing/groups/:groupId', async (config, params) => {
   await delay()
   requireAdmin()
@@ -3844,135 +3751,6 @@ registerDynamicRoute('DELETE', '/api/admin/routing/groups/:groupId', async (_con
     throw { response: createMockResponse({ detail: '调度策略不存在' }, 404) }
   }
   MOCK_ROUTING_GROUPS.splice(index, 1)
-  return createMockResponse({ message: '删除成功（演示模式）' })
-})
-
-registerDynamicRoute('POST', '/api/admin/routing/groups/:groupId/publish', async (_config, params) => {
-  await delay()
-  requireAdmin()
-  const group = MOCK_ROUTING_GROUPS.find(item => item.id === params.groupId)
-  if (!group) {
-    throw { response: createMockResponse({ detail: '调度策略不存在' }, 404) }
-  }
-  const now = Math.floor(Date.now() / 1000)
-  group.published_at = now
-  group.updated_at = now
-  MOCK_ROUTING_GROUP_VERSIONS.unshift({
-    id: `${group.id}-v${group.version}-${now}`,
-    group_id: group.id,
-    version: group.version,
-    config_json: group.config_json,
-    created_at: now,
-    created_by: null,
-  })
-  return createMockResponse(cloneMockRoutingGroup(group))
-})
-
-registerDynamicRoute('GET', '/api/admin/routing/groups/:groupId/versions', async (_config, params) => {
-  await delay()
-  requireAdmin()
-  const versions = MOCK_ROUTING_GROUP_VERSIONS
-    .filter(version => version.group_id === params.groupId)
-    .map(cloneMockRoutingVersion)
-  return createMockResponse({ items: versions, total: versions.length })
-})
-
-registerDynamicRoute('POST', '/api/admin/routing/groups/:groupId/dry-run', async (config, params) => {
-  await delay()
-  requireAdmin()
-  const group = MOCK_ROUTING_GROUPS.find(item => item.id === params.groupId)
-  if (!group) {
-    throw { response: createMockResponse({ detail: '调度策略不存在' }, 404) }
-  }
-  const body = JSON.parse(config.data || '{}') as {
-    model?: string
-    resolved_model?: string
-    api_format?: string
-    headers?: Record<string, string>
-    body?: unknown
-  }
-  const model = body.model || 'gpt-5.1'
-  const resolvedModel = body.resolved_model || model
-  const rules = Array.isArray(group.config_json.rules)
-    ? group.config_json.rules as Array<{ id?: unknown; enabled?: unknown }>
-    : []
-  const selectedRules = rules
-    .filter(rule => rule.enabled !== false && typeof rule.id === 'string')
-    .map(rule => String(rule.id))
-  const traceSeed = {
-    group_id: group.id,
-    group_version: group.version,
-    selection_source: 'admin_dry_run',
-    selected_rules: selectedRules,
-    original_model: model,
-    resolved_model: resolvedModel,
-    client_api_format: body.api_format || 'openai:chat',
-    global_candidates: [
-      {
-        candidate_kind: 'provider',
-        provider_id: 'provider-002',
-        endpoint_id: 'ep-002',
-        model_id: resolvedModel,
-        key_id: 'ekey-003',
-        ranking_vector: {
-          provider_priority_before: 0,
-          provider_priority_after: 0,
-          key_priority_before: 0,
-          key_priority_after: 0,
-        },
-        skip_reason: null,
-        selected_order: 0,
-      },
-    ],
-    pool_expansion: [],
-    runtime_facts: {
-      scheduler_mode: 'cache_affinity',
-      priority_mode: 'provider',
-    },
-  }
-  return createMockResponse({
-    group: cloneMockRoutingGroup(group),
-    policy: {
-      selected_rules: selectedRules,
-      ranking_overlay: {},
-    },
-    trace_seed: traceSeed,
-    patch_summary: { body_paths: [], header_names: [], failed_action: null },
-    mutated_body: body.body ?? { model },
-    mutated_headers: body.headers ?? {},
-    candidate_preview: {
-      status: 'policy_only',
-      ranking_overlay: {},
-      note: '演示模式候选预览',
-    },
-  })
-})
-
-registerDynamicRoute('PATCH', '/api/admin/routing/bindings/:bindingId', async (config, params) => {
-  await delay()
-  requireAdmin()
-  const index = MOCK_ROUTING_GROUP_BINDINGS.findIndex(item => item.id === params.bindingId)
-  if (index < 0) {
-    throw { response: createMockResponse({ detail: '调度绑定不存在' }, 404) }
-  }
-  const body = JSON.parse(config.data || '{}') as Partial<MockRoutingGroupBinding>
-  MOCK_ROUTING_GROUP_BINDINGS[index] = {
-    ...MOCK_ROUTING_GROUP_BINDINGS[index],
-    ...body,
-    id: MOCK_ROUTING_GROUP_BINDINGS[index].id,
-    updated_at: Math.floor(Date.now() / 1000),
-  }
-  return createMockResponse({ ...MOCK_ROUTING_GROUP_BINDINGS[index] })
-})
-
-registerDynamicRoute('DELETE', '/api/admin/routing/bindings/:bindingId', async (_config, params) => {
-  await delay()
-  requireAdmin()
-  const index = MOCK_ROUTING_GROUP_BINDINGS.findIndex(item => item.id === params.bindingId)
-  if (index < 0) {
-    throw { response: createMockResponse({ detail: '调度绑定不存在' }, 404) }
-  }
-  MOCK_ROUTING_GROUP_BINDINGS.splice(index, 1)
   return createMockResponse({ message: '删除成功（演示模式）' })
 })
 
@@ -5382,139 +5160,6 @@ mockHandlers['GET /api/admin/stats/errors/distribution'] = async () => {
   })
 }
 
-mockHandlers['GET /api/admin/monitoring/system-status'] = async () => {
-  await delay()
-  requireAdmin()
-  return createMockResponse({
-    timestamp: new Date().toISOString(),
-    users: {
-      total: 124,
-      active: 111
-    },
-    providers: {
-      total: 18,
-      active: 15
-    },
-    api_keys: {
-      total: 263,
-      active: 241
-    },
-    today_stats: {
-      requests: 12483,
-      tokens: 48751234,
-      cost_usd: '$182.4631'
-    },
-    tunnel: {
-      proxy_connections: 28,
-      nodes: 6,
-      active_streams: 164
-    },
-    internal_gateway: {
-      status: 'disabled',
-      path_prefixes: ['/api/', '/v1/', '/v1beta/', '/_gateway/']
-    },
-    recent_errors: 9
-  })
-}
-
-mockHandlers['GET /api/admin/monitoring/resilience-status'] = async () => {
-  await delay()
-  requireAdmin()
-  return createMockResponse({
-    timestamp: new Date().toISOString(),
-    health_score: 86,
-    status: 'healthy',
-    error_statistics: {
-      total_errors: 14,
-      active_keys: 24,
-      degraded_keys: 3,
-      unhealthy_keys: 1,
-      open_circuit_breakers: 1,
-      circuit_breakers: {
-        'provider-key-1': {
-          state: 'open',
-          provider_id: 'provider-openai',
-          provider_name: 'OpenAI',
-          key_name: 'prod-key-a',
-          health_score: 0.42,
-          consecutive_failures: 4,
-          last_failure_at: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
-          open_formats: ['openai:chat']
-        }
-      }
-    },
-    recent_errors: [
-      {
-        error_id: 'usage-request-1',
-        error_type: 'timeout',
-        operation: 'OpenAI:openai:chat',
-        timestamp: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
-        context: {
-          request_id: 'req-live-001',
-          provider_id: 'provider-openai',
-          provider_name: 'OpenAI',
-          model: 'gpt-5',
-          api_format: 'openai:chat',
-          status_code: 504,
-          error_message: '上游响应超时，等待首字节超过阈值'
-        }
-      },
-      {
-        error_id: 'usage-request-2',
-        error_type: 'server_error',
-        operation: 'Anthropic:claude:messages',
-        timestamp: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
-        context: {
-          request_id: 'req-live-002',
-          provider_id: 'provider-anthropic',
-          provider_name: 'Anthropic',
-          model: 'claude-sonnet-4-5',
-          api_format: 'claude:messages',
-          status_code: 502,
-          error_message: '上游返回 502 Bad Gateway'
-        }
-      }
-    ],
-    recommendations: [
-      '以下服务熔断器已打开：OpenAI/prod-key-a',
-      '建议检查最近的 timeout 与 5xx 错误峰值',
-      '当前整体健康度可接受，但需要关注单 Key 退化'
-    ]
-  })
-}
-
-mockHandlers['GET /api/admin/monitoring/resilience/circuit-history'] = async () => {
-  await delay()
-  requireAdmin()
-  return createMockResponse({
-    count: 2,
-    items: [
-      {
-        event: 'opened',
-        key_id: 'provider-key-1',
-        provider_id: 'provider-openai',
-        provider_name: 'OpenAI',
-        key_name: 'prod-key-a',
-        api_format: 'openai:chat',
-        reason: '错误率过高',
-        recovery_seconds: 300,
-        timestamp: new Date(Date.now() - 10 * 60 * 1000).toISOString()
-      },
-      {
-        event: 'half_open',
-        key_id: 'provider-key-7',
-        provider_id: 'provider-gemini',
-        provider_name: 'Gemini',
-        key_name: 'gemini-burst',
-        api_format: 'gemini:generate_content',
-        reason: '正在探测恢复',
-        recovery_seconds: 120,
-        timestamp: new Date(Date.now() - 22 * 60 * 1000).toISOString()
-      }
-    ]
-  })
-}
-
 const cacheStats = {
   cache_reservation_ratio: pages.cacheConfig.cache_reservation_ratio,
   scheduler: 'adaptive-cache-affinity',
@@ -5766,100 +5411,6 @@ mockHandlers['GET /api/admin/proxy-nodes/metrics/fleet'] = async () => {
       ws_out_frames_delta: 86820
     }
   })
-}
-
-mockHandlers['GET /_gateway/metrics'] = async () => {
-  await delay(60)
-  requireAdmin()
-  return createMockResponse(`# HELP aether_gateway_service_up Whether the service process is currently up.
-# TYPE aether_gateway_service_up gauge
-aether_gateway_service_up{service="aether-gateway"} 1
-# HELP aether_gateway_concurrency_in_flight Current number of in-flight operations guarded by the concurrency gate.
-# TYPE aether_gateway_concurrency_in_flight gauge
-aether_gateway_concurrency_in_flight{gate="gateway_requests"} 82
-# HELP aether_gateway_concurrency_available_permits Currently available permits for the concurrency gate.
-# TYPE aether_gateway_concurrency_available_permits gauge
-aether_gateway_concurrency_available_permits{gate="gateway_requests"} 174
-# HELP aether_gateway_concurrency_high_watermark Highest observed in-flight count for the concurrency gate.
-# TYPE aether_gateway_concurrency_high_watermark gauge
-aether_gateway_concurrency_high_watermark{gate="gateway_requests"} 121
-# HELP aether_gateway_concurrency_rejected_total Number of operations rejected by the concurrency gate.
-# TYPE aether_gateway_concurrency_rejected_total counter
-aether_gateway_concurrency_rejected_total{gate="gateway_requests"} 6
-# HELP aether_gateway_concurrency_in_flight Current number of in-flight operations guarded by the concurrency gate.
-# TYPE aether_gateway_concurrency_in_flight gauge
-aether_gateway_concurrency_in_flight{gate="gateway_requests_distributed"} 94
-# HELP aether_gateway_concurrency_available_permits Currently available permits for the concurrency gate.
-# TYPE aether_gateway_concurrency_available_permits gauge
-aether_gateway_concurrency_available_permits{gate="gateway_requests_distributed"} 418
-# HELP aether_gateway_concurrency_high_watermark Highest observed in-flight count for the concurrency gate.
-# TYPE aether_gateway_concurrency_high_watermark gauge
-aether_gateway_concurrency_high_watermark{gate="gateway_requests_distributed"} 137
-# HELP aether_gateway_concurrency_rejected_total Number of operations rejected by the concurrency gate.
-# TYPE aether_gateway_concurrency_rejected_total counter
-aether_gateway_concurrency_rejected_total{gate="gateway_requests_distributed"} 11
-# HELP aether_gateway_tunnel_proxy_connections Current number of connected proxy sockets.
-# TYPE aether_gateway_tunnel_proxy_connections gauge
-aether_gateway_tunnel_proxy_connections 28
-# HELP aether_gateway_tunnel_nodes Current number of connected logical nodes.
-# TYPE aether_gateway_tunnel_nodes gauge
-aether_gateway_tunnel_nodes 6
-# HELP aether_gateway_tunnel_active_streams Current number of active local relay streams.
-# TYPE aether_gateway_tunnel_active_streams gauge
-aether_gateway_tunnel_active_streams 164
-# HELP aether_gateway_tunnel_proxy_connections_available Current number of available proxy sockets.
-# TYPE aether_gateway_tunnel_proxy_connections_available gauge
-aether_gateway_tunnel_proxy_connections_available 24
-# HELP aether_gateway_tunnel_proxy_connections_closing Current number of closing proxy sockets.
-# TYPE aether_gateway_tunnel_proxy_connections_closing gauge
-aether_gateway_tunnel_proxy_connections_closing 1
-# HELP aether_gateway_tunnel_proxy_connections_draining Current number of draining proxy sockets.
-# TYPE aether_gateway_tunnel_proxy_connections_draining gauge
-aether_gateway_tunnel_proxy_connections_draining 2
-# HELP aether_gateway_tunnel_proxy_connections_soft_avoid Current number of soft-avoid proxy sockets.
-# TYPE aether_gateway_tunnel_proxy_connections_soft_avoid gauge
-aether_gateway_tunnel_proxy_connections_soft_avoid 3
-# HELP aether_gateway_tunnel_proxy_outbound_queue_depth_total Current outbound queue depth total.
-# TYPE aether_gateway_tunnel_proxy_outbound_queue_depth_total gauge
-aether_gateway_tunnel_proxy_outbound_queue_depth_total 312
-# HELP aether_gateway_tunnel_proxy_outbound_queue_depth_max Current outbound queue max depth.
-# TYPE aether_gateway_tunnel_proxy_outbound_queue_depth_max gauge
-aether_gateway_tunnel_proxy_outbound_queue_depth_max 38
-# HELP aether_gateway_tunnel_proxy_outbound_queue_capacity_total Current outbound queue capacity total.
-# TYPE aether_gateway_tunnel_proxy_outbound_queue_capacity_total gauge
-aether_gateway_tunnel_proxy_outbound_queue_capacity_total 2048
-# HELP aether_gateway_tunnel_proxy_outbound_queue_rejected_full_total Outbound queue full rejections.
-# TYPE aether_gateway_tunnel_proxy_outbound_queue_rejected_full_total counter
-aether_gateway_tunnel_proxy_outbound_queue_rejected_full_total 7
-# HELP aether_gateway_tunnel_proxy_outbound_queue_rejected_closed_total Outbound queue closed rejections.
-# TYPE aether_gateway_tunnel_proxy_outbound_queue_rejected_closed_total counter
-aether_gateway_tunnel_proxy_outbound_queue_rejected_closed_total 2
-# HELP aether_gateway_tunnel_proxy_connection_congested_total Congested proxy selections.
-# TYPE aether_gateway_tunnel_proxy_connection_congested_total counter
-aether_gateway_tunnel_proxy_connection_congested_total 21
-# HELP aether_gateway_tunnel_proxy_soft_avoid_selection_total Soft-avoid proxy selections.
-# TYPE aether_gateway_tunnel_proxy_soft_avoid_selection_total counter
-aether_gateway_tunnel_proxy_soft_avoid_selection_total 18
-# HELP aether_gateway_tunnel_proxy_selection_retry_total Proxy selection retries.
-# TYPE aether_gateway_tunnel_proxy_selection_retry_total counter
-aether_gateway_tunnel_proxy_selection_retry_total 11
-# HELP aether_gateway_tunnel_proxy_selection_unavailable_total Proxy selection unavailable events.
-# TYPE aether_gateway_tunnel_proxy_selection_unavailable_total counter
-aether_gateway_tunnel_proxy_selection_unavailable_total 4
-# HELP aether_gateway_decision_remote_total Number of requests that fell back to Python decision endpoints.
-# TYPE aether_gateway_decision_remote_total counter
-aether_gateway_decision_remote_total{route_kind="chat",reason="local_decision_miss"} 4
-aether_gateway_decision_remote_total{route_kind="responses",reason="remote_decision_miss"} 2
-# HELP aether_gateway_plan_fallback_total Number of requests that fell back to Python plan endpoints.
-# TYPE aether_gateway_plan_fallback_total counter
-aether_gateway_plan_fallback_total{route_kind="chat",reason="scheduler_decision_unsupported"} 3
-# HELP aether_gateway_control_execute_fallback_total Number of requests that fell back to Python control execution.
-# TYPE aether_gateway_control_execute_fallback_total counter
-aether_gateway_control_execute_fallback_total{route_kind="chat",reason="control_execute_emergency"} 1
-# HELP aether_gateway_remote_execute_emergency_total Number of requests that used remote emergency execution fallback.
-# TYPE aether_gateway_remote_execute_emergency_total counter
-aether_gateway_remote_execute_emergency_total{route_kind="chat",reason="control_execute_emergency"} 2
-`)
 }
 
 mockHandlers['GET /api/admin/stats/comparison'] = async () => {

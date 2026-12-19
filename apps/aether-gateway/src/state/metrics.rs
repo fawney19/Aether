@@ -71,9 +71,11 @@ impl AppState {
         if needs_refresh {
             self.spawn_metric_snapshot_refresh();
         }
-        snapshot
+        let mut samples = snapshot
             .map(|(_, samples)| samples)
-            .unwrap_or_else(|| vec![service_up_sample("aether-gateway")])
+            .unwrap_or_else(|| vec![service_up_sample("aether-gateway")]);
+        self.console_compatibility.append_to(&mut samples);
+        samples
     }
 
     pub async fn prewarm_metric_snapshot(&self) -> bool {

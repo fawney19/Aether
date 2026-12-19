@@ -60,7 +60,7 @@ fn console_api_routes_are_recognized() {
     }
     assert_eq!(
         gateway.len(),
-        client.len() + manifest["retired"].as_array().unwrap().len()
+        client.len() + manifest["serverOnly"].as_array().unwrap().len()
     );
     let variants: BTreeMap<String, Vec<String>> =
         serde_json::from_value(manifest["routeVariants"].clone()).unwrap();
@@ -71,6 +71,7 @@ fn console_api_routes_are_recognized() {
     let mut missing = Vec::new();
     let mut missing_bodies = Vec::new();
     let mut checked = 0;
+    let mut server_actions = BTreeSet::new();
     let headers = headers(&[]);
     for (key, file) in gateway {
         // The ops router serves metrics directly, outside control dispatch.
@@ -88,6 +89,18 @@ fn console_api_routes_are_recognized() {
                 missing.push(format!("{method} {example} in {file}"));
                 continue;
             };
+            let action = crate::observability::console::action(&decision);
+            assert_eq!(
+                action.is_some(),
+                !client.contains_key(key),
+                "Compatibility tracking for {key}"
+            );
+            if let Some(action) = action {
+                assert!(
+                    server_actions.insert(action.to_owned()),
+                    "Duplicate compatibility label for {key}"
+                );
+            }
             if with_body.contains(key) {
                 let context = GatewayPublicRequestContext::from_request_parts(
                     "console-contract",

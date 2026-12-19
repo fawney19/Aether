@@ -152,10 +152,27 @@ test('retirement is specific to an exact baseline method, path and source file',
   assert.deepEqual(result.retired, [connect, legacy])
   assert.deepEqual(result.missing, [wrongFile, removed, wrongMethod])
   assert.deepEqual(result.added, [added])
-  assert.deepEqual([...result.gateway.keys()].sort(), [added, connect, legacy])
-  assert.deepEqual([...result.withBody], [legacy])
+  for (const key of [added, connect, legacy]) assert.ok(result.gateway.has(key))
+  for (const key of result.missing) assert.ok(!result.gateway.has(key))
+  assert.ok(result.withBody.has(legacy))
+  assert.ok(!result.withBody.has(connect))
   client.found.set(legacy, 'restored.ts')
   const restored = compareRoutes(baseline, client)
   assert.deepEqual(restored.retired, [connect])
   assert.equal(restored.gateway.get(legacy), 'restored.ts')
+})
+
+test('keeps the gateway contract after a baseline has removed the old client wrappers', () => {
+  const current = { found: new Map([['GET /api/new', 'new.ts']]), withBody: new Set() }
+  const result = compareRoutes(current, current)
+  assert.deepEqual(result.retired, [])
+  assert.deepEqual(result.missing, [])
+  assert.equal(result.gateway.size, current.found.size + 21)
+  assert.equal(result.gateway.get('GET /_gateway/metrics'), 'frontend/src/api/monitoring.ts')
+  assert.deepEqual([...result.withBody].sort(), [
+    'PATCH /api/admin/routing/bindings/{param}',
+    'POST /api/admin/provider-ops/providers/{param}/actions/{param}',
+    'POST /api/admin/routing/bindings',
+    'POST /api/admin/routing/groups/{param}/dry-run',
+  ])
 })

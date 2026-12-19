@@ -289,6 +289,7 @@ impl AppState {
             chat_pii_redaction_runtime_config_cache:
                 crate::privacy::new_chat_pii_redaction_runtime_config_cache(),
             fallback_metrics: Arc::new(fallback_metrics::GatewayFallbackMetrics::default()),
+            console_compatibility: Arc::default(),
             usage_counter_flush_metrics: Arc::new(
                 crate::background::maintenance::UsageCounterFlushRuntimeMetrics::default(),
             ),

@@ -69,6 +69,14 @@ pub(super) async fn maybe_build_local_console_response(
         && decision.and_then(|d| d.route_family.as_deref()) != Some("payment_callback")
         && decision.and_then(|d| d.route_kind.as_deref()) != Some("callback")
     {
+        if let Some(route) = decision {
+            if !matches!(
+                response.status(),
+                http::StatusCode::UNAUTHORIZED | http::StatusCode::FORBIDDEN
+            ) {
+                state.console_compatibility.record(route);
+            }
+        }
         shared::console::normalize_error(response).await.map(Some)
     } else {
         Ok(Some(response))

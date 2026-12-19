@@ -49,6 +49,7 @@ if (!previous.size) throw new Error(`No API calls in ${ref} under ${apiDirectory
 const workspace = collect()
 const { found: current, sources } = workspace
 const { gateway, withBody, missing, added, retired } = compareRoutes(baseline, workspace)
+const serverOnly = [...gateway.keys()].filter(key => !current.has(key)).sort()
 let bundles
 if (values.bundles !== undefined) {
   const directory = values.bundles
@@ -65,10 +66,10 @@ if (values.json) {
   console.log(JSON.stringify({
     routeVariants: Object.fromEntries(patterns),
     revision, direct: direct.size, previous: Object.fromEntries(previous), current: Object.fromEntries(current),
-    gateway: Object.fromEntries(gateway), retired, withBody: [...withBody].sort(), missing, added, bundles,
+    gateway: Object.fromEntries(gateway), retired, serverOnly, withBody: [...withBody].sort(), missing, added, bundles,
   }))
 } else {
-  console.log(`${ref} (${revision.slice(0, 9)}) · ${previous.size} method/path pairs (${direct.size} direct + ${previous.size - direct.size} resolved) · ${retired.length} server only · ${missing.length} missing · ${added.length} added`)
+  console.log(`${ref} (${revision.slice(0, 9)}) · ${previous.size} method/path pairs (${direct.size} direct + ${previous.size - direct.size} resolved) · ${serverOnly.length} server only · ${missing.length} missing · ${added.length} added`)
   for (const key of missing) console.error(`- ${key} (${previous.get(key)})`)
   for (const key of added) console.log(`+ ${key} (${current.get(key)})`)
   if (bundles) {
