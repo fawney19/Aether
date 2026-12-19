@@ -9,6 +9,7 @@
     "dev": "vite --host",
     "dev:react": "npm run sync:vscodex && npm --prefix react run dev",
     "build:react": "npm run sync:vscodex && npm --prefix react run build",
+    "check:api-compatibility": "node scripts/check-api-compatibility.mjs",
     "check:react": "npm run sync:vscodex && npm --prefix react run check",
     "prebuild": "npm run sync:vscodex",
     "build": "vite build",
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@types/node": "^24.3.3",
     "@typescript-eslint/eslint-plugin": "^8.47.0",
     "@typescript-eslint/parser": "^8.47.0",

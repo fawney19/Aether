@@ -11,7 +11,7 @@ type Daily = ChartData<'bar'>
 type Providers = ChartData<'doughnut'>
 type Props = { daily: Daily; providers: Providers | null; partial: boolean; empty: string }
 
-const seriesColor = (i: number) => 'var(--cost-' + (i % 7) + ')'
+const seriesColor = (i: number) => `var(--cost-${i % 7})`
 
 /** The same datasets feed the classic charts and the landscape dashboard. */
 export function CostBreakdown({ daily, providers, partial, empty }: Props) {
@@ -63,7 +63,7 @@ export function CostBreakdown({ daily, providers, partial, empty }: Props) {
             <div className="cost-chart">
               <div className="cost-scale" aria-hidden="true">
                 {[limit, limit / 2, 0].map(value => (
-                  <span key={value}>{value > 0 && value < 1 ? money(value) : '$' + compact(value)}</span>
+                  <span key={value}>{value > 0 && value < 1 ? money(value) : `$${compact(value)}`}</span>
                 ))}
               </div>
               <div
@@ -74,7 +74,7 @@ export function CostBreakdown({ daily, providers, partial, empty }: Props) {
                 aria-valuemin={1}
                 aria-valuemax={last + 1}
                 aria-valuenow={index + 1}
-                aria-valuetext={day.date + ' · ' + money(day.total)}
+                aria-valuetext={`${day.date} · ${money(day.total)}`}
                 onPointerMove={e => {
                   if (e.pointerType !== 'touch' || e.buttons) move(e.currentTarget, e.clientX)
                 }}
@@ -112,7 +112,7 @@ export function CostBreakdown({ daily, providers, partial, empty }: Props) {
                             <i
                               key={j}
                               data-dim={(model !== undefined && model !== j) || undefined}
-                              style={{ height: (100 * value) / limit + '%', backgroundColor: seriesColor(j) }}
+                              style={{ height: `${(100 * value) / limit}%`, backgroundColor: seriesColor(j) }}
                             />
                           ),
                       )}
@@ -170,7 +170,7 @@ export function CostBreakdown({ daily, providers, partial, empty }: Props) {
                   <strong>{money(part.amount)}</strong>
                   <span>{percentOf(part.fraction, locale)}</span>
                   <div aria-hidden>
-                    <i style={{ width: part.fraction * 100 + '%', backgroundColor: seriesColor(i) }} />
+                    <i style={{ width: `${part.fraction * 100}%`, backgroundColor: seriesColor(i) }} />
                   </div>
                 </li>
               ))}

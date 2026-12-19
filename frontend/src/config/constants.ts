@@ -16,12 +16,6 @@ export const NETWORK_CONFIG = {
   MODULE_LOAD_RETRY_LIMIT: 2, // 模块加载失败重试次数
 } as const
 
-// 认证配置
-export const AUTH_CONFIG = {
-  TOKEN_REFRESH_INTERVAL: 100, // 延迟检查认证状态(ms)
-  MAX_RETRY_COUNT: 3, // token刷新最大重试次数
-} as const
-
 // Toast 配置
 export const TOAST_CONFIG = {
   SUCCESS_DURATION: 3000, // 成功消息持续时间(ms)

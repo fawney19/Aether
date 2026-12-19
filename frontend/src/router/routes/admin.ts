@@ -7,6 +7,7 @@ export const adminRoutes: RouteRecordRaw[] = [
     component: view(() => import('@/layouts/MainLayout.vue')),
     meta: { requiresAuth: true, requiresAdmin: true },
     children: [
+      { path: '', redirect: '/admin/dashboard' },
       {
         path: 'dashboard',
         name: 'AdminDashboard',

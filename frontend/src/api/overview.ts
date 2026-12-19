@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 import type { GatewayMetricsSummary, AdminMonitoringResilienceStatus } from './monitoring'
 import type { ProviderPerformanceResponse } from './admin'
@@ -97,7 +98,7 @@ export interface OverviewMeta {
   }
 }
 
-export interface OverviewResponse<T> { meta: OverviewMeta; data: T }
+export interface OverviewResponse<T> extends PaginatedResponse { meta: OverviewMeta; data: T }
 export type OverviewDashboardTotals = Pick<OverviewMetrics, 'request_count' | 'total_tokens' | 'billable_amount' | 'enabled_users'>
 export interface OverviewDashboard {
   today: OverviewResponse<OverviewMetrics>

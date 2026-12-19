@@ -78,21 +78,34 @@ describe('announcement store loading', () => {
     expect(store.error).toBeNull()
   })
 
+  it('only fetches the count separately when the server omits it', async () => {
+    const store = useAnnouncementStore()
+    store.resetSession('alice')
+    api.getRequiredUnreadAnnouncements.mockResolvedValueOnce({
+      items: [notice('ack', { requires_ack: true })], total: 1,
+    })
+    api.getUnreadCount.mockResolvedValueOnce({ unread_count: 5 })
+    await store.refreshStatus()
+    expect(api.getUnreadCount).toHaveBeenCalledTimes(1)
+    expect(store.unreadCount).toBe(5)
+    expect(store.requiredItems.map(item => item.id)).toEqual(['ack'])
+    await store.refreshStatus()
+    expect(store.unreadCount).toBe(0)
+    expect(api.getUnreadCount).toHaveBeenCalledTimes(1)
+  })
+
   it('shares one status fetch across header consumers and uses the global count', async () => {
     const desktop = useAnnouncementStore()
     const mobile = useAnnouncementStore()
     expect(mobile).toBe(desktop)
     desktop.resetSession('alice')
-    const count = deferred<{ unread_count: number }>()
     const required = deferred<AnnouncementListResponse>()
-    api.getUnreadCount.mockReturnValue(count.promise)
     api.getRequiredUnreadAnnouncements.mockReturnValue(required.promise)
 
     const first = desktop.refreshStatus()
     const second = mobile.refreshStatus()
-    expect(api.getUnreadCount).toHaveBeenCalledTimes(1)
+    expect(api.getUnreadCount).not.toHaveBeenCalled()
     expect(api.getRequiredUnreadAnnouncements).toHaveBeenCalledTimes(1)
-    count.resolve({ unread_count: 87 })
     required.resolve(page([notice('required', { requires_ack: true }), notice('normal')], 2, 87))
     await Promise.all([first, second])
     expect(desktop.unreadCount).toBe(87)
@@ -181,7 +194,6 @@ describe('announcement store loading', () => {
   it('retains prior status when polling fails and exposes the failure', async () => {
     const store = useAnnouncementStore()
     store.resetSession('alice')
-    api.getUnreadCount.mockResolvedValueOnce({ unread_count: 30 })
     api.getRequiredUnreadAnnouncements.mockResolvedValueOnce(page([notice('required', { requires_ack: true })], 1, 30))
     await store.refreshStatus()
     api.getUnreadCount.mockRejectedValueOnce(new Error('unavailable'))
@@ -201,7 +213,6 @@ describe('announcement acknowledgements', () => {
     const acknowledged = new Set<string>()
     const unread = () => all.filter(item => !acknowledged.has(item.id))
     api.getUserAnnouncements.mockImplementation(async () => page(all.slice(0, 20), 23, unread().length))
-    api.getUnreadCount.mockImplementation(async () => ({ unread_count: unread().length }))
     api.getRequiredUnreadAnnouncements.mockImplementation(async () => page(unread().slice(0, 20), Math.min(unread().length, 20), unread().length))
     api.markAsRead.mockImplementation(async (id: string) => { acknowledged.add(id); return { message: 'read' } })
 
@@ -249,10 +260,8 @@ describe('announcement acknowledgements', () => {
     store.requiredItems = [item]
     store.unreadCount = 1
     const oldList = deferred<AnnouncementListResponse>()
-    const oldCount = deferred<{ unread_count: number }>()
     const oldRequired = deferred<AnnouncementListResponse>()
     api.getUserAnnouncements.mockReturnValueOnce(oldList.promise)
-    api.getUnreadCount.mockReturnValueOnce(oldCount.promise)
     api.getRequiredUnreadAnnouncements.mockReturnValueOnce(oldRequired.promise)
     const listRequest = store.loadList()
     const statusRequest = store.refreshStatus()
@@ -261,7 +270,6 @@ describe('announcement acknowledgements', () => {
     expect(store.items[0]?.is_read).toBe(true)
     expect(store.unreadCount).toBe(0)
     oldList.resolve(page([item], 1, 1))
-    oldCount.resolve({ unread_count: 1 })
     oldRequired.resolve(page([item], 1, 1))
     await Promise.all([listRequest, statusRequest])
     expect(store.items[0]?.is_read).toBe(true)
@@ -307,10 +315,8 @@ describe('announcement session isolation', () => {
     const store = useAnnouncementStore()
     store.resetSession('alice')
     const oldList = deferred<AnnouncementListResponse>()
-    const oldCount = deferred<{ unread_count: number }>()
     const oldRequired = deferred<AnnouncementListResponse>()
     api.getUserAnnouncements.mockReturnValueOnce(oldList.promise)
-    api.getUnreadCount.mockReturnValueOnce(oldCount.promise)
     api.getRequiredUnreadAnnouncements.mockReturnValueOnce(oldRequired.promise)
     const listRequest = store.loadList()
     const statusRequest = store.refreshStatus()
@@ -318,12 +324,10 @@ describe('announcement session isolation', () => {
     store.resetSession('alice')
     const current = notice('new-session-notice', { requires_ack: true })
     api.getUserAnnouncements.mockResolvedValueOnce(page([current], 1, 1))
-    api.getUnreadCount.mockResolvedValueOnce({ unread_count: 1 })
     api.getRequiredUnreadAnnouncements.mockResolvedValueOnce(page([current], 1, 1))
     await Promise.all([store.loadList(), store.refreshStatus()])
 
     oldList.resolve(page([notice('old-secret')], 99, 90))
-    oldCount.resolve({ unread_count: 90 })
     oldRequired.resolve(page([notice('old-required', { requires_ack: true })], 1, 90))
     await Promise.all([listRequest, statusRequest])
     expect(store.items.map(item => item.id)).toEqual([current.id])

@@ -30,7 +30,7 @@ export function PersonalPeriod({
     const dates = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
     return (
       report?.daily_stats.map(day => ({
-        label: dates.format(new Date(day.date + 'T00:00:00Z')),
+        label: dates.format(new Date(`${day.date}T00:00:00Z`)),
         requests: day.requests,
         tokens: day.tokens,
         cost: day.cost,
@@ -50,7 +50,7 @@ export function PersonalPeriod({
     )
   const { period } = report
   const selected =
-    period.start_date === period.end_date ? period.start_date : period.start_date + ' – ' + period.end_date
+    period.start_date === period.end_date ? period.start_date : `${period.start_date} – ${period.end_date}`
   const path = personalPath(report)
   const current = Math.max(1, Math.min(page, Math.ceil(models.length / pageSize)))
   return (
@@ -86,7 +86,7 @@ export function PersonalPeriod({
                 <span title={count(totals.tokens)}>{compact(totals.tokens)}</span>,
               ],
               [tr('费用合计', 'Total cost'), <PersonalPrice value={totals.cost} />],
-              [tr('活跃天数', 'Active days'), count(totals.days) + ' / ' + count(period.days)],
+              [tr('活跃天数', 'Active days'), `${count(totals.days)} / ${count(period.days)}`],
             ]}
           />
           <Trend

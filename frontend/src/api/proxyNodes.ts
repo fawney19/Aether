@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 
 export interface ProxyNodeRemoteConfig {
@@ -140,7 +141,7 @@ export interface ProxyNodeUpgradeRolloutStatus {
   tracked_nodes: ProxyNodeUpgradeRolloutTrackedNode[]
 }
 
-export interface ProxyNodeListResponse {
+export interface ProxyNodeListResponse extends PaginatedResponse {
   items: ProxyNode[]
   total: number
   skip: number

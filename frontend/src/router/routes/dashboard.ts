@@ -62,7 +62,8 @@ export const dashboardRoutes: RouteRecordRaw[] = [
       {
         path: 'referral',
         name: 'ReferralCenter',
-        component: view(() => import('@/features/referrals/pages/ReferralCenter.vue'))
+        component: view(() => import('@/features/referrals/pages/ReferralCenter.vue')),
+        meta: { module: 'referral' }
       },
       {
         path: 'models',
@@ -77,7 +78,7 @@ export const dashboardRoutes: RouteRecordRaw[] = [
       {
         path: 'async-tasks',
         name: 'UserAsyncTasks',
-        component: view(() => import('@/features/tasks/pages/AsyncTasks.vue'))
+        component: view(() => import('@/features/tasks/pages/MyTasks.vue'))
       }
     ]
   }

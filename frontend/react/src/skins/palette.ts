@@ -2,7 +2,7 @@
 const series = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'warn']
 export function readPalette() {
   const style = getComputedStyle(document.documentElement)
-  const get = (key: string) => style.getPropertyValue('--' + key).trim()
+  const get = (key: string) => style.getPropertyValue(`--${key}`).trim()
   const colors = series.map(get)
   return {
     text: get('quiet'),
@@ -10,7 +10,7 @@ export function readPalette() {
     ink: get('ink'),
     panel: get('float'),
     series: colors,
-    fills: colors.map(color => 'color-mix(in srgb, ' + color + ' 8%, transparent)'),
+    fills: colors.map(color => `color-mix(in srgb, ${color} 8%, transparent)`),
     font: get('font-body'),
     radius: parseFloat(get('r-control')) || 0,
   }

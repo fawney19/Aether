@@ -80,29 +80,39 @@ export function mountConsole(element: HTMLElement, initial: Workspace, Widgets: 
   ]
   const previous = scopedKeys.map(key => [key, html.dataset[key]] as const)
   const durations = ['press', 'select', 'panel', 'scene'].map(
-    key => ['--t-' + key, html.style.getPropertyValue('--t-' + key)] as const,
+    key => [`--t-${key}`, html.style.getPropertyValue(`--t-${key}`)] as const,
   )
   const removeCharts = registerCharts()
   const root = createRoot(element)
   html.dataset.console = 'react'
   const update = (data: Workspace) => root.render(<WorkspaceApp data={data} Widgets={Widgets} />)
-  flushSync(() => update(initial))
-  const outlet = (id: string) => element.querySelector<HTMLElement>('#' + id)!
-  return {
-    outlets: {
-      page: outlet('gateway-page'),
-      tools: outlet('gateway-tools'),
-      notice: outlet('gateway-notice'),
-    },
-    update,
-    dispose() {
-      removeCharts()
-      root.unmount()
-      document.getElementById('aether-skin')?.remove()
-      for (const [key, value] of previous)
-        if (value === undefined) delete html.dataset[key]
-        else html.dataset[key] = value
-      for (const [key, value] of durations) html.style.setProperty(key, value)
-    },
+  function dispose() {
+    removeCharts()
+    root.unmount()
+    document.getElementById('aether-skin')?.remove()
+    for (const [key, value] of previous)
+      if (value === undefined) delete html.dataset[key]
+      else html.dataset[key] = value
+    for (const [key, value] of durations) html.style.setProperty(key, value)
+  }
+  function outlet(id: string) {
+    const target = element.querySelector<HTMLElement>(`#${id}`)
+    if (!target) throw new Error(`Missing console outlet #${id}`)
+    return target
+  }
+  try {
+    flushSync(() => update(initial))
+    return {
+      outlets: {
+        page: outlet('gateway-page'),
+        tools: outlet('gateway-tools'),
+        notice: outlet('gateway-notice'),
+      },
+      update,
+      dispose,
+    }
+  } catch (error) {
+    dispose()
+    throw error
   }
 }

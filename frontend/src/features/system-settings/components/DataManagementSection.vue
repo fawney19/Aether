@@ -29,7 +29,10 @@
             <p class="text-xs text-muted-foreground flex-1">
               {{ item.description }}
             </p>
-            <div v-if="canManage" class="grid grid-cols-2 gap-2">
+            <div
+              v-if="canManage"
+              class="grid grid-cols-2 gap-2"
+            >
               <Button
                 variant="outline"
                 size="sm"
@@ -97,7 +100,10 @@
             {{ purgeExpanded ? (locale === 'zh-CN' ? '收起' : 'Hide') : (locale === 'zh-CN' ? '查看清理选项' : 'Show options') }}
           </span>
         </button>
-        <div v-else class="flex items-center gap-2 mb-3">
+        <div
+          v-else
+          class="flex items-center gap-2 mb-3"
+        >
           <Trash2 class="w-4 h-4 text-muted-foreground" />
           <h4 class="text-sm font-medium">
             {{ t('ui.clearData') }}

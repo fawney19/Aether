@@ -1,6 +1,10 @@
+import { readCatalogPages } from '../catalogPages'
+import { completedBatch, deleteInBatches, idBatches, validateAssignment } from '../batches'
 import client from '@/api/client'
 import { buildCacheKey, cachedRequest, dedupedRequest } from '@/utils/cache'
 import type {
+  AssignModelToProvidersResult,
+  DeleteGlobalModelsResult,
   GlobalModelCreate,
   GlobalModelUpdate,
   GlobalModelResponse,
@@ -20,10 +24,26 @@ export type {
   ModelRoutingPreviewResponse,
 } from './types'
 
+export type GlobalModelOption = Pick<GlobalModelResponse, 'id' | 'name' | 'display_name' | 'is_active'>
+
+export function getGlobalModelOptions(
+  options: { activeOnly?: boolean; isCurrent?: () => boolean } = {},
+): Promise<GlobalModelOption[]> {
+  return readCatalogPages<GlobalModelOption>(1000, async (skip, limit) => {
+    const params = { view: 'options', skip, limit, ...(options.activeOnly ? { is_active: true } : {}) }
+    const { data } = await client.get<{ models: GlobalModelOption[]; total: number }>(
+      '/api/admin/models/global', { params },
+    )
+    return { items: data.models, total: data.total }
+  }, options.isCurrent)
+}
+
 /**
  * 获取 GlobalModel 列表
  */
 interface GlobalModelListOptions {
+  all?: boolean
+  isCurrent?: () => boolean
   cacheTtlMs?: number
 }
 
@@ -34,6 +54,14 @@ export async function getGlobalModels(params?: {
   search?: string
 }, options: GlobalModelListOptions = {}): Promise<GlobalModelListResponse> {
   const cacheTtlMs = options.cacheTtlMs ?? 0
+  if (options.all) {
+    if (params?.limit != null || params?.skip != null) throw new Error('Unexpected page bounds for all models')
+    const models = await readCatalogPages(1000, async (skip, limit) => {
+      const page = await getGlobalModels({ ...params, skip, limit }, { cacheTtlMs })
+      return { items: page.models, total: page.total }
+    }, options.isCurrent)
+    return { models, total: models.length }
+  }
   const key = buildCacheKey('global-models:list', params as Record<string, unknown> | undefined)
   return cachedRequest(
     key,
@@ -84,51 +112,35 @@ export async function deleteGlobalModel(
   await client.delete(`/api/admin/models/global/${id}`, { params: { force } })
 }
 
-/**
- * 批量删除 GlobalModel
- */
 export async function batchDeleteGlobalModels(
-  ids: string[]
-): Promise<{ success_count: number; failed: Array<{ id: string; error: string }> }> {
-  const response = await client.post<{ success_count: number; failed: Array<{ id: string; error: string }> }>('/api/admin/models/global/batch-delete', { ids })
-  return response.data
+  ids: string[],
+  onDeleted?: (deleted: string[]) => void,
+): Promise<DeleteGlobalModelsResult> {
+  return deleteInBatches(ids, async batch => {
+    const { data } = await client.post<DeleteGlobalModelsResult>('/api/admin/models/global/batch-delete', { ids: batch })
+    return data
+  }, onDeleted)
 }
 
-/**
- * 批量为 GlobalModel 添加关联提供商
- */
 export async function batchAssignToProviders(
   globalModelId: string,
-  data: {
-    provider_ids: string[]
-    create_models: boolean
+  data: { provider_ids: string[]; create_models: boolean },
+): Promise<AssignModelToProvidersResult> {
+  const success: AssignModelToProvidersResult['success'] = []
+  const errors: AssignModelToProvidersResult['errors'] = []
+  for (const providerIds of idBatches(data.provider_ids)) {
+    const response = await client.post<AssignModelToProvidersResult>(
+      `/api/admin/models/global/${globalModelId}/assign-to-providers`,
+      { provider_ids: providerIds, create_models: data.create_models },
+    )
+    validateAssignment(providerIds, 'provider_id', response.data)
+    success.push(...response.data.success)
+    errors.push(...response.data.errors)
   }
-): Promise<{
-  success: Array<{
-    provider_id: string
-    provider_name: string
-    model_id?: string
-  }>
-  errors: Array<{
-    provider_id: string
-    error: string
-  }>
-}> {
-  const response = await client.post<{
-  success: Array<{
-    provider_id: string
-    provider_name: string
-    model_id?: string
-  }>
-  errors: Array<{
-    provider_id: string
-    error: string
-  }>
-}>(
-    `/api/admin/models/global/${globalModelId}/assign-to-providers`,
-    data
-  )
-  return response.data
+  return {
+    success, errors, total_success: success.length, total_errors: errors.length,
+    batch: completedBatch(data.provider_ids.length, success.length, errors.length),
+  }
 }
 
 /**

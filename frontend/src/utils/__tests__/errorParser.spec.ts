@@ -1,10 +1,55 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { setI18nLocale } from '@/i18n'
+import { getErrorMessage, readApiErrorMessage } from '@/types/apiError'
+import { extractErrorMessage, extractErrorType } from '@/utils/error'
 import { parseApiError, parseTestModelError, parseUpstreamModelError } from '@/utils/errorParser'
 
 beforeEach(() => setI18nLocale('zh-CN'))
 afterEach(() => setI18nLocale('zh-CN'))
+
+describe('shared console errors', () => {
+  it.each([
+    { detail: 'example' },
+    { detail: { message: 'example' } },
+    { error: 'example' },
+    { error: { message: 'example' }, detail: 'older message' },
+    { message: 'example' },
+  ])('uses the same display message across clients for %j', data => {
+    const error = { response: { data } }
+    expect(readApiErrorMessage(data)).toBe('example')
+    for (const parse of [getErrorMessage, extractErrorMessage, parseApiError]) {
+      expect(parse(error)).toBe('example')
+    }
+  })
+
+  it('keeps typed errors available for callers and does not stringify arbitrary detail', () => {
+    const error = { response: { data: { error: { type: 'validation_error', message: 'bad input' } } } }
+    expect(extractErrorType(error)).toBe('validation_error')
+    expect(getErrorMessage(error)).toBe('bad input')
+    const unknown = { response: { data: { detail: { internal: 'not a public message' } } } }
+    expect(getErrorMessage(unknown, 'fallback')).toBe('fallback')
+    expect(parseApiError(unknown, 'fallback')).toBe('fallback')
+  })
+
+  it('preserves validation feedback alongside a normalized HTTP error', () => {
+    const error = { type: 'invalid_request', message: 'Bad Request' }
+    const detail = [{ msg: 'name is required' }, { msg: 'amount must be positive' }]
+    expect(readApiErrorMessage({ error, detail })).toBe('name is required\namount must be positive')
+    expect(readApiErrorMessage({ error, detail: [] })).toBe('Bad Request')
+  })
+
+  it('skips malformed fields and returns only text even for mixed validation arrays', () => {
+    const error = { response: { data: { detail: [
+      null, {}, { msg: 2 }, { message: 'first' },
+      { type: 'unknown', loc: 'bad location', msg: 'second' },
+      { type: 'constructor', loc: ['body', 'toString'], msg: 'third' },
+    ] } } }
+    expect(getErrorMessage(error)).toBe('first\nsecond\nthird')
+    expect(parseApiError(error)).toBe('first\nsecond\ntoString: third')
+    expect(readApiErrorMessage({ error: { message: 3 }, message: 'fallback' })).toBe('fallback')
+  })
+})
 
 describe('errorParser', () => {
   it('normalizes reused refresh token errors from legacy string details', () => {

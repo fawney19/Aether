@@ -125,7 +125,7 @@ export function PageControls({
   if (total <= Math.min(...pageSizes)) return null
   return (
     <footer className="pager">
-      <span>{tr('共 ' + total + ' 条', total + ' records')}</span>
+      <span>{tr(`共 ${total} 条`, `${total} records`)}</span>
       <div className="actions">
         <Select
           label={tr('每页行数', 'Rows per page')}

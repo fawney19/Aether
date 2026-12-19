@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 
 export interface Announcement {
@@ -20,10 +21,14 @@ export interface Announcement {
   is_read?: boolean
 }
 
-export interface AnnouncementListResponse {
+export interface AnnouncementListResponse extends PaginatedResponse {
   items: Announcement[]
   total: number
   unread_count: number
+}
+
+export type RequiredUnreadResponse = Omit<AnnouncementListResponse, 'unread_count'> & {
+  unread_count?: number
 }
 
 export interface CreateAnnouncementRequest {
@@ -105,8 +110,10 @@ export const announcementApi = {
     return response.data
   },
 
-  async getRequiredUnreadAnnouncements(): Promise<AnnouncementListResponse> {
-    const response = await apiClient.get<AnnouncementListResponse>('/api/announcements/users/me/required-unread')
+  async getRequiredUnreadAnnouncements(): Promise<RequiredUnreadResponse> {
+    const response = await apiClient.get<RequiredUnreadResponse>('/api/announcements/users/me/required-unread', {
+      params: { include_count: true },
+    })
     return response.data
   },
 

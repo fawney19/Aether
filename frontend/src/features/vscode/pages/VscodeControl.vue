@@ -277,6 +277,7 @@ import { LoadingState } from '@/components/common'
 import { Button } from '@/components/ui'
 import { useDarkMode } from '@/composables/useDarkMode'
 import { useI18n } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useClipboard } from '@/composables/useClipboard'
 
 const PROTOCOL_VERSION = 1
@@ -285,6 +286,7 @@ const childFrameUrl = `${import.meta.env.BASE_URL}aether-vscodex/index.html?embe
 
 const { locale, t } = useI18n()
 const { isDark } = useDarkMode()
+const auth = useAuthStore()
 
 const devices = ref<VscodexDevice[]>([])
 const selectedDeviceId = ref('')
@@ -549,6 +551,12 @@ watch([locale, isDark], () => {
 
 onMounted(() => {
   window.addEventListener('message', handleFrameMessage)
+  // An older gateway omits the flag. Manual retry always checks the live service.
+  if (auth.user?.vscodex_enabled === false) {
+    loadingDevices.value = false
+    loadError.value = 'vscodex.devices.unavailable'
+    return
+  }
   void refreshDevices()
 })
 

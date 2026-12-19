@@ -46,7 +46,10 @@
       <span v-else-if="isAdminPage">{{ overviewT('按模型、提供商和接口格式查看', 'By model, provider and API format') }}</span>
       <span v-else>{{ overviewT('查看活跃度、模型和接口格式', 'Activity, models and API formats') }}</span>
       <span class="ml-auto">{{ statsExpanded ? overviewT('收起', 'Hide') : overviewT('展开', 'Show') }}</span>
-      <ChevronDown class="h-4 w-4 shrink-0" :class="{ 'rotate-180': statsExpanded }" />
+      <ChevronDown
+        class="h-4 w-4 shrink-0"
+        :class="{ 'rotate-180': statsExpanded }"
+      />
     </button>
 
     <!-- 用量分析面板（可折叠） -->
@@ -61,7 +64,13 @@
         class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm text-muted-foreground"
       >
         <span>{{ overviewT('统计加载不完整，部分数据可能缺失或未更新。', 'Some statistics are missing or out of date.') }}</span>
-        <Button variant="outline" size="sm" @click="retryBreakdown">{{ overviewT('重试', 'Retry') }}</Button>
+        <Button
+          variant="outline"
+          size="sm"
+          @click="retryBreakdown"
+        >
+          {{ overviewT('重试', 'Retry') }}
+        </Button>
       </div>
       <!-- 活跃度热图 + 请求间隔时间线 -->
       <div
@@ -135,11 +144,17 @@
         :key="filter.key"
         class="inline-flex max-w-full items-center gap-1 rounded-md border bg-card px-2 py-1 text-foreground"
       >
-        <span v-if="filter.name" class="min-w-0 break-all">
+        <span
+          v-if="filter.name"
+          class="min-w-0 break-all"
+        >
           <strong class="font-medium">{{ filter.name }}</strong>
           <span class="ml-2 text-muted-foreground">{{ filter.label }} · {{ filter.value }}</span>
         </span>
-        <span v-else class="min-w-0 break-all">{{ filter.label }} · <strong class="font-medium">{{ filter.value }}</strong></span>
+        <span
+          v-else
+          class="min-w-0 break-all"
+        >{{ filter.label }} · <strong class="font-medium">{{ filter.value }}</strong></span>
         <button
           type="button"
           class="flex h-5 w-5 shrink-0 items-center justify-center hover:text-primary"
@@ -148,7 +163,12 @@
           @click="clearDeepLinkFilter(filter.key)"
         ><X class="h-3 w-3" /></button>
       </span>
-      <Button variant="ghost" size="sm" class="ml-auto h-8" @click="clearRecordFilters">
+      <Button
+        variant="ghost"
+        size="sm"
+        class="ml-auto h-8"
+        @click="clearRecordFilters"
+      >
         <X class="mr-1 h-3 w-3" />{{ overviewT('清除筛选', 'Clear filters') }}
       </Button>
     </div>
@@ -201,6 +221,7 @@
     <!-- 请求详情抽屉 - 仅管理员可见 -->
     <RequestDetailDrawer
       v-if="isAdminPage"
+      :can-replay="authStore.isAdmin"
       :is-open="detailModalOpen"
       :request-id="selectedRequestId"
       :summary-record="selectedRequestSummary"

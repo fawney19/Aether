@@ -273,7 +273,7 @@ function DirectoryItem({
   const balance = entry.billing?.balance
   return (
     <li
-      className={'catalog-item ' + entry.dragClass}
+      className={`catalog-item ${entry.dragClass}`}
       data-provider-sort-id={p.id}
       data-selected={active}
       data-phase={state}

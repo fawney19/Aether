@@ -1,4 +1,20 @@
+import type { PaginatedResponse } from '../../pagination'
+import type { BatchResponse, DeletionResult } from '../../batches'
 import type { ProviderModelMapping } from './provider'
+
+export interface AssignModelsToProviderResult extends BatchResponse {
+  success: Array<{ global_model_id: string; global_model_name: string; provider_model_id: string }>
+  errors: Array<{ global_model_id: string; error: string }>
+}
+
+export interface AssignModelToProvidersResult extends BatchResponse {
+  success: Array<{ provider_id: string; global_model_id: string; provider_model_id: string }>
+  errors: Array<{ provider_id: string; error: string }>
+  total_success: number
+  total_errors: number
+}
+
+export type DeleteGlobalModelsResult = DeletionResult
 
 export interface ModelProviderReference {
   id: string
@@ -308,7 +324,7 @@ export interface GlobalModelWithStats extends GlobalModelResponse {
   price_range: ModelPriceRange
 }
 
-export interface GlobalModelListResponse {
+export interface GlobalModelListResponse extends PaginatedResponse {
   models: GlobalModelResponse[]
   total: number
 }
@@ -351,7 +367,7 @@ export interface ImportFromUpstreamErrorItem {
 /**
  * 从上游提供商导入模型响应
  */
-export interface ImportFromUpstreamResponse {
+export interface ImportFromUpstreamResponse extends BatchResponse {
   success: ImportFromUpstreamSuccessItem[]
   errors: ImportFromUpstreamErrorItem[]
 }

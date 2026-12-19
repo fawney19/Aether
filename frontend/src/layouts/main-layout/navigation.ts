@@ -86,6 +86,8 @@ export function buildNavigation(options: {
           { name: t('nav.dashboard'), href: '/dashboard', icon: Home },
           { name: t('nav.daily'), href: '/dashboard/daily', icon: ChartNoAxesCombined },
           { name: t('nav.healthMonitor'), href: '/dashboard/endpoint-status', icon: Activity },
+          { name: t('nav.asyncTasks'), href: '/dashboard/async-tasks', icon: Zap },
+          { name: t('nav.userAnnouncements'), href: '/dashboard/announcements', icon: Megaphone },
         ]
       },
       {
@@ -94,6 +96,9 @@ export function buildNavigation(options: {
           { name: t('nav.modelCatalog'), href: '/dashboard/models', icon: Box },
           { name: t('nav.apiKeys'), href: '/dashboard/api-keys', icon: Key },
           { name: t('nav.vscodex'), href: '/dashboard/vscodex', icon: SquareTerminal },
+          ...(isModuleActive('management_tokens')
+            ? [{ name: t('guide.nav.modules.managementTokens'), href: '/dashboard/management-tokens', icon: KeyRound }]
+            : []),
         ]
       },
       {

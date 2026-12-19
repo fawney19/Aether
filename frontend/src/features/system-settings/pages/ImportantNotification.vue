@@ -387,7 +387,8 @@ import {
 } from '@/components/ui'
 import { PageHeader, PageContainer, CardSection } from '@/components/layout'
 import { adminApi } from '@/api/admin'
-import { modulesApi, type ModuleStatus } from '@/api/modules'
+import type { ModuleStatus } from '@/api/modules'
+import { useModuleStore } from '@/stores/modules'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
@@ -465,6 +466,7 @@ const DEFAULT_ITEMS: NotificationItem[] = [
   },
 ]
 
+const moduleStore = useModuleStore()
 const { success, error } = useToast()
 
 const saving = ref(false)
@@ -510,7 +512,7 @@ onMounted(() => {
 async function loadConfig() {
   try {
     const [moduleStatuses, configs] = await Promise.all([
-      modulesApi.getAllStatus(),
+      moduleStore.fetchModules({ reuseRecent: true }),
       adminApi.getAllSystemConfigs({ cacheTtlMs: 30_000 }),
     ])
     const moduleStatus = moduleStatuses.important_notification
@@ -558,6 +560,7 @@ async function saveConfig() {
       adminApi.updateSystemConfig(CONFIG_KEYS.items, serializeItems(), '通知服务通知项和模板'),
     ])
     await adminApi.updateSystemConfig(CONFIG_KEYS.enabled, config.value.enabled, '通知服务总开关')
+    await moduleStore.refreshAfterChange()
     success(t('ui.notificationServiceSettingsSaved'))
   } catch (err) {
     error(parseApiError(err, t('ui.failedToSaveNotificationServiceSettings')))

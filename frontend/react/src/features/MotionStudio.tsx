@@ -54,7 +54,7 @@ export function MotionStudio() {
   const layers = rows.map(([label], i) => ({ label, done: done[i] })) as Layers
   const complete = done.every(Boolean)
   const series = observations.map(([requests, tokens, response], i) => ({
-    label: tr('6月' + (10 + i) + '日', 'Jun ' + (10 + i)),
+    label: tr(`6月${10 + i}日`, `Jun ${10 + i}`),
     requests,
     tokens: tokens * 10000,
     response,
@@ -162,7 +162,7 @@ export function MotionStudio() {
                 <dt>{tr(['按下', '切换', '展开', '场景'][i], key)}</dt>
                 <dd>
                   <span className="duration-track" aria-hidden>
-                    <i style={{ width: (reduce ? 0 : (timing[key] / timing.scene) * 100) + '%' }} />
+                    <i style={{ width: `${reduce ? 0 : (timing[key] / timing.scene) * 100}%` }} />
                   </span>
                   {Math.round(timing[key] * rate)} ms
                 </dd>

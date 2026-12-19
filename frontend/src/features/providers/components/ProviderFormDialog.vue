@@ -65,190 +65,197 @@
         class="flex w-full items-center gap-2 border-t border-border pt-4 text-left text-sm"
         @click="expandAdvanced = !expandAdvanced"
       >
-        <ChevronDown class="size-4 transition-transform" :class="{ '-rotate-90': !expandAdvanced }" />
+        <ChevronDown
+          class="size-4 transition-transform"
+          :class="{ '-rotate-90': !expandAdvanced }"
+        />
         <span class="font-medium">{{ locale === 'zh-CN' ? '高级设置' : 'Advanced' }}</span>
         <span class="ml-auto text-xs text-muted-foreground">
           {{ locale === 'zh-CN' ? '超时、转移限制与功能开关' : 'Timeouts, transfer limits and features' }}
         </span>
       </button>
-      <div id="provider-advanced" v-show="!compactCreate || isEditMode || expandAdvanced" class="space-y-5">
-      <!-- 请求配置 -->
-      <div class="space-y-3">
-        <h3 class="text-sm font-medium border-b pb-2">
-          {{ t('ui.requestConfig') }}
-        </h3>
+      <div
+        v-show="!compactCreate || isEditMode || expandAdvanced"
+        id="provider-advanced"
+        class="space-y-5"
+      >
+        <!-- 请求配置 -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-medium border-b pb-2">
+            {{ t('ui.requestConfig') }}
+          </h3>
 
-        <!-- 超时配置 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
-            <Label>
-              {{ t('ui.streamingFirstByteTimeouta94bd47') }}
-              <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
-            </Label>
-            <Input
-              :model-value="form.stream_first_byte_timeout ?? ''"
-              type="number"
-              min="1"
-              max="300"
-              step="1"
-              placeholder="30"
-              @update:model-value="(v) => form.stream_first_byte_timeout = parseNumberInput(v)"
-            />
-          </div>
-          <div class="space-y-1.5">
-            <Label>
-              {{ t('ui.nonStreamingRequestTimeoutc0f0f63') }}
-              <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
-            </Label>
-            <Input
-              :model-value="form.request_timeout ?? ''"
-              type="number"
-              min="1"
-              max="1200"
-              step="1"
-              placeholder="300"
-              @update:model-value="(v) => form.request_timeout = parseNumberInput(v)"
-            />
-          </div>
-        </div>
-
-        <!-- 提供商内转移限制 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="min-w-0 space-y-1.5">
-            <Label
-              for="max-transfer-count"
-              class="text-xs sm:text-sm"
-            >
-              {{ t('ui.maxTransfers') }}
-            </Label>
-            <Input
-              id="max-transfer-count"
-              :model-value="form.max_transfer_count === 0 ? '' : form.max_transfer_count"
-              type="number"
-              min="0"
-              step="1"
-              :placeholder="t('ui.0Unlimited5eb4cbb')"
-              @update:model-value="(v) => form.max_transfer_count = parseNumberInput(v, { min: 0 }) ?? 0"
-            />
-          </div>
-          <div class="min-w-0 space-y-1.5">
-            <Label
-              for="max-transfer-timeout-seconds"
-              class="text-xs sm:text-sm"
-            >
-              {{ t('ui.maxTransferTimeout') }}
-              <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
-            </Label>
-            <Input
-              id="max-transfer-timeout-seconds"
-              :model-value="form.max_transfer_timeout_seconds === 0 ? '' : form.max_transfer_timeout_seconds"
-              type="number"
-              min="0"
-              step="1"
-              :placeholder="t('ui.0Unlimited5eb4cbb')"
-              @update:model-value="(v) => form.max_transfer_timeout_seconds = parseNumberInput(v, { min: 0 }) ?? 0"
-            />
-          </div>
-        </div>
-      </div>
-
-      <!-- 功能开关 -->
-      <div class="space-y-3">
-        <h3 class="text-sm font-medium border-b pb-2">
-          {{ t('ui.featureToggles') }}
-        </h3>
-
-        <div class="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
-          <div class="space-y-0.5">
-            <span class="text-sm font-medium">{{ t('ui.poolSchedulingMode') }}</span>
-            <p class="text-xs text-muted-foreground">
-              {{ t('ui.whenEnabledThisProviderSKeysAreScheduledByThe') }}
-            </p>
-          </div>
-          <Switch
-            :model-value="form.pool_mode_enabled"
-            @update:model-value="(v: boolean) => form.pool_mode_enabled = v"
-          />
-        </div>
-
-        <div
-          v-if="form.provider_type === 'kiro'"
-          class="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
-        >
-          <div class="space-y-0.5">
-            <span class="text-sm font-medium">{{ t('ui.simulatedCacheMode') }}</span>
-            <p class="text-xs text-muted-foreground leading-relaxed">
-              {{ t('ui.whenEnabledOnlyKiroRequestsSimulatePromptCacheReadWrite') }}
-            </p>
-          </div>
-          <Switch
-            :model-value="form.kiro_simulated_cache_enabled"
-            @update:model-value="(v: boolean) => form.kiro_simulated_cache_enabled = v"
-          />
-        </div>
-
-        <div
-          v-if="form.provider_type === 'codex'"
-          class="flex items-center justify-between gap-4 p-3 border rounded-lg bg-muted/50"
-          data-testid="codex-fingerprint-convergence-setting"
-        >
-          <div class="space-y-0.5">
-            <div class="flex items-center gap-1">
-              <Label
-                for="codex-fingerprint-convergence"
-                class="text-sm font-medium"
-              >
-                {{ t('ui.codexFingerprintConvergenceRecommended') }}
+          <!-- 超时配置 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <Label>
+                {{ t('ui.streamingFirstByteTimeouta94bd47') }}
+                <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
               </Label>
-              <HelpHint
-                :label="t('ui.codexFingerprintConvergenceRecommended')"
-                :text="t('ui.whenEnabledAetherGeneratesAndWritesConsistentIdentifiersForOutbound')"
+              <Input
+                :model-value="form.stream_first_byte_timeout ?? ''"
+                type="number"
+                min="1"
+                max="300"
+                step="1"
+                placeholder="30"
+                @update:model-value="(v) => form.stream_first_byte_timeout = parseNumberInput(v)"
               />
             </div>
-            <p class="text-xs text-muted-foreground leading-relaxed">
-              {{ t('ui.useConsistentDeviceAndSessionIdentifiersForTheSameCodex') }}
-            </p>
+            <div class="space-y-1.5">
+              <Label>
+                {{ t('ui.nonStreamingRequestTimeoutc0f0f63') }}
+                <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
+              </Label>
+              <Input
+                :model-value="form.request_timeout ?? ''"
+                type="number"
+                min="1"
+                max="1200"
+                step="1"
+                placeholder="300"
+                @update:model-value="(v) => form.request_timeout = parseNumberInput(v)"
+              />
+            </div>
           </div>
-          <Switch
-            id="codex-fingerprint-convergence"
-            :model-value="form.codex_fingerprint_convergence_enabled"
-            :aria-label="t('ui.codexFingerprintConvergenceRecommended')"
-            @update:model-value="(v: boolean) => form.codex_fingerprint_convergence_enabled = v"
-          />
+
+          <!-- 提供商内转移限制 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="min-w-0 space-y-1.5">
+              <Label
+                for="max-transfer-count"
+                class="text-xs sm:text-sm"
+              >
+                {{ t('ui.maxTransfers') }}
+              </Label>
+              <Input
+                id="max-transfer-count"
+                :model-value="form.max_transfer_count === 0 ? '' : form.max_transfer_count"
+                type="number"
+                min="0"
+                step="1"
+                :placeholder="t('ui.0Unlimited5eb4cbb')"
+                @update:model-value="(v) => form.max_transfer_count = parseNumberInput(v, { min: 0 }) ?? 0"
+              />
+            </div>
+            <div class="min-w-0 space-y-1.5">
+              <Label
+                for="max-transfer-timeout-seconds"
+                class="text-xs sm:text-sm"
+              >
+                {{ t('ui.maxTransferTimeout') }}
+                <span class="text-xs text-muted-foreground">{{ t('ui.seconds') }}</span>
+              </Label>
+              <Input
+                id="max-transfer-timeout-seconds"
+                :model-value="form.max_transfer_timeout_seconds === 0 ? '' : form.max_transfer_timeout_seconds"
+                type="number"
+                min="0"
+                step="1"
+                :placeholder="t('ui.0Unlimited5eb4cbb')"
+                @update:model-value="(v) => form.max_transfer_timeout_seconds = parseNumberInput(v, { min: 0 }) ?? 0"
+              />
+            </div>
+          </div>
         </div>
 
-        <div
-          class="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
-          data-testid="responses-websocket-setting"
-        >
-          <div class="space-y-0.5">
-            <Label
-              for="responses-websocket-enabled"
-              class="text-sm font-medium"
-            >
-              {{ t('ui.responsesWebsocketMode') }}
-            </Label>
-            <p class="text-xs text-muted-foreground leading-relaxed">
-              {{ t('ui.allowThisProviderToHandleStandardResponsesApiWebsocketRequests') }}
-            </p>
-          </div>
-          <Switch
-            id="responses-websocket-enabled"
-            :model-value="form.responses_websocket_enabled"
-            :aria-label="t('ui.responsesWebsocketMode')"
-            @update:model-value="(v: boolean) => form.responses_websocket_enabled = v"
-          />
-        </div>
+        <!-- 功能开关 -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-medium border-b pb-2">
+            {{ t('ui.featureToggles') }}
+          </h3>
 
-        <div class="flex items-center justify-between gap-4 p-3 border rounded-lg bg-muted/50">
-          <div class="space-y-0.5">
-            <span class="text-sm font-medium">{{ t('ui.sensitiveInformationProtection') }}</span>
-            <p class="text-xs text-muted-foreground leading-relaxed">
-              {{ t('ui.configureDetailedRulesInModulesSensitiveInformationProtection') }}
-            </p>
+          <div class="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+            <div class="space-y-0.5">
+              <span class="text-sm font-medium">{{ t('ui.poolSchedulingMode') }}</span>
+              <p class="text-xs text-muted-foreground">
+                {{ t('ui.whenEnabledThisProviderSKeysAreScheduledByThe') }}
+              </p>
+            </div>
+            <Switch
+              :model-value="form.pool_mode_enabled"
+              @update:model-value="(v: boolean) => form.pool_mode_enabled = v"
+            />
+          </div>
+
+          <div
+            v-if="form.provider_type === 'kiro'"
+            class="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
+          >
+            <div class="space-y-0.5">
+              <span class="text-sm font-medium">{{ t('ui.simulatedCacheMode') }}</span>
+              <p class="text-xs text-muted-foreground leading-relaxed">
+                {{ t('ui.whenEnabledOnlyKiroRequestsSimulatePromptCacheReadWrite') }}
+              </p>
+            </div>
+            <Switch
+              :model-value="form.kiro_simulated_cache_enabled"
+              @update:model-value="(v: boolean) => form.kiro_simulated_cache_enabled = v"
+            />
+          </div>
+
+          <div
+            v-if="form.provider_type === 'codex'"
+            class="flex items-center justify-between gap-4 p-3 border rounded-lg bg-muted/50"
+            data-testid="codex-fingerprint-convergence-setting"
+          >
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-1">
+                <Label
+                  for="codex-fingerprint-convergence"
+                  class="text-sm font-medium"
+                >
+                  {{ t('ui.codexFingerprintConvergenceRecommended') }}
+                </Label>
+                <HelpHint
+                  :label="t('ui.codexFingerprintConvergenceRecommended')"
+                  :text="t('ui.whenEnabledAetherGeneratesAndWritesConsistentIdentifiersForOutbound')"
+                />
+              </div>
+              <p class="text-xs text-muted-foreground leading-relaxed">
+                {{ t('ui.useConsistentDeviceAndSessionIdentifiersForTheSameCodex') }}
+              </p>
+            </div>
+            <Switch
+              id="codex-fingerprint-convergence"
+              :model-value="form.codex_fingerprint_convergence_enabled"
+              :aria-label="t('ui.codexFingerprintConvergenceRecommended')"
+              @update:model-value="(v: boolean) => form.codex_fingerprint_convergence_enabled = v"
+            />
+          </div>
+
+          <div
+            class="flex items-center justify-between p-3 border rounded-lg bg-muted/50"
+            data-testid="responses-websocket-setting"
+          >
+            <div class="space-y-0.5">
+              <Label
+                for="responses-websocket-enabled"
+                class="text-sm font-medium"
+              >
+                {{ t('ui.responsesWebsocketMode') }}
+              </Label>
+              <p class="text-xs text-muted-foreground leading-relaxed">
+                {{ t('ui.allowThisProviderToHandleStandardResponsesApiWebsocketRequests') }}
+              </p>
+            </div>
+            <Switch
+              id="responses-websocket-enabled"
+              :model-value="form.responses_websocket_enabled"
+              :aria-label="t('ui.responsesWebsocketMode')"
+              @update:model-value="(v: boolean) => form.responses_websocket_enabled = v"
+            />
+          </div>
+
+          <div class="flex items-center justify-between gap-4 p-3 border rounded-lg bg-muted/50">
+            <div class="space-y-0.5">
+              <span class="text-sm font-medium">{{ t('ui.sensitiveInformationProtection') }}</span>
+              <p class="text-xs text-muted-foreground leading-relaxed">
+                {{ t('ui.configureDetailedRulesInModulesSensitiveInformationProtection') }}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
       </div>
     </form>
 

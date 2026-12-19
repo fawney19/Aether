@@ -1,6 +1,8 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { view } from './helpers'
 
+const guide = view(() => import('@/views/public/guide/Guide.vue'))
+
 export const publicRoutes: RouteRecordRaw[] = [
   {
     path: '/status',
@@ -27,7 +29,19 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: false }
   },
   {
-    // Keep old bookmarks usable after the public guide was retired.
+    path: '/guide',
+    children: [
+      { path: '', name: 'GuideOverview', component: guide, meta: { guide: 'overview', requiresAuth: false } },
+      { path: 'architecture', name: 'GuideArchitecture', component: guide, meta: { guide: 'architecture', requiresAuth: false } },
+      { path: 'concepts', name: 'GuideConcepts', component: guide, meta: { guide: 'concepts', requiresAuth: false } },
+      { path: 'strategy', name: 'GuideStrategy', component: guide, meta: { guide: 'strategy', requiresAuth: false } },
+      { path: 'advanced', name: 'GuideAdvanced', component: guide, meta: { guide: 'advanced', requiresAuth: false } },
+      { path: 'modules', name: 'GuideModules', component: guide, meta: { guide: 'modules', requiresAuth: false } },
+      { path: 'faq', name: 'GuideFaq', component: guide, meta: { guide: 'faq', requiresAuth: false } },
+    ],
+    meta: { requiresAuth: false }
+  },
+  {
     path: '/guide/:pathMatch(.*)*',
     redirect: { path: '/', query: {}, hash: '' }
   },

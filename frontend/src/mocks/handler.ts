@@ -4,6 +4,8 @@
  */
 
 import { AxiosHeaders, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import * as pages from './consolePages'
+import { healthResponse } from './healthMonitor'
 import { isDemoMode, DEMO_ACCOUNTS } from '@/config/demo'
 import { log } from '@/utils/logger'
 import { handleReferralWalletLocationMock } from '@/mocks/referralWalletLocations'
@@ -80,6 +82,7 @@ const MOCK_ANNOUNCEMENTS = [
     priority: 100,
     is_pinned: true,
     is_active: true,
+    requires_ack: false,
     author: { id: 'demo-admin-uuid-0001', username: 'Demo Admin' },
     created_at: '2024-12-01T00:00:00Z',
     updated_at: '2024-12-01T00:00:00Z',
@@ -93,12 +96,33 @@ const MOCK_ANNOUNCEMENTS = [
     priority: 50,
     is_pinned: false,
     is_active: true,
+    requires_ack: false,
     author: { id: 'demo-admin-uuid-0001', username: 'Demo Admin' },
     created_at: '2024-11-28T00:00:00Z',
     updated_at: '2024-11-28T00:00:00Z',
     is_read: true
   }
 ]
+
+const readAnnouncements = new Map<string, Set<string>>()
+
+function activeAnnouncements() {
+  const user = getCurrentUser().id
+  const read = readAnnouncements.get(user) ?? new Set<string>()
+  readAnnouncements.set(user, read)
+  const items = MOCK_ANNOUNCEMENTS.filter(item => item.is_active)
+    .map(item => ({ ...item, is_read: item.is_read || read.has(item.id) }))
+  const unread = items.filter(item => !item.is_read)
+  return { read, items, unread, unread_count: unread.length }
+}
+
+function mockUserModules() {
+  refreshMockReferralModuleStatus()
+  return Object.fromEntries(['referral', 'management_tokens'].map(name => {
+    const { available, enabled, active } = MOCK_MODULE_STATUSES[name]
+    return [name, { name, available, enabled: available && enabled, active }]
+  }))
+}
 
 // 生成模拟健康事件
 // status: success(绿), failed(红), skipped(黄)
@@ -1358,9 +1382,23 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   // ========== 用户信息 ==========
-  'GET /api/users/me': async () => {
+  'GET /api/users/me': async config => {
     await delay()
-    return createMockResponse(getCurrentProfile())
+    const includeModules = pages.parameters(config).get('include_modules') === 'true'
+    return createMockResponse({
+      ...getCurrentProfile(),
+      ...(includeModules && { user_modules: mockUserModules(), vscodex_enabled: false }),
+      ...(includeModules && isCurrentUserAdmin() && { provider_plugins_configured: false }),
+    })
+  },
+  'GET /api/users/me/tasks': async config => createMockResponse(pages.personalPage(pages.parameters(config))),
+  'GET /api/admin/tasks': async config => {
+    requireAdmin()
+    return createMockResponse(pages.adminPage(pages.parameters(config)))
+  },
+  'GET /api/admin/tasks/stats': async () => {
+    requireAdmin()
+    return createMockResponse(pages.adminStats)
   },
 
   'PUT /api/users/me': async () => {
@@ -1681,26 +1719,32 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   // ========== 公告 ==========
+  'GET /api/admin/announcements': async config => {
+    requireAdmin()
+    return createMockResponse({ ...pages.pageOf(MOCK_ANNOUNCEMENTS, pages.parameters(config)), unread_count: 0 })
+  },
   'GET /api/announcements': async () => {
-    await delay()
-    return createMockResponse({ items: MOCK_ANNOUNCEMENTS, total: MOCK_ANNOUNCEMENTS.length, unread_count: 1 })
+    return createMockResponse({ items: MOCK_ANNOUNCEMENTS, total: MOCK_ANNOUNCEMENTS.length, unread_count: activeAnnouncements().unread_count })
   },
-
   'GET /api/announcements/active': async () => {
-    await delay()
-    return createMockResponse({ items: MOCK_ANNOUNCEMENTS.filter(a => a.is_active), total: MOCK_ANNOUNCEMENTS.filter(a => a.is_active).length, unread_count: 1 })
+    const { items, unread_count } = activeAnnouncements()
+    return createMockResponse({ items, total: items.length, unread_count })
   },
-
+  'GET /api/announcements/users/me': async config => {
+    const params = pages.parameters(config)
+    const { items, unread, unread_count } = activeAnnouncements()
+    const rows = params.get('unread_only') === 'true' ? unread : items
+    return createMockResponse({ ...pages.pageOf(rows, params), unread_count })
+  },
+  'GET /api/announcements/users/me/required-unread': async config => {
+    const { unread, unread_count } = activeAnnouncements()
+    const items = unread.filter(item => item.requires_ack)
+    const include = pages.parameters(config).get('include_count') === 'true'
+    return createMockResponse({ items, total: items.length, ...(include && { unread_count }) })
+  },
   'GET /api/announcements/users/me/unread-count': async () => {
-    await delay()
-    return createMockResponse({ unread_count: 1 })
+    return createMockResponse({ unread_count: activeAnnouncements().unread_count })
   },
-
-  'PATCH /api/announcements': async () => {
-    await delay()
-    return createMockResponse({ message: '已标记为已读' })
-  },
-
   'POST /api/announcements': async (config) => {
     await delay()
     requireAdmin()
@@ -1709,7 +1753,8 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   'POST /api/announcements/read-all': async () => {
-    await delay()
+    const { read, items } = activeAnnouncements()
+    for (const item of items) read.add(item.id)
     return createMockResponse({ message: '已全部标记为已读' })
   },
 
@@ -1718,7 +1763,7 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
     await delay()
     requireAdmin()
     const query = mockReferralQuery(config)
-    const users = mockSelectableUsers().filter(user => mockReferralMatches(query.search, user.id, user.username, user.email))
+    const users = mockSelectableUsers().filter(user => mockSearchMatches(query.search, user.id, user.username, user.email))
     const skip = Math.max(0, Number(query.skip) || 0)
     const limit = Math.max(1, Number(query.limit) || users.length)
     return createMockResponse(users.slice(skip, skip + limit))
@@ -1778,14 +1823,24 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   // ========== Admin: Providers ==========
-  'GET /api/admin/providers/summary': async () => {
+  'GET /api/admin/providers/summary': async ({ params = {} }) => {
     await delay()
     requireAdmin()
+    const page = Math.max(1, Number(params.page) || 1)
+    const limit = Math.max(1, Number(params.page_size) || MOCK_PROVIDERS.length)
+    const offset = (page - 1) * limit
+    const providers = MOCK_PROVIDERS.filter(provider =>
+      (params.status !== 'active' || provider.is_active)
+      && (params.status !== 'inactive' || !provider.is_active)
+      && (String(params.has_active_endpoint) !== 'true' || provider.active_endpoints > 0)
+      && mockSearchMatches(params.search, provider.name),
+    )
+    const total = providers.length
+    const items = providers.slice(offset, offset + limit)
     return createMockResponse({
-      total: MOCK_PROVIDERS.length,
-      page: 1,
-      page_size: MOCK_PROVIDERS.length,
-      items: MOCK_PROVIDERS,
+      total, page, page_size: limit,
+      pagination: { total, offset, limit, has_more: offset + limit < total },
+      items: params.view === 'options' ? items.map(({ id, name, is_active }) => ({ id, name, is_active })) : items,
     })
   },
 
@@ -1894,10 +1949,23 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   },
 
   // ========== Admin: Global Models ==========
-  'GET /api/admin/models/global': async () => {
+  'GET /api/admin/models/global': async ({ params = {} }) => {
     await delay()
     requireAdmin()
-    return createMockResponse({ models: MOCK_GLOBAL_MODELS, total: MOCK_GLOBAL_MODELS.length })
+    const offset = Math.max(0, Number(params.skip) || 0)
+    const limit = Math.max(1, Number(params.limit) || MOCK_GLOBAL_MODELS.length)
+    const rows = MOCK_GLOBAL_MODELS.filter(model =>
+      (params.is_active == null || String(params.is_active) === String(model.is_active))
+      && mockSearchMatches(params.search, model.name, model.display_name),
+    )
+    const total = rows.length
+    const models = rows.slice(offset, offset + limit)
+    return createMockResponse({
+      total, pagination: { total, offset, limit, has_more: offset + limit < total },
+      models: params.view === 'options'
+        ? models.map(({ id, name, display_name, is_active }) => ({ id, name, display_name, is_active }))
+        : models,
+    })
   },
 
   'POST /api/admin/models/global': async (config) => {
@@ -1905,6 +1973,30 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
     requireAdmin()
     const body = JSON.parse(config.data || '{}')
     return createMockResponse({ ...body, id: `gm-demo-${Date.now()}`, created_at: new Date().toISOString() })
+  },
+
+  'POST /api/admin/provider-models/batch-delete': async (config) => {
+    await delay()
+    requireAdmin()
+    const { items } = JSON.parse(config.data || '{}') as { items: Array<{ provider_id: string; model_id: string }> }
+    const failed = items.filter(({ provider_id, model_id }) =>
+      !generateMockModelsForProvider(provider_id).some(row => row.id === model_id),
+    ).map(row => ({ id: row.model_id, error: 'not found' }))
+    const succeeded = items.length - failed.length
+    return createMockResponse({
+      success_count: succeeded, failed_count: failed.length, failed,
+      batch: { total: items.length, succeeded, failed: failed.length, skipped: 0, uncertain: 0 },
+    })
+  },
+
+  'POST /api/admin/models/global/batch-delete': async (config) => {
+    await delay()
+    requireAdmin()
+    const body = JSON.parse(config.data || '{}')
+    const ids = new Set<string>(body.ids ?? [])
+    const known = new Set(MOCK_GLOBAL_MODELS.map(model => model.id))
+    const failed = [...ids].filter(id => !known.has(id)).map(id => ({ id, error: 'not found' }))
+    return createMockResponse({ success_count: ids.size - failed.length, failed })
   },
 
   // ========== Admin: Routing Profiles ==========
@@ -2155,11 +2247,7 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   // ========== Admin: Modules ==========
   'GET /api/modules/user-status': async () => {
     await delay()
-    refreshMockReferralModuleStatus()
-    return createMockResponse(Object.fromEntries(['referral', 'management_tokens'].map(name => {
-      const { available, enabled, active } = MOCK_MODULE_STATUSES[name]
-      return [name, { name, available, enabled: available && enabled, active }]
-    })))
+    return createMockResponse(mockUserModules())
   },
   'GET /api/admin/modules/status': async () => {
     await delay()
@@ -2172,7 +2260,9 @@ const mockHandlers: Record<string, (config: AxiosRequestConfig) => Promise<Axios
   'GET /api/admin/system/configs': async () => {
     await delay()
     requireAdmin()
-    return createMockResponse(MOCK_SYSTEM_CONFIGS)
+    return createMockResponse(MOCK_SYSTEM_CONFIGS.map(item =>
+      item.key === 'smtp_password' ? { ...item, value: null, is_set: item.value === true } : item,
+    ))
   },
 
   'GET /api/admin/system/api-formats': async () => {
@@ -2398,6 +2488,12 @@ export async function handleMockRequest(config: AxiosRequestConfig): Promise<Axi
   if (!isDemoMode()) {
     return null
   }
+  const health = healthResponse(config, isCurrentUserAdmin())
+  if (health) {
+    const response = createMockResponse(health.data, health.status)
+    if (health.status >= 400) throw { response }
+    return response
+  }
   const financeLocation = handleReferralWalletLocationMock(config, isCurrentUserAdmin())
   if (financeLocation) return financeLocation
 
@@ -2528,11 +2624,12 @@ function generateMockModelsForProvider(providerId: string) {
   if (!provider) return []
 
   // 基于 provider 的 api_formats 选择合适的模型
-  const hasClaude = provider.api_formats.some(f => f.includes('claude'))
-  const hasOpenAI = provider.api_formats.some(f => f.includes('openai'))
-  const hasGemini = provider.api_formats.some(f => f.includes('gemini'))
-  const hasEmbedding = provider.api_formats.some(f => f.endsWith(':embedding') || f === 'aliyun:multimodal_embedding')
-  const hasRerank = provider.api_formats.some(f => f.endsWith(':rerank'))
+  const formats = provider.api_formats.map(format => format.toLowerCase())
+  const hasClaude = formats.some(f => f.includes('claude'))
+  const hasOpenAI = formats.some(f => f.includes('openai'))
+  const hasGemini = formats.some(f => f.includes('gemini'))
+  const hasEmbedding = formats.some(f => f.endsWith(':embedding') || f === 'aliyun:multimodal_embedding')
+  const hasRerank = formats.some(f => f.endsWith(':rerank'))
 
   const models: Record<string, unknown>[] = []
   const now = new Date().toISOString()
@@ -2709,6 +2806,7 @@ const WRITE_ONLY_SYSTEM_CONFIG_KEYS = new Set([
   'module.server_chan_push.send_key',
   'module.bark_push.device_key',
   'backup_s3_secret_access_key',
+  'smtp_password',
 ])
 
 function mockSystemConfigValue(key: string) {
@@ -2802,7 +2900,7 @@ function mockReferralPage<T>(items: T[], query: Record<string, unknown>) {
   const { total_invites, effective_invites, paid_reward_usd, pending_reward_usd, reversed_reward_usd } = mockReferralStats()
   return createMockResponse({ items: items.slice(offset, offset + limit), total: items.length, limit, offset, stats: { total_invites, effective_invites, paid_reward_usd, pending_reward_usd, reversed_reward_usd } })
 }
-function mockReferralMatches(query: unknown, ...values: Array<string | null | undefined>) {
+function mockSearchMatches(query: unknown, ...values: Array<string | null | undefined>) {
   return !query || values.some(value => value?.toLowerCase().includes(String(query).toLowerCase()))
 }
 mockHandlers['GET /api/admin/referrals/overview'] = async () => {
@@ -2811,11 +2909,11 @@ mockHandlers['GET /api/admin/referrals/overview'] = async () => {
 }
 mockHandlers['GET /api/admin/referrals'] = async config => {
   await delay(); requireAdmin(); const query = mockReferralQuery(config)
-  return mockReferralPage(mockReferralRelationships.filter(item => mockReferralMatches(query.inviter, item.inviter_user_id, item.inviter_username) && mockReferralMatches(query.invitee, item.invitee_user_id, item.invitee_username) && mockReferralMatches(query.invite_code, item.invite_code_snapshot) && (query.first_paid === undefined || !!item.first_paid_order_id === (String(query.first_paid) === 'true'))), query)
+  return mockReferralPage(mockReferralRelationships.filter(item => mockSearchMatches(query.inviter, item.inviter_user_id, item.inviter_username) && mockSearchMatches(query.invitee, item.invitee_user_id, item.invitee_username) && mockSearchMatches(query.invite_code, item.invite_code_snapshot) && (query.first_paid === undefined || !!item.first_paid_order_id === (String(query.first_paid) === 'true'))), query)
 }
 mockHandlers['GET /api/admin/referral-rewards'] = async config => {
   await delay(); requireAdmin(); const q = mockReferralQuery(config)
-  return mockReferralPage(mockReferralRewards.filter(item => mockReferralMatches(q.inviter, item.inviter_user_id, item.inviter_username) && mockReferralMatches(q.invitee, item.invitee_user_id, item.invitee_username) && (!q.referral_id || item.referral_id === q.referral_id) && (!q.order_id || item.source_order_id === q.order_id) && mockReferralMatches(q.order_no, item.source_order_no) && (!q.reward_type || item.reward_type === q.reward_type) && (!q.status || item.status === q.status) && (!q.trigger_point || item.trigger_point === q.trigger_point) && (q.pending_reversal === undefined || (item.pending_reversal_amount_usd > 0) === (String(q.pending_reversal) === 'true'))), q)
+  return mockReferralPage(mockReferralRewards.filter(item => mockSearchMatches(q.inviter, item.inviter_user_id, item.inviter_username) && mockSearchMatches(q.invitee, item.invitee_user_id, item.invitee_username) && (!q.referral_id || item.referral_id === q.referral_id) && (!q.order_id || item.source_order_id === q.order_id) && mockSearchMatches(q.order_no, item.source_order_no) && (!q.reward_type || item.reward_type === q.reward_type) && (!q.status || item.status === q.status) && (!q.trigger_point || item.trigger_point === q.trigger_point) && (q.pending_reversal === undefined || (item.pending_reversal_amount_usd > 0) === (String(q.pending_reversal) === 'true'))), q)
 }
 registerDynamicRoute('GET', '/api/admin/referral-rewards/:rewardId', async (_config, params) => {
   await delay(); requireAdmin(); const reward = mockReferralRewards.find(item => item.id === params.rewardId)
@@ -2841,6 +2939,31 @@ for (const action of ['retry', 'void'] as const) registerDynamicRoute('POST', `/
   reward.status = action === 'retry' ? 'applied' : 'voided'; reward.admin_operator_id = MOCK_ADMIN_USER.id; reward.admin_note = body.note || null; reward.updated_at_unix_secs = Math.floor(Date.now() / 1000)
   if (action === 'retry') reward.wallet_transaction_id = `demo-referral-ledger-${reward.id}`
   return createMockResponse({ reward })
+})
+
+registerDynamicRoute('PUT', '/api/admin/system/smtp', async (config) => {
+  await delay()
+  requireAdmin()
+  const body = JSON.parse(config.data || '{}') as Record<string, unknown>
+  const binding = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_use_tls', 'smtp_use_ssl']
+  const hasPassword = mockSystemConfigValue('smtp_password') === true
+  const keepPassword = hasPassword && !body.smtp_password && !body.clear_password
+  const passwordSet = !!body.smtp_password || keepPassword
+  if (!body.smtp_host || !body.smtp_from_email || !body.smtp_port
+    || (body.smtp_use_tls && body.smtp_use_ssl)
+    || (passwordSet && !body.smtp_use_tls && !body.smtp_use_ssl)
+    || !!body.smtp_user !== passwordSet
+    || (keepPassword && binding.some(key => body[key] !== mockSystemConfigValue(key)))) {
+    throw { response: createMockResponse({ detail: '请检查 SMTP 设置和密码' }, 400) }
+  }
+  // Demo mode tracks only whether the form has a password.
+  for (const key of [...binding, 'smtp_from_email', 'smtp_from_name', 'smtp_password']) {
+    const value = key === 'smtp_password' ? passwordSet : body[key]
+    const entry = MOCK_SYSTEM_CONFIGS.find(item => item.key === key)
+    if (entry) entry.value = value
+    else MOCK_SYSTEM_CONFIGS.push({ key, value })
+  }
+  return createMockResponse({ email_configured: true, password_is_set: passwordSet })
 })
 
 registerDynamicRoute('PUT', '/api/admin/system/referral-settings', async (config) => {
@@ -2872,7 +2995,7 @@ registerDynamicRoute('GET', '/api/admin/system/configs/:configKey', async (_conf
       key: entry.key,
       value: null,
       description: entry.description,
-      is_set: typeof entry.value === 'string' && entry.value.trim() !== '',
+      is_set: key === 'smtp_password' ? entry.value === true : typeof entry.value === 'string' && entry.value.trim() !== '',
     })
   }
   return createMockResponse({ key: entry.key, value: entry.value, description: entry.description })
@@ -2884,6 +3007,7 @@ registerDynamicRoute('PUT', '/api/admin/system/configs/:configKey', async (confi
   requireAdmin()
   const key = decodeURIComponent(params.configKey)
   const body = JSON.parse(config.data || '{}') as { value?: unknown; description?: string }
+  if (key === 'smtp_password') body.value = !!body.value
   if (key.startsWith('referral_') || key === 'require_email_verification') validateMockReferralSettings({ [key]: body.value })
   const index = MOCK_SYSTEM_CONFIGS.findIndex(item => item.key === key)
   const entry = {
@@ -3525,11 +3649,13 @@ mockHandlers['GET /api/admin/endpoints/keys/grouped-by-format'] = async () => {
 }
 
 // Provider Models 列表
-registerDynamicRoute('GET', '/api/admin/providers/:providerId/models', async (_config, params) => {
+registerDynamicRoute('GET', '/api/admin/providers/:providerId/models', async (config, params) => {
   await delay()
   requireAdmin()
   const models = generateMockModelsForProvider(params.providerId)
-  return createMockResponse(models)
+  const skip = Math.max(0, Number(config.params?.skip) || 0)
+  const limit = Math.max(1, Number(config.params?.limit) || models.length)
+  return createMockResponse(models.slice(skip, skip + limit))
 })
 
 // Provider Model 详情
@@ -3615,6 +3741,7 @@ registerDynamicRoute('POST', '/api/admin/providers/:providerId/assign-global-mod
   const result = {
     success: (body.global_model_ids || []).map((id: string) => ({
       global_model_id: id,
+      global_model_name: MOCK_GLOBAL_MODELS.find(model => model.id === id)?.name ?? id,
       provider_model_id: `pm-demo-${Date.now()}-${id}`
     })),
     errors: []
@@ -3657,22 +3784,21 @@ registerDynamicRoute('DELETE', '/api/admin/models/global/:modelId', async (_conf
 })
 
 // GlobalModel 批量分配到 Providers
-registerDynamicRoute('POST', '/api/admin/models/global/:modelId/assign-to-providers', async (config, _params) => {
+registerDynamicRoute('POST', '/api/admin/models/global/:modelId/assign-to-providers', async (config, params) => {
   await delay()
   requireAdmin()
   const body = JSON.parse(config.data || '{}')
-  const result = {
-    success: (body.provider_ids || []).map((providerId: string) => {
-      const provider = MOCK_PROVIDERS.find(p => p.id === providerId)
-      return {
-        provider_id: providerId,
-        provider_name: provider?.name || 'unknown',
-        model_id: `pm-demo-${Date.now()}-${providerId}`
-      }
-    }),
-    errors: []
-  }
-  return createMockResponse(result)
+  const ids = [...new Set<string>(body.provider_ids ?? [])]
+  const success = body.create_models ? ids.map(providerId => ({
+    provider_id: providerId,
+    global_model_id: params.modelId,
+    provider_model_id: `pm-demo-${Date.now()}-${providerId}`,
+  })) : []
+  const errors = body.create_models ? [] : ids.map(providerId => ({
+    provider_id: providerId,
+    error: 'create_models disabled',
+  }))
+  return createMockResponse({ success, errors, total_success: success.length, total_errors: errors.length })
 })
 
 registerDynamicRoute('GET', '/api/admin/routing/groups/:groupId', async (_config, params) => {
@@ -3856,14 +3982,8 @@ registerDynamicRoute('GET', '/api/admin/endpoints/health/endpoint/:endpointId', 
   requireAdmin()
   return createMockResponse({
     endpoint_id: params.endpointId,
-    health_score: 0.95,
-    total_requests: 5000,
-    success_count: 4750,
-    failed_count: 250,
-    success_rate: 0.95,
-    avg_response_time_ms: 1200,
-    last_success_at: new Date().toISOString(),
-    last_failure_at: new Date(Date.now() - 3600000).toISOString()
+    endpoint_health_score: 0.95,
+    endpoint_is_active: true
   })
 })
 
@@ -3939,6 +4059,45 @@ registerDynamicRoute('DELETE', '/api/admin/models/mappings/:mappingId', async (_
     throw { response: createMockResponse({ detail: '映射不存在' }, 404) }
   }
   return createMockResponse({ message: '删除成功（演示模式）' })
+})
+
+registerDynamicRoute('GET', '/api/users/me/tasks/:id', async (_config, params) => {
+  const task = pages.personalTasks.find(row => row.id === params.id)
+  if (!task) throw { response: createMockResponse({ detail: '任务不存在' }, 404) }
+  return createMockResponse({ ...task, request_id: `request-${task.id}`, prompt: '演示任务', has_video: false })
+})
+
+registerDynamicRoute('GET', '/api/admin/tasks/:id/events', async (config, params) => {
+  requireAdmin()
+  const task = pages.adminTasks.find(row => row.id === params.id)
+  if (!task) throw { response: createMockResponse({ detail: '任务不存在' }, 404) }
+  const page = Math.max(1, Number(config.params?.page) || 1)
+  const limit = Math.max(1, Number(config.params?.page_size) || 20)
+  const offset = (page - 1) * limit
+  const events = [
+    { event_type: task.status, created_at: task.finished_at, message: task.has_error ? '任务执行失败' : '任务执行完成' },
+    { event_type: 'created', created_at: task.created_at, message: '任务已创建' },
+  ].map(event => ({ ...event, id: `${task.id  }-${  event.event_type}`, run_id: task.id }))
+  return createMockResponse({
+    items: events.slice(offset, offset + limit), page, page_size: limit,
+    pagination: { total: null, offset, limit, has_more: offset + limit < events.length },
+  })
+})
+
+registerDynamicRoute('GET', '/api/admin/tasks/:id', async (_config, params) => {
+  requireAdmin()
+  const task = pages.adminTasks.find(row => row.id === params.id)
+  if (!task) throw { response: createMockResponse({ detail: '任务不存在' }, 404) }
+  return createMockResponse({ ...task, error_message: task.has_error ? 'background_task_failed' : null })
+})
+
+registerDynamicRoute('PATCH', '/api/announcements/:announcementId/read-status', async (_config, params) => {
+  const { read, items } = activeAnnouncements()
+  if (!items.some(item => item.id === params.announcementId)) {
+    throw { response: createMockResponse({ detail: '公告不存在' }, 404) }
+  }
+  read.add(params.announcementId)
+  return createMockResponse({ message: '已标记为已读' })
 })
 
 // 公告详情
@@ -4237,7 +4396,7 @@ registerDynamicRoute('DELETE', '/api/users/me/api-keys/:keyId', async (_config, 
 })
 
 // 使用记录详情 - /api/admin/usage/:requestId
-registerDynamicRoute('GET', '/api/admin/usage/:requestId', async (config, params) => {
+async function usageDetail(config: AxiosRequestConfig, params: Record<string, string>) {
   await delay()
   requireAdmin()
 
@@ -4441,6 +4600,24 @@ registerDynamicRoute('GET', '/api/admin/usage/:requestId', async (config, params
   }
 
   return createMockResponse(detail)
+}
+
+registerDynamicRoute('GET', '/api/admin/usage/:requestId', usageDetail)
+registerDynamicRoute('POST', '/api/admin/usage/:requestId/replay', async (config, params) => {
+  const { data } = await usageDetail(config, params)
+  const body = JSON.parse(config.data || '{}')
+  const provider = body.provider_id ? MOCK_PROVIDERS.find(row => row.id === body.provider_id) : null
+  const endpoint = provider && generateMockEndpointsForProvider(provider.id).find(row => row.is_active)
+  const content = body.body_override ?? data.provider_request_body ?? data.request_body
+  return createMockResponse({
+    dry_run: true, usage_id: data.id, request_id: params.requestId,
+    target_provider_id: provider?.id ?? data.provider, target_provider_name: provider?.name ?? data.provider,
+    target_endpoint_id: endpoint?.id ?? data.provider, target_api_key_id: body.api_key_id ?? null,
+    target_api_format: normalizeApiFormat(endpoint?.api_format ?? data.api_format),
+    mode: provider ? 'cross_provider_remap' : 'same_endpoint_reuse',
+    method: 'POST', url: 'https://provider.example.test/v1/messages', resolved_model: data.model,
+    request_headers: {}, request_body: content, request_body_available: content != null, mapping_source: 'none',
+  })
 })
 
 // 请求链路追踪 - /api/admin/monitoring/trace/:requestId
@@ -5338,57 +5515,75 @@ mockHandlers['GET /api/admin/monitoring/resilience/circuit-history'] = async () 
   })
 }
 
-mockHandlers['GET /api/admin/monitoring/cache/stats'] = async () => {
-  await delay()
-  requireAdmin()
-  return createMockResponse({
-    status: 'ok',
-    data: {
-      scheduler: 'adaptive-cache-affinity',
-      total_affinities: 1428,
-      cache_hit_rate: 0.842,
-      provider_switches: 38,
-      key_switches: 74,
-      cache_hits: 93842,
-      cache_misses: 17610,
-      scheduler_metrics: {
-        cache_hits: 93842,
-        cache_misses: 17610,
-        cache_hit_rate: 0.842,
-        total_batches: 0,
-        last_batch_size: 0,
-        total_candidates: 0,
-        last_candidate_count: 0,
-        concurrency_denied: 0,
-        avg_candidates_per_batch: 0,
-        scheduling_mode: 'adaptive',
-        provider_priority_mode: 'weighted'
-      },
-      affinity_stats: {
-        storage_type: 'redis',
-        total_affinities: 1428,
-        active_affinities: 1410,
-        cache_hits: 93842,
-        cache_misses: 17610,
-        cache_hit_rate: 0.842,
-        cache_invalidations: 42,
-        provider_switches: 38,
-        key_switches: 74,
-        config: {
-          default_ttl: 300
-        }
-      }
+const cacheStats = {
+  cache_reservation_ratio: pages.cacheConfig.cache_reservation_ratio,
+  scheduler: 'adaptive-cache-affinity',
+  total_affinities: 1428,
+  cache_hit_rate: 0.842,
+  provider_switches: 38,
+  key_switches: 74,
+  cache_hits: 93842,
+  cache_misses: 17610,
+  scheduler_metrics: {
+    cache_hits: 93842,
+    cache_misses: 17610,
+    cache_hit_rate: 0.842,
+    total_batches: 0,
+    last_batch_size: 0,
+    total_candidates: 0,
+    last_candidate_count: 0,
+    concurrency_denied: 0,
+    avg_candidates_per_batch: 0,
+    scheduling_mode: 'adaptive',
+    provider_priority_mode: 'weighted'
+  },
+  affinity_stats: {
+    storage_type: 'redis',
+    total_affinities: 1428,
+    active_affinities: 1410,
+    cache_hits: 93842,
+    cache_misses: 17610,
+    cache_hit_rate: 0.842,
+    cache_invalidations: 42,
+    provider_switches: 38,
+    key_switches: 74,
+    config: {
+      default_ttl: 300
     }
-  })
+  }
 }
 
-mockHandlers['GET /api/admin/monitoring/cache/redis-keys'] = async () => {
+mockHandlers['GET /api/admin/monitoring/cache/stats'] = async () => {
+  requireAdmin()
+  return createMockResponse({ status: 'ok', data: cacheStats })
+}
+
+mockHandlers['GET /api/admin/monitoring/cache/config'] = async () => {
+  requireAdmin()
+  return createMockResponse({ status: 'ok', data: pages.cacheConfig })
+}
+
+mockHandlers['GET /api/admin/monitoring/cache/affinities'] = async config => {
+  requireAdmin()
+  const query = pages.parameters(config)
+  const includeSummary = query.get('include_summary') === 'true'
+  const summary = includeSummary ? { stats: cacheStats, config: pages.cacheConfig } : {}
+  return createMockResponse({ status: 'ok', data: { ...pages.affinityPage(query), ...summary } })
+}
+
+mockHandlers['GET /api/admin/monitoring/cache/model-mapping/stats'] = async () => {
+  requireAdmin()
+  return createMockResponse({ status: 'ok', data: pages.mapping })
+}
+
+mockHandlers['GET /api/admin/monitoring/cache/redis-keys'] = async config => {
   await delay()
   requireAdmin()
   return createMockResponse({
     status: 'ok',
     data: {
       available: true,
+      ...(pages.parameters(config).get('include_model_mapping') === 'true' && { model_mapping: pages.mapping }),
       categories: [
         { key: 'cache_affinity', name: '缓存亲和性', pattern: 'cache_affinity:*', description: '请求路由亲和性缓存', count: 1428 },
         { key: 'concurrency_lock', name: '并发锁', pattern: 'concurrency:*', description: '请求并发控制锁', count: 186 },

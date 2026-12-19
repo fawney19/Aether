@@ -37,7 +37,7 @@ export function zonedInstant(value: string, timezone: string): string | null {
 /** The calendar-based usage endpoints accept one UTC offset in minutes.
  * Use the selected zone even when a report is opened in another time zone. */
 export function offsetForZone(zone: string, at = new Date()): number {
-  const wall = Date.parse(zonedInput(at, zone) + ':00Z')
+  const wall = Date.parse(`${zonedInput(at, zone)}:00Z`)
   return wall / 60_000 - Math.floor(at.getTime() / 60_000)
 }
 

@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 
 export interface WalletSummary {
@@ -66,7 +67,7 @@ export interface WalletTransaction {
   created_at: string
 }
 
-export interface WalletTransactionsResponse extends WalletBalanceResponse {
+export interface WalletTransactionsResponse extends WalletBalanceResponse, PaginatedResponse {
   items: WalletTransaction[]
   total: number
   limit: number
@@ -93,7 +94,7 @@ export type FlowItem =
   | { type: 'transaction'; data: WalletTransaction }
   | { type: 'daily_usage'; data: DailyUsageRecord }
 
-export interface WalletFlowResponse extends WalletBalanceResponse {
+export interface WalletFlowResponse extends WalletBalanceResponse, PaginatedResponse {
   today_entry: DailyUsageRecord | null
   items: FlowItem[]
   total: number
@@ -132,7 +133,8 @@ export interface PaymentOrder {
   expires_at: string | null
 }
 
-export interface WalletRechargeOrdersResponse extends WalletBalanceResponse {
+export interface WalletRechargeOrdersResponse extends WalletBalanceResponse, PaginatedResponse {
+  tracked_statuses?: Record<string, string>
   items: PaymentOrder[]
   total: number
   limit: number
@@ -160,6 +162,12 @@ export interface RefundRequest {
   completed_at: string | null
 }
 
+export interface WalletRechargeCreateResponse {
+  order: PaymentOrder
+  payment_instructions: Record<string, unknown>
+  reused_idempotent_order?: boolean
+}
+
 export interface WalletRechargeCreateRequest {
   amount_usd: number
   payment_method: string
@@ -181,6 +189,13 @@ export interface WalletRechargeOption {
   usd_exchange_rate?: number
   min_recharge_usd?: number
   fee_rate?: number
+}
+
+export interface WalletRefundsResponse extends PaginatedResponse {
+  items: RefundRequest[]
+  total: number
+  limit: number
+  offset: number
 }
 
 export interface WalletRefundCreateRequest {
@@ -226,14 +241,8 @@ export const walletApi = {
     return response.data
   },
 
-  async createRechargeOrder(payload: WalletRechargeCreateRequest): Promise<{
-    order: PaymentOrder
-    payment_instructions: Record<string, unknown>
-  }> {
-    const response = await apiClient.post<{
-    order: PaymentOrder
-    payment_instructions: Record<string, unknown>
-  }>('/api/wallet/recharge', payload)
+  async createRechargeOrder(payload: WalletRechargeCreateRequest): Promise<WalletRechargeCreateResponse> {
+    const response = await apiClient.post<WalletRechargeCreateResponse>('/api/wallet/recharge', payload)
     return response.data
   },
 
@@ -242,7 +251,7 @@ export const walletApi = {
     return response.data
   },
 
-  async listRechargeOrders(params?: { limit?: number; offset?: number }): Promise<WalletRechargeOrdersResponse> {
+  async listRechargeOrders(params?: { limit?: number; offset?: number; track_ids?: string }): Promise<WalletRechargeOrdersResponse> {
     const response = await apiClient.get<WalletRechargeOrdersResponse>('/api/wallet/recharge', { params })
     return response.data
   },
@@ -252,18 +261,8 @@ export const walletApi = {
     return response.data
   },
 
-  async listRefunds(params?: { limit?: number; offset?: number }): Promise<{
-    items: RefundRequest[]
-    total: number
-    limit: number
-    offset: number
-  }> {
-    const response = await apiClient.get<{
-    items: RefundRequest[]
-    total: number
-    limit: number
-    offset: number
-  }>('/api/wallet/refunds', { params })
+  async listRefunds(params?: { limit?: number; offset?: number }): Promise<WalletRefundsResponse> {
+    const response = await apiClient.get<WalletRefundsResponse>('/api/wallet/refunds', { params })
     return response.data
   },
 

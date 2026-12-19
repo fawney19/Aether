@@ -578,7 +578,7 @@ async function loadProviderModels(): Promise<void> {
   if (!props.providerId) return
   loadingProviderModels.value = true
   try {
-    const models = await getProviderModels(props.providerId, { limit: 1000 })
+    const models = await getProviderModels(props.providerId)
     providerModelIds.value = models
       .map(model => model.provider_model_name?.trim())
       .filter((model): model is string => Boolean(model))

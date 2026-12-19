@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 
 import PoolKeyQuotaPanel from '@/features/pool/components/PoolKeyQuotaPanel.vue'
 import PoolKeyStatsPanel from '@/features/pool/components/PoolKeyStatsPanel.vue'
@@ -130,6 +130,58 @@ describe('pool key display panels', () => {
 
     app.unmount()
     root.remove()
+  })
+
+  it.each(['desktop', 'mobile'] as const)('updates quota and reset actions on %s', async variant => {
+    const root = document.createElement('div')
+    const busy = ref(false)
+    const allowed = ref(true)
+    const remaining = ref(2)
+    let resets = 0
+    const app = createApp({
+      render: () => h(PoolKeyQuotaPanel, {
+        variant,
+        items: [{
+          label: 'Daily',
+          numericOnly: true,
+          remainingPercent: 50,
+          resetText: 'hidden for numeric rows',
+          meterText: String(remaining.value),
+          barClass: '',
+          meterClass: 'tabular-nums',
+        }],
+        resetCreditText: 'Credits',
+        resetCreditItems: ['First', 'Second'],
+        canConsumeResetCredit: allowed.value,
+        consumingResetCredit: busy.value,
+        onConsumeResetCredit: () => {
+          resets += 1
+          busy.value = true
+        },
+      }),
+    })
+    app.use(createI18n())
+    app.mount(root)
+    try {
+      const button = () => root.querySelector<HTMLButtonElement>('[data-testid="pool-quota-reset-credits"] button')
+      const meter = () => root.querySelector('[data-testid="pool-quota-meter-text"]')?.textContent
+      expect(root.querySelector('[data-testid="pool-quota-progress-track"]')).toBeNull()
+      expect(root.querySelector('[data-testid="pool-quota-reset-text"]')).toBeNull()
+      expect(root.textContent).toContain('First · Second')
+      expect(meter()).toBe('2')
+      button()?.click()
+      remaining.value = 1
+      await nextTick()
+      expect(meter()).toBe('1')
+      expect(button()?.disabled).toBe(true)
+      button()?.click()
+      expect(resets).toBe(1)
+      allowed.value = false
+      await nextTick()
+      expect(button()).toBeNull()
+    } finally {
+      app.unmount()
+    }
   })
 
   it('renders single-cycle stats as plain text', () => {

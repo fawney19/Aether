@@ -2,7 +2,7 @@
 import { useI18n } from '@/i18n'
 const { t } = useI18n()
 
-import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import Card from '@/components/ui/card.vue'
 import Button from '@/components/ui/button.vue'
 import Badge from '@/components/ui/badge.vue'
@@ -23,10 +23,12 @@ import SelectValue from '@/components/ui/select-value.vue'
 import ScatterChart from '@/components/charts/ScatterChart.vue'
 import { Trash2, Eraser, Search, X, BarChart3, ChevronDown, ChevronRight, Database, ArrowRight, HardDrive } from 'lucide-vue-next'
 import { useToast } from '@/composables/useToast'
-import { useConfirm } from '@/composables/useConfirm'
-import { useClientPagination } from '@/composables/useClientPagination'
-import { cacheApi, modelMappingCacheApi, redisCacheApi, type CacheStats, type CacheConfig, type UserAffinity, type ModelMappingCacheStats, type RedisCacheCategoriesResponse } from '@/api/cache'
-import { formatNumber, formatTokens, formatCost, formatRemainingTime } from '@/utils/format'
+import { useConfirm, type ConfirmOptions } from '@/composables/useConfirm'
+import { useAuthStore } from '@/stores/auth'
+import { affinityPageSizeKey, useAffinityPage } from '../composables/useAffinityPage'
+import { useCacheInventory } from '../composables/useCacheInventory'
+import { cacheApi, modelMappingCacheApi, redisCacheApi, type UserAffinity } from '@/api/cache'
+import { formatNumber, formatTokens, formatCost } from '@/utils/format'
 import {
   useTTLAnalysis,
   ANALYSIS_HOURS_OPTIONS,
@@ -39,6 +41,7 @@ import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
 import { formatClientFamily } from '@/features/usage/utils/clientFamily'
 import { observeNearViewportOnce } from '@/utils/nearViewport'
 import {
+  reservationDisplay,
   truncateMiddle,
   affinityUserLabel,
   affinityUserTitle,
@@ -56,38 +59,27 @@ import {
 
 // ==================== 缓存统计与亲和性列表 ====================
 
-const stats = ref<CacheStats | null>(null)
-const config = ref<CacheConfig | null>(null)
-const loading = ref(false)
-const affinityList = ref<UserAffinity[]>([])
-const listLoading = ref(false)
-const tableKeyword = ref('')
-const matchedUserId = ref<string | null>(null)
+const {
+  stats, config, affinityList, tableKeyword, currentPage, pageSize, total,
+  failed, listLoading, changePage, changeSize, getRemainingTime, refreshAffinities,
+} = useAffinityPage()
+const reservation = computed(() => reservationDisplay(config.value, stats.value))
+const { inventoryLoading, redisCacheData, modelMappingStats, refreshInventory } = useCacheInventory()
+
 const clearingRowAffinityKey = ref<string | null>(null)
 const clearingAllAffinity = ref(false)
-const currentTime = ref(Math.floor(Date.now() / 1000))
-const isPageVisible = ref(typeof document === 'undefined' ? true : !document.hidden)
-const nextExpireAt = ref<number | null>(null)
-
-// ==================== 模型映射缓存 ====================
-
-const modelMappingStats = ref<ModelMappingCacheStats | null>(null)
-const modelMappingLoading = ref(false)
 const clearingModelMapping = ref(false)
 const clearingModelName = ref<string | null>(null)
 
 // ==================== Redis 缓存分类管理 ====================
 
-const redisCacheData = ref<RedisCacheCategoriesResponse | null>(null)
-const redisCacheLoading = ref(false)
 const clearingCategory = ref<string | null>(null)
 
 const { success: showSuccess, error: showError, info: showInfo } = useToast()
 const { confirm: showConfirm } = useConfirm()
+const auth = useAuthStore()
+const canClear = computed(() => auth.canOperateAdmin)
 
-let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
-let skipNextKeywordWatch = false
-let countdownTimer: ReturnType<typeof setInterval> | null = null
 let stopAnalysisObserver: (() => void) | null = null
 let initialDataPromise: Promise<void> | null = null
 let analysisLoadRequested = false
@@ -110,71 +102,16 @@ const {
   refreshAnalysis
 } = useTTLAnalysis()
 
-// ==================== 计算属性 ====================
+async function confirmClear(options: ConfirmOptions) {
+  const account = auth.user?.id
+  if (!canClear.value || !account || isUnmounted) return false
 
-const { currentPage, pageSize, pageItems: paginatedAffinityList, resetPage } = useClientPagination(affinityList)
-
-// ==================== 缓存统计方法 ====================
-
-async function fetchCacheStats() {
-  loading.value = true
-  try {
-    stats.value = await cacheApi.getStats()
-  } catch (error) {
-    showError(t('ui.failedToLoadCacheStatistics'))
-    log.error(t('ui.failedToLoadCacheStatistics'), error)
-  } finally {
-    loading.value = false
-  }
-}
-
-async function fetchCacheConfig() {
-  try {
-    config.value = await cacheApi.getConfig()
-  } catch (error) {
-    log.error('获取缓存配置失败', error)
-  }
-}
-
-async function fetchAffinityList(keyword?: string) {
-  listLoading.value = true
-  try {
-    const response = await cacheApi.listAffinities(keyword)
-    affinityList.value = response.items
-    matchedUserId.value = response.matched_user_id ?? null
-    currentTime.value = Math.floor(Date.now() / 1000)
-    pruneExpiredAffinities(currentTime.value, true)
-
-    if (keyword && response.total === 0) {
-      showInfo(t('ui.noMatchingCacheRecordsFound'))
-    }
-  } catch (error) {
-    showError(t('ui.failedToLoadCacheList'))
-    log.error(t('ui.failedToLoadCacheList'), error)
-  } finally {
-    listLoading.value = false
-  }
-}
-
-async function resetAffinitySearch() {
-  if (searchDebounceTimer) {
-    clearTimeout(searchDebounceTimer)
-    searchDebounceTimer = null
-  }
-
-  if (!tableKeyword.value) {
-    resetPage()
-    await fetchAffinityList()
-    return
-  }
-
-  skipNextKeywordWatch = true
-  tableKeyword.value = ''
-  resetPage()
-  await fetchAffinityList()
+  const confirmed = await showConfirm(options)
+  return confirmed && !isUnmounted && canClear.value && auth.user?.id === account
 }
 
 async function clearSingleAffinity(item: UserAffinity) {
+  if (!canClear.value) return
   const affinityKey = item.affinity_key?.trim()
   const endpointId = item.endpoint_id?.trim()
   const modelId = item.global_model_id?.trim()
@@ -187,7 +124,7 @@ async function clearSingleAffinity(item: UserAffinity) {
 
   const label = item.user_api_key_name || affinityKey
   const modelLabel = item.model_display_name || item.model_name || modelId
-  const confirmed = await showConfirm({
+  const confirmed = await confirmClear({
     get title() { return t('ui.confirmClear') },
     message: t('ui.clearCacheAffinityForValueOnModelValue', { value: label, value2: modelLabel }),
     get confirmText() { return t('ui.confirmClear') },
@@ -207,8 +144,7 @@ async function clearSingleAffinity(item: UserAffinity) {
       item.session_hash
     )
     showSuccess(t('ui.clearedSuccessfully'))
-    await fetchCacheStats()
-    await fetchAffinityList(tableKeyword.value.trim() || undefined)
+    await refreshData()
   } catch (error) {
     showError(t('ui.failedToClear'))
     log.error('清除单条缓存失败', error)
@@ -218,7 +154,7 @@ async function clearSingleAffinity(item: UserAffinity) {
 }
 
 async function clearAllCache() {
-  const firstConfirm = await showConfirm({
+  const firstConfirm = await confirmClear({
     get title() { return t('ui.dangerousAction') },
     get message() { return t('ui.thisClearsCacheAffinityForAllUsersContinue') },
     get confirmText() { return t('ui.continue') },
@@ -226,7 +162,7 @@ async function clearAllCache() {
   })
   if (!firstConfirm) return
 
-  const secondConfirm = await showConfirm({
+  const secondConfirm = await confirmClear({
     get title() { return t('ui.confirmAgain') },
     get message() { return t('ui.thisAffectsAllUsersPleaseConfirmAgain') },
     get confirmText() { return t('ui.confirmClear') },
@@ -238,8 +174,7 @@ async function clearAllCache() {
   try {
     await cacheApi.clearAllCache()
     showSuccess('已清除所有缓存')
-    await fetchCacheStats()
-    await fetchAffinityList(tableKeyword.value.trim() || undefined)
+    await refreshData()
   } catch (error) {
     showError(t('ui.failedToClear'))
     log.error('清除所有缓存失败', error)
@@ -248,99 +183,8 @@ async function clearAllCache() {
   }
 }
 
-// ==================== 工具方法 ====================
-
-function getRemainingTime(expireAt?: number): string {
-  return formatRemainingTime(expireAt, currentTime.value)
-}
-
-function handlePageChange() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-function recalculateNextExpireAt(now: number = currentTime.value) {
-  let nearestExpireAt: number | null = null
-
-  for (const item of affinityList.value) {
-    if (!item.expire_at || item.expire_at <= now) continue
-    if (nearestExpireAt === null || item.expire_at < nearestExpireAt) {
-      nearestExpireAt = item.expire_at
-    }
-  }
-
-  nextExpireAt.value = nearestExpireAt
-}
-
-function pruneExpiredAffinities(now: number, silent = false) {
-  const beforeCount = affinityList.value.length
-  const activeItems = affinityList.value.filter(
-    item => item.expire_at && item.expire_at > now
-  )
-
-  if (activeItems.length === beforeCount) {
-    recalculateNextExpireAt(now)
-    return
-  }
-
-  affinityList.value = activeItems
-  recalculateNextExpireAt(now)
-
-  if (!silent) {
-    showInfo(`${beforeCount - activeItems.length} 个缓存已自动过期移除`)
-  }
-}
-
-// ==================== 定时器管理 ====================
-
-function startCountdown() {
-  if (!isPageVisible.value) return
-  if (countdownTimer) clearInterval(countdownTimer)
-
-  countdownTimer = setInterval(() => {
-    currentTime.value = Math.floor(Date.now() / 1000)
-
-    if (nextExpireAt.value !== null && currentTime.value >= nextExpireAt.value) {
-      pruneExpiredAffinities(currentTime.value)
-    }
-  }, 1000)
-}
-
-function stopCountdown() {
-  if (countdownTimer) {
-    clearInterval(countdownTimer)
-    countdownTimer = null
-  }
-}
-
-function handleVisibilityChange() {
-  isPageVisible.value = !document.hidden
-  if (!isPageVisible.value) {
-    stopCountdown()
-    return
-  }
-  currentTime.value = Math.floor(Date.now() / 1000)
-  if (nextExpireAt.value !== null && currentTime.value >= nextExpireAt.value) {
-    pruneExpiredAffinities(currentTime.value)
-  }
-  startCountdown()
-}
-
-// ==================== 模型映射缓存方法 ====================
-
-async function fetchModelMappingStats() {
-  modelMappingLoading.value = true
-  try {
-    modelMappingStats.value = await modelMappingCacheApi.getStats()
-  } catch (error) {
-    showError('获取模型映射缓存统计失败')
-    log.error('获取模型映射缓存统计失败', error)
-  } finally {
-    modelMappingLoading.value = false
-  }
-}
-
 async function clearAllModelMappingCache() {
-  const confirmed = await showConfirm({
+  const confirmed = await confirmClear({
     get title() { return t('ui.confirmClear') },
     get message() { return t('ui.clearAllModelMappingCachesThisAffectsNameResolutionFor') },
     get confirmText() { return t('ui.confirmClear') },
@@ -353,7 +197,7 @@ async function clearAllModelMappingCache() {
   try {
     const result = await modelMappingCacheApi.clearAll()
     showSuccess(`已清除 ${result.deleted_count} 个缓存键`)
-    await fetchModelMappingStats()
+    await refreshInventory()
   } catch (error) {
     showError('清除模型映射缓存失败')
     log.error('清除模型映射缓存失败', error)
@@ -363,11 +207,12 @@ async function clearAllModelMappingCache() {
 }
 
 async function clearModelMappingByName(modelName: string) {
+  if (!canClear.value || isUnmounted) return
   clearingModelName.value = modelName
   try {
     await modelMappingCacheApi.clearByName(modelName)
     showSuccess(`已清除 ${modelName} 的映射缓存`)
-    await fetchModelMappingStats()
+    await refreshInventory()
   } catch (error) {
     showError('清除缓存失败')
     log.error('清除模型映射缓存失败', error)
@@ -377,7 +222,7 @@ async function clearModelMappingByName(modelName: string) {
 }
 
 async function clearProviderModelMapping(providerId: string, globalModelId: string, displayName?: string) {
-  const confirmed = await showConfirm({
+  const confirmed = await confirmClear({
     get title() { return t('ui.confirmClear') },
     message: `确定要清除 ${displayName || 'Provider 模型映射'} 的缓存吗？`,
     get confirmText() { return t('ui.confirmClear') },
@@ -389,7 +234,7 @@ async function clearProviderModelMapping(providerId: string, globalModelId: stri
   try {
     await modelMappingCacheApi.clearProviderModel(providerId, globalModelId)
     showSuccess('已清除 Provider 模型映射缓存')
-    await fetchModelMappingStats()
+    await refreshInventory()
   } catch (error) {
     showError('清除缓存失败')
     log.error('清除 Provider 模型映射缓存失败', error)
@@ -398,24 +243,13 @@ async function clearProviderModelMapping(providerId: string, globalModelId: stri
 
 // ==================== Redis 缓存分类管理方法 ====================
 
-async function fetchRedisCacheCategories() {
-  redisCacheLoading.value = true
-  try {
-    redisCacheData.value = await redisCacheApi.getCategories()
-  } catch (error) {
-    showError('获取 Redis 缓存分类失败')
-    log.error('获取 Redis 缓存分类失败', error)
-  } finally {
-    redisCacheLoading.value = false
-  }
-}
-
 async function clearRedisCategory(categoryKey: string, categoryName: string, count: number) {
+  if (!canClear.value) return
   if (count === 0) {
     showInfo(`${categoryName} 缓存为空，无需清理`)
     return
   }
-  const confirmed = await showConfirm({
+  const confirmed = await confirmClear({
     title: `清除 ${categoryName} 缓存`,
     message: `确定要清除 ${categoryName} 的所有缓存吗？共 ${count} 个键。`,
   })
@@ -425,7 +259,7 @@ async function clearRedisCategory(categoryKey: string, categoryName: string, cou
   try {
     const result = await redisCacheApi.clearCategory(categoryKey)
     showSuccess(`已清除 ${categoryName} 缓存（${result.deleted_count} 个键）`)
-    await fetchRedisCacheCategories()
+    await refreshData()
   } catch (error) {
     showError(`清除 ${categoryName} 缓存失败`)
     log.error('清除 Redis 缓存分类失败', error)
@@ -447,13 +281,7 @@ const redisCategoriesEmpty = computed(() => {
 // ==================== 刷新所有数据 ====================
 
 async function refreshData() {
-  await Promise.all([
-    fetchCacheStats(),
-    fetchCacheConfig(),
-    fetchAffinityList(),
-    fetchModelMappingStats(),
-    fetchRedisCacheCategories()
-  ])
+  await Promise.all([refreshAffinities(), refreshInventory()])
 }
 
 function requestAnalysisLoad() {
@@ -486,23 +314,7 @@ function setupAnalysisObserver() {
 
 // ==================== 生命周期 ====================
 
-watch(tableKeyword, (value) => {
-  if (skipNextKeywordWatch) {
-    skipNextKeywordWatch = false
-    return
-  }
-
-  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
-
-  const keyword = value.trim()
-  searchDebounceTimer = setTimeout(() => {
-    fetchAffinityList(keyword || undefined)
-    searchDebounceTimer = null
-  }, 600)
-})
-
 onMounted(() => {
-  document.addEventListener('visibilitychange', handleVisibilityChange)
   const initialLoad = refreshData()
   initialDataPromise = initialLoad
   void initialLoad.finally(() => {
@@ -510,7 +322,6 @@ onMounted(() => {
       initialDataPromise = null
     }
   })
-  startCountdown()
   void nextTick().then(() => {
     if (!isUnmounted) setupAnalysisObserver()
   })
@@ -518,11 +329,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   isUnmounted = true
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
   stopAnalysisObserver?.()
   stopAnalysisObserver = null
-  stopCountdown()
 })
 
 </script>
@@ -594,15 +402,10 @@ onBeforeUnmount(() => {
           </Badge>
         </div>
         <div class="text-2xl font-bold mt-1">
-          <template v-if="config?.dynamic_reservation?.enabled">
-            {{ (config.dynamic_reservation.config.stable_min_reservation * 100).toFixed(0) }}-{{ (config.dynamic_reservation.config.stable_max_reservation * 100).toFixed(0) }}%
-          </template>
-          <template v-else>
-            {{ config ? (config.cache_reservation_ratio * 100).toFixed(0) : '30' }}%
-          </template>
+          {{ reservation.range }}
         </div>
         <div class="text-xs text-muted-foreground mt-1">
-          {{ t('ui.current') }} {{ stats ? (stats.cache_reservation_ratio * 100).toFixed(0) : '-' }}%
+          {{ t(reservation.label) }} {{ reservation.value }}
         </div>
       </Card>
     </div>
@@ -627,13 +430,15 @@ onBeforeUnmount(() => {
                 v-if="tableKeyword"
                 type="button"
                 class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
-                @click="resetAffinitySearch"
+                :aria-label="t('ui.clearFilters')"
+                @click="tableKeyword = ''"
               >
                 <X class="h-3.5 w-3.5" />
               </button>
             </div>
             <div class="hidden sm:block h-4 w-px bg-border" />
             <Button
+              v-if="canClear"
               variant="ghost"
               size="icon"
               class="h-8 w-8 text-muted-foreground/70 hover:text-destructive"
@@ -644,7 +449,7 @@ onBeforeUnmount(() => {
               <Eraser class="h-4 w-4" />
             </Button>
             <RefreshButton
-              :loading="loading || listLoading"
+              :loading="listLoading || inventoryLoading"
               @click="refreshData"
             />
           </div>
@@ -678,14 +483,17 @@ onBeforeUnmount(() => {
             <TableHead class="w-14 text-center">
               {{ t('ui.count') }}
             </TableHead>
-            <TableHead class="w-12 text-right">
+            <TableHead
+              v-if="canClear"
+              class="w-12 text-right"
+            >
               {{ t('ui.actionsed31fbb') }}
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody v-if="!listLoading && affinityList.length">
           <TableRow
-            v-for="item in paginatedAffinityList"
+            v-for="item in affinityList"
             :key="`${item.affinity_key}-${item.endpoint_id}-${item.key_id}-${item.global_model_id || item.model_name || 'unknown'}-${item.api_format || 'unknown'}-${item.client_family || 'unknown'}-${item.session_hash || 'legacy'}`"
           >
             <TableCell>
@@ -772,7 +580,10 @@ onBeforeUnmount(() => {
                 :title="item.request_count_known === false ? t('ui.exactCountsAreUnavailableForThisCacheSource') : undefined"
               >{{ formatAffinityRequestCount(item) }}</span>
             </TableCell>
-            <TableCell class="text-right">
+            <TableCell
+              v-if="canClear"
+              class="text-right"
+            >
               <Button
                 size="icon"
                 variant="ghost"
@@ -789,10 +600,10 @@ onBeforeUnmount(() => {
         <TableBody v-else>
           <TableRow>
             <TableCell
-              colspan="9"
+              :colspan="canClear ? 9 : 8"
               class="text-center py-6 text-sm text-muted-foreground"
             >
-              {{ listLoading ? t('common.loading') : t('ui.noCacheRecords') }}
+              {{ listLoading ? t('common.loading') : (failed ? t('ui.failedToLoadCacheList') : t('ui.noCacheRecords')) }}
             </TableCell>
           </TableRow>
         </TableBody>
@@ -804,7 +615,7 @@ onBeforeUnmount(() => {
         class="xl:hidden divide-y divide-border/40"
       >
         <div
-          v-for="item in paginatedAffinityList"
+          v-for="item in affinityList"
           :key="`m-${item.affinity_key}-${item.endpoint_id}-${item.key_id}-${item.global_model_id || item.model_name || 'unknown'}-${item.api_format || 'unknown'}-${item.client_family || 'unknown'}-${item.session_hash || 'legacy'}`"
           class="p-4 space-y-2"
         >
@@ -825,6 +636,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <Button
+              v-if="canClear"
               size="icon"
               variant="ghost"
               class="h-7 w-7 text-muted-foreground/70 hover:text-destructive shrink-0"
@@ -856,17 +668,17 @@ onBeforeUnmount(() => {
         v-else-if="!listLoading && affinityList.length === 0"
         class="xl:hidden text-center py-6 text-sm text-muted-foreground"
       >
-        {{ t('ui.noCacheRecords') }}
+        {{ (failed ? t('ui.failedToLoadCacheList') : t('ui.noCacheRecords')) }}
       </div>
 
       <Pagination
-        v-if="affinityList.length > 0"
+        v-if="total > 0"
         :current="currentPage"
-        :total="affinityList.length"
+        :total="total"
         :page-size="pageSize"
-        cache-key="cache-monitoring-page-size"
-        @update:current="currentPage = $event; handlePageChange()"
-        @update:page-size="pageSize = $event"
+        :cache-key="affinityPageSizeKey"
+        @update:current="changePage"
+        @update:page-size="changeSize"
       />
     </Card>
 
@@ -882,6 +694,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <Button
+              v-if="canClear"
               variant="ghost"
               size="icon"
               class="h-8 w-8 text-muted-foreground/70 hover:text-destructive"
@@ -892,8 +705,8 @@ onBeforeUnmount(() => {
               <Eraser class="h-4 w-4" />
             </Button>
             <RefreshButton
-              :loading="modelMappingLoading"
-              @click="fetchModelMappingStats"
+              :loading="inventoryLoading"
+              @click="refreshInventory"
             />
           </div>
         </div>
@@ -919,7 +732,10 @@ onBeforeUnmount(() => {
             <TableHead class="w-[10%] text-center">
               {{ t('ui.remainingd6822b0') }}
             </TableHead>
-            <TableHead class="w-[5%] text-right">
+            <TableHead
+              v-if="canClear"
+              class="w-[5%] text-right"
+            >
               {{ t('ui.actionsed31fbb') }}
             </TableHead>
           </TableRow>
@@ -981,7 +797,10 @@ onBeforeUnmount(() => {
             <TableCell class="text-center">
               <span class="text-xs text-muted-foreground">{{ formatTTL(mapping.ttl) }}</span>
             </TableCell>
-            <TableCell class="text-right">
+            <TableCell
+              v-if="canClear"
+              class="text-right"
+            >
               <Button
                 size="icon"
                 variant="ghost"
@@ -1010,6 +829,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-medium truncate">{{ mapping.global_model_display_name || mapping.global_model_name || '-' }}</span>
             <Button
+              v-if="canClear"
               size="icon"
               variant="ghost"
               class="h-6 w-6 text-muted-foreground/50 hover:text-destructive shrink-0"
@@ -1052,11 +872,20 @@ onBeforeUnmount(() => {
             v-for="entry in modelMappingStats.unmapped"
             :key="entry.mapping_name"
             :variant="getUnmappedStatusBadge(entry.status).variant"
-            class="text-xs font-mono cursor-pointer"
-            :title="t('ui.valueClickToClear', { value: getUnmappedStatusBadge(entry.status).text })"
-            @click="clearModelMappingByName(entry.mapping_name)"
+            class="text-xs font-mono"
+            :title="getUnmappedStatusBadge(entry.status).text"
           >
-            {{ entry.mapping_name }}
+            <button
+              v-if="canClear"
+              type="button"
+              :title="t('ui.valueClickToClear', { value: getUnmappedStatusBadge(entry.status).text })"
+              @click="clearModelMappingByName(entry.mapping_name)"
+            >
+              {{ entry.mapping_name }}
+            </button>
+            <template v-else>
+              {{ entry.mapping_name }}
+            </template>
           </Badge>
         </div>
       </div>
@@ -1089,7 +918,10 @@ onBeforeUnmount(() => {
               <TableHead class="w-[10%] text-center">
                 {{ t('ui.count') }}
               </TableHead>
-              <TableHead class="w-[7%] text-right">
+              <TableHead
+                v-if="canClear"
+                class="w-[7%] text-right"
+              >
                 {{ t('ui.actionsed31fbb') }}
               </TableHead>
             </TableRow>
@@ -1126,7 +958,10 @@ onBeforeUnmount(() => {
                 <TableCell class="text-center">
                   <span class="text-sm">{{ mapping.hit_count || 0 }}</span>
                 </TableCell>
-                <TableCell class="text-right">
+                <TableCell
+                  v-if="canClear"
+                  class="text-right"
+                >
                   <Button
                     size="icon"
                     variant="ghost"
@@ -1163,6 +998,7 @@ onBeforeUnmount(() => {
                   <span class="text-xs text-muted-foreground">{{ formatTTL(mapping.ttl) }}</span>
                   <span class="text-xs">{{ mapping.hit_count || 0 }}{{ t('ui.times') }}</span>
                   <Button
+                    v-if="canClear"
                     size="icon"
                     variant="ghost"
                     class="h-6 w-6 text-muted-foreground/70 hover:text-destructive"
@@ -1201,7 +1037,7 @@ onBeforeUnmount(() => {
 
       <!-- 加载中 -->
       <div
-        v-else-if="modelMappingLoading"
+        v-else-if="inventoryLoading"
         class="px-6 py-8 text-center text-sm text-muted-foreground"
       >
         {{ t('common.loading') }}
@@ -1226,10 +1062,10 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex items-center gap-2">
             <RefreshButton
-              :loading="redisCacheLoading"
+              :loading="inventoryLoading"
               size="sm"
               :title="t('ui.refreshCacheCategories')"
-              @click="fetchRedisCacheCategories"
+              @click="refreshInventory"
             />
           </div>
         </div>
@@ -1259,6 +1095,7 @@ onBeforeUnmount(() => {
               </p>
             </div>
             <Button
+              v-if="canClear"
               variant="ghost"
               size="sm"
               class="shrink-0 ml-3 text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -1303,7 +1140,7 @@ onBeforeUnmount(() => {
 
       <!-- 加载中 -->
       <div
-        v-else-if="redisCacheLoading"
+        v-else-if="inventoryLoading"
         class="px-6 py-8 text-center text-sm text-muted-foreground"
       >
         {{ t('ui.scanningRedisCache') }}

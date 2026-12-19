@@ -132,6 +132,33 @@ afterEach(() => {
 })
 
 describe('WalletCenter recharge synchronization', () => {
+  it('retries with the same order key and does not reopen a credited payment', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(window)
+    walletApiMock.listRechargeOptions.mockResolvedValue({
+      items: [{ payment_method: 'epay', payment_provider: 'epay', display_name: 'Local' }],
+    })
+    walletApiMock.listRechargeOrders.mockResolvedValue(orderResponse([paymentOrder('credited')], 12))
+    walletApiMock.createRechargeOrder.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValue({
+      order: paymentOrder('credited'),
+      reused_idempotent_order: true,
+      payment_instructions: { payment_url: 'https://merchant.example.test/checkout' },
+    })
+    const { root } = await mountWallet()
+    const submit = Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === '创建充值订单')!
+    submit.click()
+    await flushPromises()
+    submit.click()
+    submit.click()
+    await flushPromises()
+    const calls = walletApiMock.createRechargeOrder.mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[0][0].idempotency_key).toBeTruthy()
+    expect(calls[1][0].idempotency_key).toBe(calls[0][0].idempotency_key)
+    expect(toastMock.info).toHaveBeenCalledWith('已找到原充值订单，未重复创建')
+    expect(toastMock.success).not.toHaveBeenCalledWith('充值订单创建成功')
+    expect(open).not.toHaveBeenCalled()
+  })
+
   it('waits for server credit after Stripe submission and refreshes the credited balance and flow', async () => {
     const { root } = await mountWallet()
     root.querySelector<HTMLButtonElement>('[data-stripe-success]')!.click()
@@ -187,7 +214,43 @@ describe('WalletCenter recharge synchronization', () => {
     expect(walletApiMock.getFlow).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps tracking a pending recharge after the user changes the order page', async () => {
+  it('tracks off-page credit in one request and keeps the visible page separate', async () => {
+    walletApiMock.listRechargeOrders.mockResolvedValueOnce(orderResponse([
+      paymentOrder(), paymentOrder('paid', { id: 'order-2' }),
+    ]))
+    const { root } = await mountWallet()
+    walletApiMock.listRechargeOrders.mockResolvedValue({
+      ...orderResponse([], 2, 20),
+      tracked_statuses: { 'order-1': 'credited', 'order-2': 'failed' },
+    })
+    walletApiMock.getBalance.mockResolvedValue(walletBalance(12))
+    root.querySelectorAll<HTMLButtonElement>('[data-next-page]')[1]!.click()
+    await flushPromises()
+    expect(walletApiMock.listRechargeOrders).toHaveBeenLastCalledWith({
+      limit: 20, offset: 20, track_ids: 'order-1,order-2',
+    })
+    expect(walletApiMock.getRechargeOrder).not.toHaveBeenCalled()
+    expect(root.textContent).not.toContain('RECHARGE-1')
+    expect(root.textContent).toContain('$12.00')
+    expect(toastMock.success).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(walletApiMock.listRechargeOrders).toHaveBeenCalledTimes(2)
+  })
+
+  it('rotates large sets and stops polling orders absent from the owner snapshot', async () => {
+    const initial = Array.from({ length: 34 }, (_, i) => paymentOrder('paid', { id: `id-${i}` }))
+    walletApiMock.listRechargeOrders.mockResolvedValueOnce(orderResponse(initial))
+    await mountWallet()
+    walletApiMock.listRechargeOrders.mockResolvedValue({ ...orderResponse([]), tracked_statuses: {} })
+    await vi.advanceTimersByTimeAsync(20_000)
+    const calls = walletApiMock.listRechargeOrders.mock.calls
+    expect(calls).toHaveLength(3)
+    expect(calls[1][0].track_ids.split(',')).toHaveLength(32)
+    expect(calls[2][0].track_ids).toBe('id-32,id-33')
+    expect(walletApiMock.getRechargeOrder).not.toHaveBeenCalled()
+  })
+
+  it('uses the detail fallback for an older gateway after the user changes pages', async () => {
     const { root } = await mountWallet()
     walletApiMock.listRechargeOrders.mockResolvedValue(orderResponse([], 2, 20))
     walletApiMock.getRechargeOrder.mockResolvedValue({ order: paymentOrder('credited') })

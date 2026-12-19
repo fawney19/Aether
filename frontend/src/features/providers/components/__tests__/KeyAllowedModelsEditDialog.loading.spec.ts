@@ -109,7 +109,7 @@ describe('KeyAllowedModelsEditDialog loading', () => {
     await settle()
 
     expect(endpointMocks.getProviderModels).toHaveBeenCalledOnce()
-    expect(endpointMocks.getProviderModels).toHaveBeenCalledWith('provider-1', { limit: 1000 })
+    expect(endpointMocks.getProviderModels).toHaveBeenCalledWith('provider-1')
     expect(root.textContent).toContain('提供商模型')
     expect(root.textContent).toContain('已选 1 个')
     expect(root.querySelector('.bg-primary.border-primary')).toBeTruthy()

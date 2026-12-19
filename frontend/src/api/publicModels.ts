@@ -2,7 +2,6 @@
  * Public Models API - 普通用户可访问的模型列表
  */
 
-import client from '@/api/client'
 import type { TieredPricingConfig } from '@/api/endpoints/types'
 
 export interface PublicGlobalModel {
@@ -25,17 +24,4 @@ export interface PublicGlobalModel {
 export interface PublicGlobalModelListResponse {
   models: PublicGlobalModel[]
   total: number
-}
-
-/**
- * 获取公开的 GlobalModel 列表（普通用户可访问）
- */
-export async function getPublicGlobalModels(params?: {
-  skip?: number
-  limit?: number
-  is_active?: boolean
-  search?: string
-}): Promise<PublicGlobalModelListResponse> {
-  const response = await client.get<PublicGlobalModelListResponse>('/api/public/global-models', { params })
-  return response.data
 }

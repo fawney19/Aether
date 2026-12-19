@@ -57,6 +57,9 @@ onClickOutside(header, () => { menu.value = false })
       >
         {{ t('site.home.features') }}
       </button>
+      <RouterLink to="/guide">
+        {{ t('site.home.guide') }}
+      </RouterLink>
       <a
         href="https://github.com/fawney19/Aether"
         target="_blank"

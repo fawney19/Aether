@@ -27,7 +27,7 @@ export function Reorder({ entry, m }: { entry: ProviderEntry; m: DirectoryModel 
       type="button"
       className="ranking-grip"
       disabled={loading || !canChange}
-      aria-label={tr('调整优先级', 'Reorder') + ' · ' + name}
+      aria-label={`${tr('调整优先级', 'Reorder')} · ${name}`}
       aria-keyshortcuts="ArrowUp ArrowDown"
       title={tr('拖动或用方向键排序', 'Drag or use the arrow keys to reorder')}
     >
@@ -42,7 +42,7 @@ export function Rank({ entry, m }: { entry: ProviderEntry; m: DirectoryModel }) 
   const [invalid, warn] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
   const disabled = !canOperateAdmin || !m.canChange || m.loading
-  const name = tr('组内优先级', 'Group priority') + ' · ' + entry.provider.name
+  const name = `${tr('组内优先级', 'Group priority')} · ${entry.provider.name}`
   useEffect(() => {
     edit(false)
     warn(false)

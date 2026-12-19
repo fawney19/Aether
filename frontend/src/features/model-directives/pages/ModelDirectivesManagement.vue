@@ -18,7 +18,7 @@
           <Button
             variant="outline"
             :disabled="loading || saving || moduleSaving"
-            @click="loadConfig"
+            @click="loadConfig()"
           >
             <RefreshCw
               class="w-4 h-4 mr-2"
@@ -75,12 +75,12 @@ const saving = ref(false)
 const moduleSaving = ref(false)
 const moduleEnabled = ref(false)
 
-async function loadConfig() {
+async function loadConfig(reuseRecent = false) {
   loading.value = true
   try {
     const [configResult, modulesResult] = await Promise.allSettled([
       adminApi.getSystemConfig('model_directives'),
-      moduleStore.fetchModules(),
+      moduleStore.fetchModules({ reuseRecent }),
     ])
     if (modulesResult.status === 'fulfilled') {
       moduleEnabled.value = modulesResult.value.model_directives?.enabled === true
@@ -132,8 +132,6 @@ async function setModuleEnabled(value: boolean) {
   }
 }
 
-onMounted(() => {
-  loadConfig()
-})
+onMounted(() => loadConfig(true))
 
 </script>

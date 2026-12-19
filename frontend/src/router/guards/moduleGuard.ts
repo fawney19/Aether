@@ -2,38 +2,24 @@ import type { RouteLocationNormalized } from 'vue-router'
 import type { useModuleStore } from '@/stores/modules'
 import { log } from '@/utils/logger'
 
-/**
- * 检查非管理端路由的模块激活状态。
- * @returns 重定向路径，或 null 表示通过
- */
+// Administrators can configure an installed module before enabling it.
+// Personal routes require the module to be active.
 export async function checkModuleAccess(
   to: RouteLocationNormalized,
-  moduleStore: ReturnType<typeof useModuleStore>
+  moduleStore: ReturnType<typeof useModuleStore>,
+  scope: 'user' | 'admin' = 'user'
 ): Promise<string | null> {
-  // 检查路由链中是否有模块要求
-  const moduleName = to.matched.find(record => record.meta.module)?.meta.module as
-    | string
-    | undefined
-  if (!moduleName) {
-    return null
-  }
+  const moduleName = to.matched.find(record => record.meta.module)?.meta.module
+  if (typeof moduleName !== 'string' || !moduleName) return null
 
-  // 确保模块状态已加载
-  if (!moduleStore.userLoaded) {
-    try {
-      await moduleStore.fetchUserModules()
-    } catch (error) {
-      // fail-close: 获取模块状态失败时拒绝访问
-      log.warn('Failed to fetch modules status, denying access', { error })
-      return '/dashboard'
-    }
+  try {
+    await moduleStore.ensureModules(scope)
+    const allowed = scope === 'admin'
+      ? moduleStore.isAvailable(moduleName)
+      : moduleStore.isUserActive(moduleName)
+    if (allowed) return null
+  } catch (error) {
+    log.warn('Failed to read module status', { moduleName, scope, error })
   }
-
-  // 用户侧需要检查模块是否激活（active），而不仅仅是可用（available）
-  if (!moduleStore.isUserActive(moduleName)) {
-    log.warn(`Module ${moduleName} is not active, redirecting to user dashboard`)
-    return '/dashboard'
-  }
-
-  return null
+  return scope === 'admin' ? '/admin/dashboard' : '/dashboard'
 }

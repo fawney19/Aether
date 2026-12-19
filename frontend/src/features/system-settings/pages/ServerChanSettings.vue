@@ -124,7 +124,7 @@ import { RouterLink } from 'vue-router'
 import { Button, Input, Label, Switch, Textarea } from '@/components/ui'
 import { PageHeader, PageContainer, CardSection } from '@/components/layout'
 import { adminApi } from '@/api/admin'
-import { modulesApi } from '@/api/modules'
+import { useModuleStore } from '@/stores/modules'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
@@ -136,6 +136,7 @@ const CONFIG_KEYS = {
   template: 'module.server_chan_push.template',
 } as const
 
+const moduleStore = useModuleStore()
 const { success, error } = useToast()
 
 const saving = ref(false)
@@ -154,15 +155,15 @@ onMounted(() => {
 
 async function loadConfig() {
   try {
-    const [moduleStatus, configs] = await Promise.all([
-      modulesApi.getStatus('server_chan_push'),
+    const [statuses, configs] = await Promise.all([
+      moduleStore.fetchModules({ reuseRecent: true }),
       adminApi.getAllSystemConfigs({ cacheTtlMs: 30_000 }),
     ])
     const configsByKey = new Map(configs.map(config => [config.key, config]))
     const sendKey = configsByKey.get(CONFIG_KEYS.send_key)
     const template = configsByKey.get(CONFIG_KEYS.template)
 
-    enabled.value = moduleStatus.enabled === true
+    enabled.value = statuses.server_chan_push.enabled === true
     sendKeyIsSet.value = sendKey?.is_set === true
     sendKeyInput.value = ''
     templateInput.value = typeof template?.value === 'string' ? template.value : ''
@@ -190,7 +191,7 @@ async function saveConfig() {
     if (!canEnable.value) {
       enabled.value = false
     }
-    await modulesApi.setEnabled('server_chan_push', enabled.value)
+    await moduleStore.setEnabled('server_chan_push', enabled.value)
     success(t('ui.serverChanSettingsSaved'))
   } catch (err) {
     error(parseApiError(err, t('ui.failedToSaveServerChanSettings')))

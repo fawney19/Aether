@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { postMock, setTokenMock } = vi.hoisted(() => ({
+const { postMock, loginMock } = vi.hoisted(() => ({
   postMock: vi.fn(),
-  setTokenMock: vi.fn(),
+  loginMock: vi.fn(),
 }))
 
 vi.mock('@/api/client', () => ({
   default: {
     post: postMock,
-    setToken: setTokenMock,
+    login: loginMock,
   },
 }))
 
@@ -17,7 +17,7 @@ import { authApi } from '@/api/auth'
 describe('authApi turnstile payloads', () => {
   beforeEach(() => {
     postMock.mockReset()
-    setTokenMock.mockReset()
+    loginMock.mockReset()
     postMock.mockResolvedValue({ data: {} })
   })
 
@@ -61,20 +61,12 @@ describe('authApi turnstile payloads', () => {
     })
   })
 
-  it('refreshes auth token without a request body', async () => {
-    postMock.mockResolvedValue({ data: { access_token: 'new-access-token' } })
+  it('delegates the login to the session client without changing the payload', async () => {
+    loginMock.mockResolvedValue({ access_token: 'login-access-token' })
 
-    await authApi.refreshToken()
+    const result = await authApi.login({ email: 'alice@example.com', password: 'secret123' })
 
-    expect(postMock).toHaveBeenCalledWith('/api/auth/refresh')
-    expect(setTokenMock).toHaveBeenCalledWith('new-access-token')
-  })
-
-  it('publishes login session availability without changing the token payload', async () => {
-    postMock.mockResolvedValue({ data: { access_token: 'login-access-token' } })
-
-    await authApi.login({ email: 'alice@example.com', password: 'secret123' })
-
-    expect(setTokenMock).toHaveBeenCalledWith('login-access-token', true)
+    expect(loginMock).toHaveBeenCalledWith({ email: 'alice@example.com', password: 'secret123' })
+    expect(result.access_token).toBe('login-access-token')
   })
 })

@@ -615,16 +615,15 @@ const props = withDefaults(defineProps<{
   readOnly?: boolean
 }>(), { providerRevision: 0 })
 
-function openDefault() { openGroup(defaultGroupId.value) }
-function openSettings() {
-  if (draft.value?.id && !props.readOnly && !busy.value) settingsOpen.value = true
-}
-
 const emit = defineEmits<{
   'inspect-provider': [providerId: string]
   saved: []
   'context-change': [context: { groupId: string | null; groupName: string; config: RoutingGroupConfig | null; busy: boolean; activePolicy: SchedulingSelection | null; providerModelIds: string[] | undefined; priorityMode: RoutingPriorityMode; schedulingMode: RoutingSchedulingMode }]
 }>()
+function openDefault() { openGroup(defaultGroupId.value) }
+function openSettings() {
+  if (draft.value?.id && !props.readOnly && !busy.value) settingsOpen.value = true
+}
 
 const { t } = useI18n()
 
@@ -985,7 +984,7 @@ async function loadGlobalModels(options: { cacheTtlMs?: number } = {}): Promise<
   loadingGlobalModels.value = true
   globalModelsError.value = null
   try {
-    const response = await getGlobalModels({ limit: 1000, is_active: true }, { cacheTtlMs: options.cacheTtlMs ?? 0 })
+    const response = await getGlobalModels({ is_active: true }, { all: true, cacheTtlMs: options.cacheTtlMs ?? 0 })
     globalModels.value = response.models ?? []
   } catch (err) {
     globalModels.value = []

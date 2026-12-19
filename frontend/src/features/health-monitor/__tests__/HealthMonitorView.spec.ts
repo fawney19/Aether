@@ -34,13 +34,13 @@ function summary() { return { meta, data: { status: 'healthy', object_count: 40,
 function page(name = 'Chat API') { return { meta, data: { items: [object(name)], total: 40, limit: 25, offset: 0 } } }
 const mounted: Array<{ app: App; root: HTMLElement }> = []
 async function flush() { for (let i = 0; i < 8; i++) { await Promise.resolve(); await nextTick() } }
-async function mountView(admin = false, publicPage = !admin): Promise<{ root: HTMLElement; router: Router }> {
+async function mountView(admin = false, publicPage = !admin, canPublish = admin): Promise<{ root: HTMLElement; router: Router }> {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: defineComponent({ setup: () => () => h('div') }) }] })
   await router.push(admin ? '/admin/health' : '/status')
   await router.isReady()
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const app = createApp(HealthMonitorView, { isAdmin: admin, publicPage })
+  const app = createApp(HealthMonitorView, { isAdmin: admin, publicPage, canPublish })
   app.use(router).mount(root)
   mounted.push({ app, root })
   await flush()
@@ -60,9 +60,70 @@ beforeEach(() => {
   api.getPublicHealthObject.mockResolvedValue({ meta, data: object() })
   api.getHealthPublication.mockResolvedValue({ enabled: false, objects: [] })
 })
-afterEach(() => { for (const { app, root } of mounted.splice(0)) { app.unmount(); root.remove() } })
+afterEach(() => {
+  for (const { app, root } of mounted.splice(0)) { app.unmount(); root.remove() }
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 describe('independent health monitor', () => {
+  it.each([
+    [false, true, 'getPublicHealthObjects'],
+    [false, false, 'getUserHealthObjects'],
+    [true, false, 'getAdminHealthObjects'],
+  ] as const)('renders one response for each audience using %s / %s / %s', async (admin, published, read) => {
+    api[read].mockResolvedValueOnce({
+      meta, data: { ...page().data, summary: summary().data },
+    })
+    const { root } = await mountView(admin, published)
+    expect(root.textContent).toContain('Chat API')
+    expect(root.textContent).toContain('40 个对象')
+    expect(api[read]).toHaveBeenCalledWith(
+      expect.objectContaining({ include_summary: true, limit: 25 }),
+      expect.any(AbortSignal),
+    )
+    expect(api[read]).toHaveBeenCalledOnce()
+    expect(api.getPublicHealthSummaryV2).not.toHaveBeenCalled()
+    expect(api.getUserHealthSummary).not.toHaveBeenCalled()
+    expect(api.getAdminHealthSummary).not.toHaveBeenCalled()
+  })
+
+  it('detects strict legacy gateways once and then uses their original pair of calls', async () => {
+    api.getPublicHealthObjects.mockRejectedValueOnce({
+      response: { status: 400, data: { detail: 'Unsupported health query parameter' } },
+    })
+    const { root } = await mountView()
+    expect(root.textContent).toContain('Chat API')
+    expect(api.getPublicHealthObjects).toHaveBeenCalledTimes(2)
+    expect(api.getPublicHealthObjects.mock.calls[1][0]).not.toHaveProperty('include_summary')
+    root.querySelector<HTMLButtonElement>('[aria-label="刷新健康数据"]')!.click()
+    await flush()
+    expect(api.getPublicHealthObjects).toHaveBeenCalledTimes(3)
+    expect(api.getPublicHealthObjects.mock.calls[2][0]).not.toHaveProperty('include_summary')
+    expect(api.getPublicHealthSummaryV2).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([400, 403, 404, 503])('does not retry an unavailable or rejected status read (%i)', async status => {
+    api.getPublicHealthObjects.mockRejectedValueOnce({ response: { status } })
+    await mountView()
+    expect(api.getPublicHealthObjects).toHaveBeenCalledOnce()
+    expect(api.getPublicHealthSummaryV2).not.toHaveBeenCalled()
+  })
+
+  it('pauses periodic reads while hidden and resumes once when overdue', async () => {
+    vi.useFakeTimers()
+    const visibility = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    await mountView()
+    visibility.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(api.getPublicHealthObjects).toHaveBeenCalledOnce()
+    visibility.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(api.getPublicHealthObjects).toHaveBeenCalledTimes(2)
+  })
+
   it('localizes status labels inside timeline tooltips and fallback errors', async () => {
     const previousLocale = getI18nLocale()
     try {
@@ -111,6 +172,24 @@ describe('independent health monitor', () => {
     expect(api.getPublicHealthSummaryV2).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'model' }), expect.any(AbortSignal))
   })
 
+  it('clears the stale public snapshot and closes details after publication is revoked', async () => {
+    const { root, router } = await mountView()
+    await router.push('/status?object=chat')
+    await flush()
+    expect(root.textContent).toContain('Chat API')
+    const closed = new Promise<void>(resolve => {
+      const stop = router.afterEach(() => { stop(); resolve() })
+    })
+    api.getPublicHealthObjects.mockRejectedValueOnce({ response: { status: 404 } })
+    root.querySelector<HTMLButtonElement>('[aria-label="刷新健康数据"]')!.click()
+    await closed
+    await flush()
+    expect(root.textContent).not.toContain('Chat API')
+    expect(root.textContent).not.toContain('40 个对象')
+    expect(root.textContent).toContain('公开状态页尚未启用')
+    expect(router.currentRoute.value.query.object).toBeUndefined()
+  })
+
   it('retains previous data when a manual refresh fails', async () => {
     const { root } = await mountView()
     api.getPublicHealthSummaryV2.mockRejectedValueOnce(new Error('network unavailable'))
@@ -130,6 +209,32 @@ describe('independent health monitor', () => {
     await flush()
     expect(root.textContent).toContain('Chat API')
     expect(root.textContent).not.toContain('Obsolete data')
+  })
+
+  it('keeps admin metrics accessible to read-only staff without publication controls', async () => {
+    const { root } = await mountView(true, false, false)
+    expect(api.getAdminHealthObjects).toHaveBeenCalledOnce()
+    expect(button(root, '状态页发布')).toBeUndefined()
+    expect(api.getHealthPublication).not.toHaveBeenCalled()
+  })
+
+  it('saves publication settings only after an explicit action and reloads them on reopen', async () => {
+    const { root } = await mountView(true)
+    expect(api.getHealthPublication).not.toHaveBeenCalled()
+    button(root, '状态页发布').click()
+    await flush()
+    root.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click()
+    await flush()
+    expect(api.saveHealthPublication).not.toHaveBeenCalled()
+    button(root, '保存').click()
+    await flush()
+    expect(api.saveHealthPublication).toHaveBeenCalledWith({ enabled: true, objects: [] })
+    expect(button(root, '保存')).toBeUndefined()
+    api.getHealthPublication.mockRejectedValueOnce(new Error('offline'))
+    button(root, '状态页发布').click()
+    await flush()
+    expect(root.textContent).toContain('状态页发布配置暂时不可用')
+    expect(button(root, '保存')).toBeUndefined()
   })
 
   it('shows publication save failures without dismissing the editor', async () => {

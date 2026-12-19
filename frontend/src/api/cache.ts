@@ -7,7 +7,7 @@ import { cachedRequest, buildCacheKey } from '@/utils/cache'
 
 export interface CacheStats {
   scheduler: string
-  cache_reservation_ratio: number
+  cache_reservation_ratio?: number
   affinity_stats: {
     storage_type: string
     total_affinities: number
@@ -31,8 +31,8 @@ export interface DynamicReservationConfig {
   stable_max_reservation: number
   low_load_threshold: number
   high_load_threshold: number
-  success_count_for_full_confidence: number
-  cooldown_hours_for_full_confidence: number
+  success_count_for_full_confidence?: number
+  cooldown_hours_for_full_confidence?: number
 }
 
 export interface CacheConfig {
@@ -78,26 +78,39 @@ export interface UserAffinity {
   request_count_known?: boolean
 }
 
+export interface AffinityPageOptions {
+  limit: number
+  offset: number
+  includeSummary?: boolean
+  signal?: AbortSignal
+}
+
 export interface AffinityListResponse {
+  stats?: CacheStats
+  config?: CacheConfig
   items: UserAffinity[]
   total: number
   matched_user_id?: string | null
+}
+
+interface AffinityDeletion {
+  deleted_affinities: number
 }
 
 export const cacheApi = {
   /**
    * 获取缓存统计信息
    */
-  async getStats(): Promise<CacheStats> {
-    const response = await api.get<{ data: CacheStats }>('/api/admin/monitoring/cache/stats')
+  async getStats(signal?: AbortSignal): Promise<CacheStats> {
+    const response = await api.get<{ data: CacheStats }>('/api/admin/monitoring/cache/stats', { signal })
     return response.data.data
   },
 
   /**
    * 获取缓存配置
    */
-  async getConfig(): Promise<CacheConfig> {
-    const response = await api.get<{ data: CacheConfig }>('/api/admin/monitoring/cache/config')
+  async getConfig(signal?: AbortSignal): Promise<CacheConfig> {
+    const response = await api.get<{ data: CacheConfig }>('/api/admin/monitoring/cache/config', { signal })
     return response.data.data
   },
 
@@ -107,7 +120,7 @@ export const cacheApi = {
    * @param userIdentifier 用户标识符，支持：用户名、邮箱、User UUID、API Key ID
    */
   async getUserAffinity(userIdentifier: string): Promise<UserAffinity[] | null> {
-    const response = await api.get<{ status: string; affinities: UserAffinity[] }>(`/api/admin/monitoring/cache/affinity/${userIdentifier}`)
+    const response = await api.get<{ status: string; affinities: UserAffinity[] }>(`/api/admin/monitoring/cache/affinity/${encodeURIComponent(userIdentifier)}`)
     if (response.data.status === 'not_found') {
       return null
     }
@@ -120,7 +133,7 @@ export const cacheApi = {
    * @param userIdentifier 用户标识符，支持：用户名、邮箱、User UUID、API Key ID
    */
   async clearUserCache(userIdentifier: string): Promise<void> {
-    await api.delete(`/api/admin/monitoring/cache/users/${userIdentifier}`)
+    await api.delete(`/api/admin/monitoring/cache/users/${encodeURIComponent(userIdentifier)}`)
   },
 
   /**
@@ -139,7 +152,7 @@ export const cacheApi = {
     clientFamily?: string | null,
     sessionHash?: string | null
   ): Promise<void> {
-    await api.delete(`/api/admin/monitoring/cache/affinity/${affinityKey}/${endpointId}/${modelId}/${apiFormat}`, {
+    await api.delete(`/api/admin/monitoring/cache/affinity/${encodeURIComponent(affinityKey)}/${encodeURIComponent(endpointId)}/${encodeURIComponent(modelId)}/${encodeURIComponent(apiFormat)}`, {
       params: {
         ...(clientFamily ? { client_family: clientFamily } : {}),
         ...(sessionHash ? { session_hash: sessionHash } : {})
@@ -151,33 +164,44 @@ export const cacheApi = {
    * 清除所有缓存
    */
   async clearAllCache(): Promise<{ count: number }> {
-    const response = await api.delete<{ count: number }>('/api/admin/monitoring/cache')
-    return response.data
+    const { data } = await api.delete<AffinityDeletion>('/api/admin/monitoring/cache')
+    return { count: data.deleted_affinities }
   },
 
   /**
    * 清除指定Provider的所有缓存
    */
   async clearProviderCache(providerId: string): Promise<{ count: number; provider_id: string }> {
-    const response = await api.delete<{ count: number; provider_id: string }>(`/api/admin/monitoring/cache/providers/${providerId}`)
-    return response.data
+    const { data } = await api.delete<AffinityDeletion & { provider_id: string }>(
+      `/api/admin/monitoring/cache/providers/${encodeURIComponent(providerId)}`
+    )
+    return { count: data.deleted_affinities, provider_id: data.provider_id }
   },
 
   /**
    * 获取缓存亲和性列表
    */
-  async listAffinities(keyword?: string): Promise<AffinityListResponse> {
+  async listAffinities(keyword?: string, page?: AffinityPageOptions): Promise<AffinityListResponse> {
     const response = await api.get<{
       data?: {
+        stats?: CacheStats
+        config?: CacheConfig
         items?: UserAffinity[]
         meta?: { total?: number }
         matched_user_id?: string | null
       }
     }>('/api/admin/monitoring/cache/affinities', {
-      params: keyword ? { keyword } : undefined
+      params: {
+        ...(keyword && { keyword }),
+        ...(page && { limit: page.limit, offset: page.offset, active_only: true }),
+        ...(page?.includeSummary && { include_summary: true }),
+      },
+      signal: page?.signal,
     })
     const data = response.data.data ?? {}
     return {
+      stats: data.stats,
+      config: data.config,
       items: data.items ?? [],
       total: data.meta?.total ?? data.items?.length ?? 0,
       matched_user_id: data.matched_user_id ?? null
@@ -207,6 +231,7 @@ export interface RedisCacheCategory {
 }
 
 export interface RedisCacheCategoriesResponse {
+  model_mapping?: ModelMappingCacheStats
   available: boolean
   message?: string
   categories: RedisCacheCategory[]
@@ -217,8 +242,11 @@ export const redisCacheApi = {
   /**
    * 获取 Redis 缓存分类概览
    */
-  async getCategories(): Promise<RedisCacheCategoriesResponse> {
-    const response = await api.get<{ data: RedisCacheCategoriesResponse }>('/api/admin/monitoring/cache/redis-keys')
+  async getCategories(includeMapping = false, signal?: AbortSignal): Promise<RedisCacheCategoriesResponse> {
+    const response = await api.get<{ data: RedisCacheCategoriesResponse }>('/api/admin/monitoring/cache/redis-keys', {
+      params: includeMapping ? { include_model_mapping: true } : undefined,
+      signal,
+    })
     return response.data.data
   },
 
@@ -226,7 +254,7 @@ export const redisCacheApi = {
    * 清除指定分类的 Redis 缓存
    */
   async clearCategory(category: string): Promise<{ status: string; message: string; category: string; deleted_count: number }> {
-    const response = await api.delete<{ status: string; message: string; category: string; deleted_count: number }>(`/api/admin/monitoring/cache/redis-keys/${category}`)
+    const response = await api.delete<{ status: string; message: string; category: string; deleted_count: number }>(`/api/admin/monitoring/cache/redis-keys/${encodeURIComponent(category)}`)
     return response.data
   }
 }
@@ -314,8 +342,8 @@ export const cacheAnalysisApi = {
     user_id?: string
     api_key_id?: string
     hours?: number
-  }): Promise<TTLAnalysisResponse> {
-    const response = await api.get<TTLAnalysisResponse>('/api/admin/usage/cache-affinity/ttl-analysis', { params })
+  }, signal?: AbortSignal): Promise<TTLAnalysisResponse> {
+    const response = await api.get<TTLAnalysisResponse>('/api/admin/usage/cache-affinity/ttl-analysis', { params, signal })
     return response.data
   },
 
@@ -326,8 +354,8 @@ export const cacheAnalysisApi = {
     user_id?: string
     api_key_id?: string
     hours?: number
-  }): Promise<CacheHitAnalysisResponse> {
-    const response = await api.get<CacheHitAnalysisResponse>('/api/admin/usage/cache-affinity/hit-analysis', { params })
+  }, signal?: AbortSignal): Promise<CacheHitAnalysisResponse> {
+    const response = await api.get<CacheHitAnalysisResponse>('/api/admin/usage/cache-affinity/hit-analysis', { params, signal })
     return response.data
   },
 
@@ -414,8 +442,8 @@ export const modelMappingCacheApi = {
   /**
    * 获取模型映射缓存统计
    */
-  async getStats(): Promise<ModelMappingCacheStats> {
-    const response = await api.get<{ data: ModelMappingCacheStats }>('/api/admin/monitoring/cache/model-mapping/stats')
+  async getStats(signal?: AbortSignal): Promise<ModelMappingCacheStats> {
+    const response = await api.get<{ data: ModelMappingCacheStats }>('/api/admin/monitoring/cache/model-mapping/stats', { signal })
     return response.data.data
   },
 
@@ -439,7 +467,7 @@ export const modelMappingCacheApi = {
    * 清除指定 Provider 和 GlobalModel 的映射缓存
    */
   async clearProviderModel(providerId: string, globalModelId: string): Promise<ClearModelMappingCacheResponse> {
-    const response = await api.delete<ClearModelMappingCacheResponse>(`/api/admin/monitoring/cache/model-mapping/provider/${providerId}/${globalModelId}`)
+    const response = await api.delete<ClearModelMappingCacheResponse>(`/api/admin/monitoring/cache/model-mapping/provider/${encodeURIComponent(providerId)}/${encodeURIComponent(globalModelId)}`)
     return response.data
   }
 }

@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 import type { PaymentOrder } from '@/api/wallet'
 
@@ -32,14 +33,14 @@ export interface PaymentCallbackRecord {
   processed_at: string | null
 }
 
-export interface AdminPaymentOrderListResponse {
+export interface AdminPaymentOrderListResponse extends PaginatedResponse {
   items: PaymentOrder[]
   total: number
   limit: number
   offset: number
 }
 
-export interface AdminPaymentCallbacksResponse {
+export interface AdminPaymentCallbacksResponse extends PaginatedResponse {
   items: PaymentCallbackRecord[]
   total: number
   limit: number
@@ -108,14 +109,14 @@ export interface CreateRedeemCodeBatchResponse {
   }>
 }
 
-export interface RedeemCodeBatchListResponse {
+export interface RedeemCodeBatchListResponse extends PaginatedResponse {
   items: RedeemCodeBatch[]
   total: number
   limit: number
   offset: number
 }
 
-export interface RedeemCodeListResponse {
+export interface RedeemCodeListResponse extends PaginatedResponse {
   batch: RedeemCodeBatch
   items: RedeemCodeRecord[]
   total: number

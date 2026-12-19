@@ -8,7 +8,7 @@
         <Button
           variant="outline"
           :disabled="loading"
-          @click="fetchModules"
+          @click="fetchModules()"
         >
           <RefreshCw
             class="w-4 h-4 mr-2"
@@ -379,11 +379,11 @@ const filteredModules = computed(() => {
 })
 
 // 获取模块列表
-async function fetchModules() {
+async function fetchModules(reuseRecent = false) {
   loading.value = true
   try {
     const [, savedOrder] = await Promise.all([
-      moduleStore.fetchModules(),
+      moduleStore.fetchModules({ reuseRecent }),
       modulesApi.getModuleManagementOrder(),
     ])
     moduleOrder.value = normalizeOrderForCurrentModules(savedOrder)
@@ -479,7 +479,5 @@ function handleModuleDrop(targetModuleName: string) {
   saveModuleOrder(nextOrder)
 }
 
-onMounted(() => {
-  fetchModules()
-})
+onMounted(() => fetchModules(true))
 </script>

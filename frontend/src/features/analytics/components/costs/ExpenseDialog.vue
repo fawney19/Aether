@@ -143,6 +143,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
+import { getErrorMessage } from '@/types/apiError'
 import { Button, Dialog } from '@/components/ui'
 import { providerFinanceApi, type ProviderAccount, type ProviderExpenseKind } from '@/api/providerFinance'
 import { useOverviewI18n } from '@/composables/reporting/useOverviewI18n'
@@ -183,8 +184,7 @@ async function submit() {
     emit('saved')
     emit('update:open', false)
   } catch (cause) {
-    const failure = cause as { response?: { data?: { detail?: string; message?: string } }; message?: string }
-    error.value = failure.response?.data?.detail || failure.response?.data?.message || failure.message || t('保存失败，请重试', 'Save failed; try again')
+    error.value = getErrorMessage(cause, t('保存失败，请重试', 'Save failed; try again'))
   } finally { saving.value = false }
 }
 </script>

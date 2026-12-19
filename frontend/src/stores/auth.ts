@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi, type User } from '@/api/auth'
 import apiClient from '@/api/client'
+import { useModuleStore } from '@/stores/modules'
 import { log } from '@/utils/logger'
 import { parseApiError } from '@/utils/errorParser'
 import { getErrorStatus } from '@/types/apiError'
@@ -10,6 +11,7 @@ export const useAuthStore = defineStore('auth', () => {
   const CURRENT_USER_FAILURE_BACKOFF_MS = 15_000
 
   const user = ref<User | null>(null)
+  const modules = useModuleStore()
   const token = ref<string | null>(apiClient.getToken())
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -21,6 +23,15 @@ export const useAuthStore = defineStore('auth', () => {
   let lastCurrentUserFailureToken: string | null = null
   let authStateVersion = 0
 
+  function clearIdentity() {
+    user.value = null
+    modules.reset()
+    fetchCurrentUserPromise = null
+    fetchCurrentUserToken = null
+    sessionRestorePromise = null
+    markAuthStateChanged()
+  }
+
   function resetCurrentUserFailure() {
     lastCurrentUserFailureAt = 0
     lastCurrentUserFailureToken = null
@@ -31,17 +42,15 @@ export const useAuthStore = defineStore('auth', () => {
     resetCurrentUserFailure()
   }
 
-  const isAuthenticated = computed(() => {
-    // The access token only exists in this tab's memory.
-    return !!token.value
-  })
+  const isAuthenticated = computed(() => !!token.value && !!user.value)
 
   /** Synchronize the store with the access token held in this tab's memory. */
   function syncToken() {
     const currentToken = apiClient.getToken()
     if (token.value !== currentToken) {
       token.value = currentToken
-      markAuthStateChanged()
+      if (!currentToken) clearIdentity()
+      else resetCurrentUserFailure()
     }
   }
 
@@ -77,7 +86,7 @@ export const useAuthStore = defineStore('auth', () => {
           if (!requestToken) {
             apiClient.clearAuth(false, false)
             token.value = null
-            user.value = null
+            clearIdentity()
           }
         }
         return false
@@ -102,16 +111,12 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const response = await authApi.login({ email, password, auth_type: authType })
+      clearIdentity()
       token.value = response.access_token
       sessionRestoreAttempted = true
-      markAuthStateChanged()
-
-      // 获取用户信息
-      const userInfo = await authApi.getCurrentUser()
-      user.value = userInfo
-      resetCurrentUserFailure()
-
-      return true
+      const profile = await fetchCurrentUser()
+      if (!profile) error.value = '暂时无法获取用户信息，请稍后重试'
+      return !!profile
     } catch (err: unknown) {
       // 不要暴露后端的详细错误信息
       const status = getErrorStatus(err)
@@ -134,27 +139,24 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
-    user.value = null
     token.value = null
-    markAuthStateChanged()
+    clearIdentity()
     sessionRestoreAttempted = true
     await authApi.logout()
   }
 
   function applyExternalLogout() {
-    user.value = null
     token.value = null
     error.value = null
-    markAuthStateChanged()
+    clearIdentity()
     sessionRestoreAttempted = true
     apiClient.clearAuth(false, false)
   }
 
   async function applyExternalLogin(): Promise<boolean> {
-    user.value = null
     token.value = null
     error.value = null
-    markAuthStateChanged()
+    clearIdentity()
     apiClient.clearAuth(false, false)
     sessionRestoreAttempted = false
     const restored = await restoreSession(true)
@@ -168,7 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
   function fetchCurrentUser(): Promise<User | null> {
     const requestToken = token.value || apiClient.getToken()
     if (!requestToken) {
-      user.value = null
+      clearIdentity()
       return Promise.resolve(null)
     }
 
@@ -193,27 +195,23 @@ export const useAuthStore = defineStore('auth', () => {
         if (requestAuthStateVersion !== authStateVersion || !token.value) {
           return null
         }
-        user.value = userInfo
+        const { user_modules: userModules, ...profile } = userInfo
+        if (user.value && (user.value.id !== profile.id || user.value.role !== profile.role)) {
+          modules.reset()
+        }
+        if (userModules) modules.hydrateUserModules(userModules)
+        user.value = profile
         resetCurrentUserFailure()
-        return userInfo
+        return profile
       } catch (err: unknown) {
         log.error('Failed to fetch user info', err)
         if (requestAuthStateVersion !== authStateVersion) {
           return null
         }
         syncToken()
-        if (requestAuthStateVersion !== authStateVersion) {
-          if (!token.value) user.value = null
-          return null
-        }
-        if (!token.value) {
-          user.value = null
-        } else {
-          lastCurrentUserFailureAt = Date.now()
-          lastCurrentUserFailureToken = token.value
-        }
-        // 保留登录状态；短暂退避后允许再次校验。
-        log.info('Keeping session despite error, as per user requirement')
+        if (requestAuthStateVersion !== authStateVersion || !token.value) return null
+        lastCurrentUserFailureAt = Date.now()
+        lastCurrentUserFailureToken = token.value
         return null
       }
     })().finally(() => {
@@ -228,11 +226,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function checkAuth() {
-    await restoreSession()
-    if (token.value && !user.value) {
-      // 即使获取用户信息失败,也保留 token。
-      await fetchCurrentUser()
-    }
+    if (!token.value) await restoreSession()
+    if (token.value && !user.value) await fetchCurrentUser()
+    // Keep a token during temporary failures but never render a protected
+    // workspace without knowing the current account and role.
+    return !!token.value && !!user.value
   }
 
   return {

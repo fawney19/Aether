@@ -30,7 +30,7 @@ disable_response_storage = true
 
 [model_providers.aether]
 name = "OpenAI"
-base_url = ${JSON.stringify(gateway + '/v1')}
+base_url = ${JSON.stringify(`${gateway}/v1`)}
 wire_api = "responses"
 requires_openai_auth = true`
 

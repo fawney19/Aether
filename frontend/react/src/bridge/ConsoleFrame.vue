@@ -15,17 +15,18 @@ import { CostBreakdown } from '../features/dashboard/CostBreakdown'
 import type { Skin } from '../skins/types'
 import { PeriodAnalysis } from '../features/dashboard/PeriodAnalysis'
 import { SetupPrompt } from '../shared/SetupPrompt'
-import type { ConsolePage } from '@/composables/useConsolePage'
+import { provideConsolePage } from '@/composables/useConsolePage'
 import { Providers } from '../features/providers/Directory'
 import { Tasks } from '../features/Tasks'
 import { PersonalKeys } from '../features/PersonalKeys'
-import { KeyRound, Megaphone } from 'lucide-vue-next'
+import { isAdminWorkspace } from '@/layouts/main-layout/modules'
 import { labPages } from '../console/lab'
 import { createWidgets } from './widgets'
 import { mountConsole } from './mount'
 import { workspaceNavigation } from '../console/navigation'
 import { safeInternalNavigationPath } from '@/utils/navigationSecurity'
 
+const props = defineProps<{ showNotice?: boolean }>()
 defineOptions({ inheritAttrs: false })
 const widgets = createWidgets()
 provide('aether:overview-stats', widgets.view(Overview))
@@ -40,66 +41,34 @@ provide('aether:personal-period', widgets.view(PersonalPeriod))
 provide('aether:providers', widgets.view(Providers))
 provide('aether:tasks', widgets.view(Tasks))
 provide('aether:personal-keys', widgets.view(PersonalKeys))
-const props = defineProps<{ showNotice?: boolean }>()
 const root = ref<HTMLDivElement>()
 const outlets = shallowRef<{ page: HTMLElement; tools: HTMLElement; notice: HTMLElement }>()
 const auth = useAuthStore()
-provide<ConsolePage>('aether:console-page', {
-  SetupPrompt: widgets.view(SetupPrompt),
-  canManage: computed(() => auth.canOperateAdmin),
-})
+provideConsolePage(auth, widgets.view(SetupPrompt))
 const modules = useModuleStore()
 const { siteName, siteSubtitle } = useSiteInfo()
 const route = useRoute()
 const router = useRouter()
 const { locale, t, setLocale } = useI18n()
 const { themeMode, setThemeMode } = useDarkMode()
-const personal = computed(() => route.path.startsWith('/dashboard') || route.path === '/lab/gateway')
-const admin = computed(() => auth.canAccessAdmin && !personal.value)
+const admin = computed(() => isAdminWorkspace(route.path, auth.canAccessAdmin))
 const bilingual = (zh: string, en: string) => (locale.value === 'zh-CN' ? zh : en)
-watch(
-  personal,
-  userView => {
-    if (userView && auth.canAccessAdmin && !modules.userLoaded) {
-      void modules.fetchUserModules().catch(() => {
-        /* fail closed as in the module guard */
-      })
-    }
-  },
-  { immediate: true },
-)
-const groups = computed(() => {
-  const items = buildNavigation({
+const groups = computed(() =>
+  buildNavigation({
     canAccessAdmin: admin.value,
     modules: modules.modules,
     isModuleActive: admin.value ? modules.isActive : modules.isUserActive,
     t,
-  })
-  if (!admin.value) {
-    items[0].items.push({
-      href: '/dashboard/announcements',
-      name: bilingual('系统公告', 'Announcements'),
-      icon: Megaphone,
-    })
-    if (modules.isUserActive('management_tokens'))
-      items[1].items.push({
-        href: '/dashboard/management-tokens',
-        name: t('guide.nav.modules.managementTokens'),
-        icon: KeyRound,
-      })
-  }
-  return items
-})
+  }),
+)
 const paths = computed(() =>
   workspaceNavigation(groups.value, admin.value, locale.value === 'zh-CN' ? 'zh' : 'en'),
 )
 const crumbs = computed(() => {
-  const lab = labPages.find(tab => route.name === 'lab-' + tab.id)
+  const lab = labPages.find(tab => route.name === `lab-${tab.id}`)
   if (lab?.id === 'gateway') return [{ label: bilingual(lab.zh, lab.en) }]
   if (lab)
     return [{ label: bilingual('外观与工具', 'Appearance and tools') }, { label: bilingual(lab.zh, lab.en) }]
-  if (route.name === 'ManagementTokens')
-    return [{ label: t('nav.group.resources') }, { label: t('guide.nav.modules.managementTokens') }]
   if (route.name === 'UserAnalysisDetail')
     return [
       { label: t('nav.userStats'), href: '/admin/user-stats' },
@@ -112,7 +81,7 @@ const crumbs = computed(() => {
     route,
     navigation: groups.value,
     modules: modules.modules,
-    isNavActive: p => route.path === p || (p !== '/dashboard' && route.path.startsWith(p + '/')),
+    isNavActive: p => route.path === p || (p !== '/dashboard' && route.path.startsWith(`${p}/`)),
     t,
   })
 })
@@ -155,7 +124,8 @@ const state = computed(() => ({
 }))
 let host: ReturnType<typeof mountConsole> | undefined
 onMounted(() => {
-  host = mountConsole(root.value!, state.value, widgets.Widgets)
+  if (!root.value) return
+  host = mountConsole(root.value, state.value, widgets.Widgets)
   outlets.value = host.outlets
 })
 watch(state, value => host?.update(value))
@@ -166,10 +136,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="console-root" />
+  <div
+    ref="root"
+    class="console-root"
+  />
   <template v-if="outlets">
-    <Teleport :to="outlets.notice"><slot v-if="props.showNotice" name="notice" /></Teleport>
-    <Teleport :to="outlets.tools"><slot name="header" /></Teleport>
-    <Teleport :to="outlets.page"><slot /></Teleport>
+    <Teleport :to="outlets.notice">
+      <slot
+        v-if="props.showNotice"
+        name="notice"
+      />
+    </Teleport>
+    <Teleport :to="outlets.tools">
+      <slot name="header" />
+    </Teleport>
+    <Teleport :to="outlets.page">
+      <slot />
+    </Teleport>
   </template>
 </template>

@@ -25,7 +25,7 @@
                 variant="ghost"
                 size="icon"
                 class="h-9 w-9 shrink-0"
-                :disabled="loadingGlobalModels || loadingProviderKeys || fetchingAutoMatchedModels || providerKeys.length === 0"
+                :disabled="selectionBlocked || loadingProviderKeys || fetchingAutoMatchedModels || providerKeys.length === 0"
                 :title="autoMatchButtonTitle"
                 :aria-label="t('ui.matchByKey')"
               >
@@ -47,7 +47,7 @@
                 v-for="key in providerKeys"
                 :key="key.id"
                 class="flex-col items-start gap-0.5"
-                :disabled="fetchingAutoMatchedModels"
+                :disabled="selectionBlocked || fetchingAutoMatchedModels"
                 @select="applyAutoMatchFromKey(key)"
               >
                 <span class="w-full truncate font-medium">
@@ -67,6 +67,7 @@
             size="sm"
             class="shrink-0 gap-1.5"
             data-testid="batch-assign-create-model"
+            :disabled="selectionBlocked"
             @click="openCreateModelDialog"
           >
             <Plus class="w-4 h-4" /> {{ t('ui.createModel') }}
@@ -77,10 +78,24 @@
         <div class="border rounded-lg overflow-hidden">
           <div class="max-h-96 overflow-y-auto">
             <div
-              v-if="loadingGlobalModels"
+              v-if="loadingGlobalModels || loadingMappings"
               class="flex items-center justify-center py-12"
             >
               <Loader2 class="w-6 h-6 animate-spin text-primary" />
+            </div>
+
+            <div
+              v-else-if="mappingsFailed || catalogFailed"
+              class="flex flex-col items-center gap-3 py-10 text-sm text-muted-foreground"
+              role="alert"
+            >
+              <span>{{ mappingsFailed ? t('ui.failedToLoadLinkedModels') : t('ui.failedToLoadGlobalModels') }}</span>
+              <Button
+                variant="outline"
+                @click="retrySelection"
+              >
+                {{ t('ui.refresh') }}
+              </Button>
             </div>
 
             <template v-else>
@@ -97,6 +112,7 @@
                     v-if="filteredGlobalModels.length > 0"
                     type="button"
                     class="text-xs text-primary hover:underline shrink-0"
+                    :disabled="selectionBlocked"
                     @click.stop="toggleAllGlobalModels"
                   >
                     {{ isAllGlobalModelsSelected ? t('ui.deselectAll') : t('ui.selectAll') }}
@@ -165,7 +181,7 @@
         </p>
         <div class="flex items-center gap-2">
           <Button
-            :disabled="!hasChanges || saving"
+            :disabled="!hasChanges || selectionBlocked || fetchingAutoMatchedModels"
             @click="handleSave"
           >
             <Loader2
@@ -176,6 +192,7 @@
           </Button>
           <Button
             variant="outline"
+            :disabled="saving"
             @click="handleClose"
           >
             {{ t('ui.close') }}
@@ -204,16 +221,17 @@ import {
 import { useToast } from '@/composables/useToast'
 import { useDiscardConfirm } from '@/composables/useDiscardConfirm'
 import { parseApiError } from '@/utils/errorParser'
+import client from '@/api/client'
 import { useUpstreamModelsCache } from '../composables/useUpstreamModelsCache'
 import {
-  getGlobalModels,
-  type GlobalModelResponse
+  getGlobalModelOptions,
+  type GlobalModelOption
 } from '@/api/endpoints/globalModels'
 import {
   getProviderModels,
   getProviderKeys,
   batchAssignModelsToProvider,
-  deleteModel,
+  deleteProviderModelMappings,
   type Model,
   type EndpointAPIKey
 } from '@/api/endpoints'
@@ -247,14 +265,21 @@ const { fetchModels: fetchCachedModels } = useUpstreamModelsCache()
 
 // 状态
 const loadingGlobalModels = ref(false)
+const loadingMappings = ref(false)
+const mappingsFailed = ref(false)
+const catalogFailed = ref(false)
+let selectionReady = false
+let revision = 0
 const loadingProviderKeys = ref(false)
 const saving = ref(false)
 const fetchingAutoMatchedModels = ref(false)
+const selectionBlocked = computed(() => saving.value || loadingMappings.value || loadingGlobalModels.value
+  || mappingsFailed.value || catalogFailed.value)
 // 创建统一模型对话框是否打开（嵌套在本弹窗内）
 const createModelDialogOpen = ref(false)
 
 // 数据
-const allGlobalModels = ref<GlobalModelResponse[]>([])
+const allGlobalModels = ref<GlobalModelOption[]>([])
 const existingModels = ref<Model[]>([])
 const providerKeys = ref<AutoMatchKey[]>([])
 
@@ -281,12 +306,12 @@ const existingGlobalModelIds = computed(() => {
   )
 })
 
-function globalModelMatchesQuery(model: GlobalModelResponse, query: string): boolean {
+function globalModelMatchesQuery(model: GlobalModelOption, query: string): boolean {
   if (!query) return true
   return model.name.toLowerCase().includes(query) || model.display_name.toLowerCase().includes(query)
 }
 
-function compareGlobalModelsByName(left: GlobalModelResponse, right: GlobalModelResponse): number {
+function compareGlobalModelsByName(left: GlobalModelOption, right: GlobalModelOption): number {
   const nameA = (left.display_name || left.name || '').toLowerCase()
   const nameB = (right.display_name || right.name || '').toLowerCase()
   return nameA.localeCompare(nameB)
@@ -296,7 +321,7 @@ function compareGlobalModelsByName(left: GlobalModelResponse, right: GlobalModel
 const filteredGlobalModels = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
   const selectedIds = selectedGlobalModelIds.value
-  const isPinned = (model: GlobalModelResponse) => (
+  const isPinned = (model: GlobalModelOption) => (
     initialGlobalModelIds.value.has(model.id) && selectedIds.has(model.id)
   )
   const matched = allGlobalModels.value.filter(model => globalModelMatchesQuery(model, query))
@@ -356,6 +381,7 @@ const pendingChangesCount = computed(() => {
 
 // 切换全局模型选择
 function toggleGlobalModelSelection(id: string) {
+  if (selectionBlocked.value) return
   if (selectedGlobalModelIds.value.has(id)) {
     selectedGlobalModelIds.value.delete(id)
   } else {
@@ -366,6 +392,7 @@ function toggleGlobalModelSelection(id: string) {
 
 // 全选/取消全选全局模型
 function toggleAllGlobalModels() {
+  if (selectionBlocked.value) return
   const allIds = filteredGlobalModels.value.map(m => m.id)
   if (isAllGlobalModelsSelected.value) {
     for (const id of allIds) {
@@ -393,12 +420,14 @@ function getAutoMatchKeyDetail(key: AutoMatchKeyLike): string {
 }
 
 async function applyAutoMatchFromKey(key: AutoMatchKey) {
-  if (!props.providerId || !key || fetchingAutoMatchedModels.value) return
+  if (!props.providerId || !key || fetchingAutoMatchedModels.value || selectionBlocked.value) return
 
+  const session = revision
+  const current = client.captureSession()
   fetchingAutoMatchedModels.value = true
   try {
     const result = await fetchCachedModels(props.providerId, key.id, true)
-    if (!props.open) return
+    if (session !== revision || !props.open || !current()) return
 
     if (result.warning) {
       showWarning(t('providers.migration.someFormatsCouldNotBe4b64a3', { value: String(result.warning) }))
@@ -444,9 +473,10 @@ async function applyAutoMatchFromKey(key: AutoMatchKey) {
       success(t('providers.migration.matchingModelsAreAlreadySelected529aca', { value: String(matchedGlobalModelIds.length) }))
     }
   } catch (err: unknown) {
+    if (session !== revision || !current()) return
     showError(parseApiError(err, t('ui.failedToMatchModelsAutomatically')), t('ui.error'))
   } finally {
-    fetchingAutoMatchedModels.value = false
+    if (session === revision) fetchingAutoMatchedModels.value = false
   }
 }
 
@@ -462,52 +492,46 @@ async function handleGlobalModelCreated() {
 
 // 处理关闭
 async function handleClose() {
+  if (saving.value) return
   if (!(await confirmDiscard())) return
   emit('update:open', false)
 }
 
 // 处理对话框状态变更
 async function handleDialogUpdate(value: boolean) {
-  if (!value && !(await confirmDiscard())) return
+  if (!value && (saving.value || !(await confirmDiscard()))) return
   emit('update:open', value)
 }
 
 // 保存变更
 async function handleSave() {
-  if (!hasChanges.value || saving.value) return
+  if (!hasChanges.value || selectionBlocked.value || fetchingAutoMatchedModels.value) return
 
+  const owner = props.providerId
+  const current = client.captureSession()
+  const session = revision
+  const active = () => session === revision && current() && props.open && props.providerId === owner
+  const removed = new Set(globalModelsToRemove.value)
+  const additions = globalModelsToAdd.value
+  const items = existingModels.value
+    .filter(row => row.global_model_id && removed.has(row.global_model_id))
+    .map(row => ({ provider_id: owner, model_id: row.id }))
   saving.value = true
-  let hasAnyOperation = false
   try {
     let totalSuccess = 0
     const allErrors: string[] = []
 
-    // 移除全局模型
-    for (const globalModelId of globalModelsToRemove.value) {
-      const existingModel = existingModels.value.find(m => m.global_model_id === globalModelId)
-      if (existingModel) {
-        hasAnyOperation = true
-        try {
-          await deleteModel(props.providerId, existingModel.id)
-          totalSuccess++
-        } catch (err: unknown) {
-          allErrors.push(parseApiError(err, t('ui.failedToRemove')))
-        }
-      }
+    if (items.length) {
+      const result = await deleteProviderModelMappings(items)
+      if (!active()) return
+      totalSuccess += result.success_count
+      allErrors.push(...result.failed.map(row => row.error))
     }
-
-    // 添加全局模型
-    if (globalModelsToAdd.value.length > 0) {
-      hasAnyOperation = true
-      try {
-        const result = await batchAssignModelsToProvider(props.providerId, globalModelsToAdd.value)
-        totalSuccess += result.success.length
-        if (result.errors.length > 0) {
-          allErrors.push(...result.errors.map(e => e.error))
-        }
-      } catch (err: unknown) {
-        allErrors.push(parseApiError(err, t('ui.failedToAddGlobalModelsInBulk')))
-      }
+    if (additions.length) {
+      const result = await batchAssignModelsToProvider(owner, additions)
+      if (!active()) return
+      totalSuccess += result.success.length
+      allErrors.push(...result.errors.map(row => row.error))
     }
 
     if (totalSuccess > 0) {
@@ -516,84 +540,104 @@ async function handleSave() {
 
     if (allErrors.length > 0) {
       showError(t('providers.migration.someOperationsFailed6e0167', { value: String(allErrors.slice(0, 3).join(', ')), value_2: String(allErrors.length > 3 ? '...' : '') }), t('ui.warning'))
+      await reconcileMappings(session)
+      return
     }
 
     emit('changed')
     emit('update:open', false)
   } catch (err: unknown) {
+    if (!active()) return
     showError(parseApiError(err, t('ui.failedToSave')), t('ui.error'))
-    if (hasAnyOperation) {
-      emit('changed')
-    }
+    await reconcileMappings(session)
   } finally {
-    saving.value = false
+    if (revision === session) saving.value = false
   }
 }
 
-// 从已有数据同步选择状态
-function syncGlobalModelSelection() {
-  const globalIds = [...existingGlobalModelIds.value].filter((id): id is string => id !== undefined)
-  selectedGlobalModelIds.value = new Set(globalIds)
-  initialGlobalModelIds.value = new Set(globalIds)
+// Reload the committed state after a partial result. Keep the user's intended
+// selection, so a retry only sends the remaining differences.
+async function reconcileMappings(session: number) {
+  await loadExistingModels(session)
+  if (revision !== session || !props.open) return
+  emit('changed')
 }
 
-// 监听打开状态
+function retrySelection() {
+  if (mappingsFailed.value) void loadExistingModels(revision)
+  if (catalogFailed.value) void loadGlobalModels()
+}
+
 watch(
-  () => props.open,
-  async (isOpen) => {
-    if (isOpen && props.providerId) {
-      await loadData()
-    } else {
-      searchQuery.value = ''
-      selectedGlobalModelIds.value = new Set()
-      initialGlobalModelIds.value = new Set()
-      providerKeys.value = []
-      fetchingAutoMatchedModels.value = false
-      createModelDialogOpen.value = false
-    }
+  [() => props.open, () => props.providerId],
+  async ([open, providerId]) => {
+    const session = ++revision
+    selectionReady = false
+    catalogFailed.value = false
+    mappingsFailed.value = false
+    searchQuery.value = ''
+    selectedGlobalModelIds.value = new Set()
+    initialGlobalModelIds.value = new Set()
+    providerKeys.value = []
+    existingModels.value = []
+    allGlobalModels.value = []
+    saving.value = false
+    fetchingAutoMatchedModels.value = false
+    createModelDialogOpen.value = false
+    if (!open || !providerId) return
+    await Promise.all([loadGlobalModels(session), loadExistingModels(session), loadProviderKeys(session)])
   },
   { immediate: true },
 )
 
-// 加载数据
-async function loadData() {
-  await Promise.all([loadGlobalModels(), loadExistingModels(), loadProviderKeys()])
-  syncGlobalModelSelection()
-}
-
-// 加载全局模型列表
-async function loadGlobalModels() {
+async function loadGlobalModels(session = revision) {
   try {
     loadingGlobalModels.value = true
-    const response = await getGlobalModels({ limit: 1000 })
-    allGlobalModels.value = response.models
+    catalogFailed.value = false
+    const isCurrent = () => session === revision
+    const models = await getGlobalModelOptions({ isCurrent })
+    if (isCurrent()) allGlobalModels.value = models
   } catch (err: unknown) {
+    if (session !== revision) return
+    catalogFailed.value = true
     showError(parseApiError(err, t('ui.failedToLoadGlobalModels')), t('ui.error'))
   } finally {
-    loadingGlobalModels.value = false
+    if (session === revision) loadingGlobalModels.value = false
   }
 }
 
-// 加载已关联的模型
-async function loadExistingModels() {
+async function loadExistingModels(session: number) {
   try {
-    existingModels.value = await getProviderModels(props.providerId)
+    loadingMappings.value = true
+    mappingsFailed.value = false
+    const rows = await getProviderModels(props.providerId)
+    if (session !== revision) return
+    existingModels.value = rows
+    // The optional key list can arrive later. Never let it reset edits.
+    const linked = [...existingGlobalModelIds.value].filter((id): id is string => !!id)
+    initialGlobalModelIds.value = new Set(linked)
+    if (!selectionReady) selectedGlobalModelIds.value = new Set(linked)
+    selectionReady = true
   } catch (err: unknown) {
+    if (session !== revision) return
+    mappingsFailed.value = true
     showError(parseApiError(err, t('ui.failedToLoadLinkedModels')), t('ui.error'))
+  } finally {
+    if (session === revision) loadingMappings.value = false
   }
 }
 
-// 加载密钥列表
-async function loadProviderKeys() {
+async function loadProviderKeys(session: number) {
   try {
     loadingProviderKeys.value = true
-    providerKeys.value = await getProviderKeys(props.providerId)
+    const rows = await getProviderKeys(props.providerId)
+    if (session === revision) providerKeys.value = rows
   } catch (err: unknown) {
+    if (session !== revision) return
     providerKeys.value = []
     showError(parseApiError(err, t('ui.failedToLoadKeys')), t('ui.error'))
   } finally {
-    loadingProviderKeys.value = false
+    if (session === revision) loadingProviderKeys.value = false
   }
 }
-
 </script>

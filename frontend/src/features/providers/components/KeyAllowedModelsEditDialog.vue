@@ -657,7 +657,7 @@ function toggleGroupCollapse(group: string) {
 async function loadProviderModels() {
   loadingProviderModels.value = true
   try {
-    const response = await getProviderModels(props.providerId, { limit: 1000 })
+    const response = await getProviderModels(props.providerId)
     if (loadingCancelled) return
     allProviderModels.value = response.map(m => ({
       name: m.provider_model_name,

@@ -1,21 +1,25 @@
 
 import { translate as t } from '@/i18n'
-import { ref, onUnmounted } from 'vue'
+import { ref, onUnmounted, watch } from 'vue'
+import client from '@/api/client'
+import { useConsolePage } from '@/composables/useConsolePage'
 import type { ProviderWithEndpointsSummary } from '@/api/endpoints'
 import { batchQueryBalance, getArchitectures, type ActionResultResponse, type ArchitectureInfo } from '@/api/providerOps'
 import { formatBalanceExtraFromSchema, type CredentialsSchema } from '@/features/providers/auth-templates/schemaUtils'
 import type { BalanceExtraItem } from '@/features/providers/auth-templates'
 import { log } from '@/utils/logger'
 
-const MAX_BALANCE_RETRIES = 2
+const MAX_BALANCE_RETRIES = 3
 const PENDING_BALANCE_RETRY_BASE_DELAY_MS = 12_000
 const PENDING_BALANCE_RETRY_MAX_DELAY_MS = 60_000
 
 export function useProviderBalance() {
   // 余额数据缓存 {providerId: ActionResultResponse}
   const balanceCache = ref<Record<string, ActionResultResponse>>({})
-  // 余额加载请求版本计数器（用于防止竞态条件）
-  let balanceLoadVersion = 0
+  const { canManage } = useConsolePage()
+  // Editing one provider must not invalidate pending balances for other rows.
+  const balanceLoads = new Map<string, symbol>()
+  let disposed = false
 
   // 追踪待处理的定时器，用于组件卸载时清理
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
@@ -60,85 +64,88 @@ export function useProviderBalance() {
     }
   }
 
-  // 异步加载余额数据（使用批量接口）
-  async function loadBalances(providers: Pick<ProviderWithEndpointsSummary, 'id' | 'ops_configured'>[], fullReload = true) {
-    if (fullReload) {
-      balanceCache.value = {}
-    }
-    const currentVersion = ++balanceLoadVersion
-    try {
-      const opsProviderIds = providers.filter(p => p.ops_configured).map(p => p.id)
-      if (opsProviderIds.length === 0) return
-
-      const results = await batchQueryBalance(opsProviderIds)
-
-      // 检查是否有新的请求已经开始，如果有则丢弃当前结果
-      if (currentVersion !== balanceLoadVersion) return
-
-      // 收集需要重试的 provider IDs
-      const pendingProviderIds: string[] = []
-
-      // 将结果存入缓存（包括 pending 状态）
-      for (const [providerId, result] of Object.entries(results)) {
-        // 存入缓存：success, auth_expired (带有效数据), pending
-        if (result.status === 'success' || result.status === 'auth_expired' || result.status === 'pending') {
-          balanceCache.value[providerId] = result
-        }
-        // 收集 pending 状态的 provider，稍后重试
-        if (result.status === 'pending') {
-          pendingProviderIds.push(providerId)
-        }
-      }
-
-      // 如果有 pending 状态的 provider，延后重试，避免把后台刷新队列打成高频轮询
-      if (pendingProviderIds.length > 0) {
-        const timerId = setTimeout(() => {
-          pendingTimers.delete(timerId)
-          // 检查版本号，确保没有新的加载请求
-          if (currentVersion === balanceLoadVersion) {
-            retryPendingBalances(pendingProviderIds, currentVersion, 0)
-          }
-        }, PENDING_BALANCE_RETRY_BASE_DELAY_MS)
-        pendingTimers.add(timerId)
-      }
-    } catch (e) {
-      log.warn('[loadBalances] 加载余额数据失败', e)
-    }
+  function resetBalances() {
+    balanceLoads.clear()
+    pendingTimers.forEach(clearTimeout)
+    pendingTimers.clear()
+    balanceCache.value = {}
   }
 
-  // 重试加载 pending 状态的余额
-  async function retryPendingBalances(providerIds: string[], loadVersion: number, retryCount: number) {
-    try {
-      const results = await batchQueryBalance(providerIds)
-      if (loadVersion !== balanceLoadVersion) return
-      const stillPending: string[] = []
+  watch(canManage, resetBalances, { flush: 'sync' })
 
-      for (const [providerId, result] of Object.entries(results)) {
-        if (result.status !== 'pending') {
-          balanceCache.value[providerId] = result
+  function removeBalance(id: string) {
+    balanceLoads.delete(id)
+    delete balanceCache.value[id]
+  }
+
+  async function loadBalances(providers: Pick<ProviderWithEndpointsSummary, 'id' | 'ops_configured'>[], fullReload = true) {
+    if (fullReload) resetBalances()
+    if (disposed || !canManage.value) return
+
+    const load = Symbol()
+    const sameSession = client.captureSession()
+    const selected = new Set<string>()
+    for (const { id, ops_configured } of providers) {
+      if (!ops_configured) {
+        removeBalance(id)
+        selected.delete(id)
+        continue
+      }
+      balanceLoads.set(id, load)
+      selected.add(id)
+    }
+
+    async function query(ids: string[], attempt: number) {
+      const owns = (id: string) => balanceLoads.get(id) === load
+      const active = ids.filter(owns)
+      if (!active.length || disposed || !canManage.value) return
+      if (!sameSession()) {
+        active.forEach(removeBalance)
+        return
+      }
+
+      let results: Record<string, ActionResultResponse> = {}
+      try {
+        results = attempt === 0
+          ? await batchQueryBalance(active)
+          : await batchQueryBalance(active, { refreshCached: false })
+      } catch (error) {
+        log.warn('[loadBalances] 加载余额数据失败', error)
+      }
+      const pending: string[] = []
+      for (const id of active) {
+        if (!owns(id)) continue
+        if (!sameSession() || !canManage.value) {
+          removeBalance(id)
+          continue
+        }
+        const result = results[id]
+        if (result?.status === 'pending' && attempt < MAX_BALANCE_RETRIES) {
+          pending.push(id)
+          balanceCache.value[id] = result
+          continue
+        }
+        balanceLoads.delete(id)
+        if (result && result.status !== 'pending') {
+          balanceCache.value[id] = result
         } else {
-          stillPending.push(providerId)
+          // Stop the spinner on missing, failed and exhausted responses.
+          balanceCache.value[id] = {
+            action_type: 'query_balance', status: 'network_error', data: null,
+            message: t('ui.balanceTemporarilyUnavailable'), executed_at: new Date().toISOString(),
+            response_time_ms: null, cache_ttl_seconds: 0,
+          }
         }
       }
-
-      // 如果还有 pending 且未达到最大重试次数，继续重试（指数退避）
-      if (stillPending.length > 0 && retryCount < MAX_BALANCE_RETRIES) {
-        const delay = Math.min(
-          PENDING_BALANCE_RETRY_BASE_DELAY_MS * Math.pow(2, retryCount),
-          PENDING_BALANCE_RETRY_MAX_DELAY_MS,
-        )
-        const timerId = setTimeout(() => {
-          pendingTimers.delete(timerId)
-          // 检查版本号，确保没有新的加载请求
-          if (loadVersion === balanceLoadVersion) {
-            retryPendingBalances(stillPending, loadVersion, retryCount + 1)
-          }
-        }, delay)
-        pendingTimers.add(timerId)
-      }
-    } catch (e) {
-      log.warn('[retryPendingBalances] 重试加载余额失败', e)
+      if (!pending.length) return
+      const delay = Math.min(PENDING_BALANCE_RETRY_BASE_DELAY_MS * 2 ** attempt, PENDING_BALANCE_RETRY_MAX_DELAY_MS)
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer)
+        void query(pending, attempt + 1)
+      }, delay)
+      pendingTimers.add(timer)
     }
+    await query([...selected], 0)
   }
 
   /**
@@ -330,16 +337,16 @@ export function useProviderBalance() {
 
   // 组件卸载时清理
   function cleanup() {
-    balanceLoadVersion++
+    disposed = true
+    resetBalances()
     stopTick()
-    pendingTimers.forEach(clearTimeout)
-    pendingTimers.clear()
   }
 
   onUnmounted(cleanup)
 
   return {
     balanceCache,
+    removeBalance,
     loadArchitectureSchemas,
     loadBalances,
     getProviderBalance,

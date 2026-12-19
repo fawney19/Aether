@@ -78,6 +78,7 @@
 
     <!-- 上传区域 -->
     <Card
+      v-if="authStore.isAdmin"
       variant="default"
       class="p-4"
     >
@@ -90,6 +91,7 @@
           variant="ghost"
           size="sm"
           class="h-7 text-xs"
+          :disabled="uploading"
           @click="toggleSelectAll"
         >
           {{ selectedKeyIds.length === capableKeys.length ? t('ui.deselectAll') : t('ui.selectAll') }}
@@ -112,6 +114,7 @@
             :class="selectedKeyIds.includes(key.id)
               ? 'border-primary bg-primary/10 text-primary'
               : 'border-border hover:border-primary/50'"
+            :disabled="uploading"
             @click="toggleKeySelection(key.id)"
           >
             <span class="font-medium">{{ key.name }}</span>
@@ -230,6 +233,7 @@
               > {{ t('ui.includeExpired') }} </label>
             <!-- 清理过期按钮 -->
             <Button
+              v-if="authStore.isAdmin"
               variant="outline"
               size="sm"
               class="h-8 text-xs"
@@ -358,7 +362,10 @@
               </div>
             </div>
             <!-- 操作 -->
-            <div class="flex items-center gap-2">
+            <div
+              v-if="authStore.isAdmin"
+              class="flex items-center gap-2"
+            >
               <Button
                 variant="ghost"
                 size="icon"
@@ -411,7 +418,9 @@
 import { useI18n } from '@/i18n'
 const { t } = useI18n()
 
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import client from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import Card from '@/components/ui/card.vue'
 import Badge from '@/components/ui/badge.vue'
@@ -440,6 +449,7 @@ import { log } from '@/utils/logger'
 import { formatDateTimeCompact } from '@/utils/format'
 import { useConfirm } from '@/composables/useConfirm'
 
+const authStore = useAuthStore()
 const { toast } = useToast()
 const { confirmDanger } = useConfirm()
 
@@ -463,31 +473,50 @@ const selectedKeyIds = ref<string[]>([])
 // 计算属性
 const totalPages = computed(() => Math.ceil(total.value / pageSize))
 
-// 监听筛选条件变化
-watch([searchQuery, includeExpired], () => {
-  currentPage.value = 1
-  fetchMappings()
-})
+let active = true
+let listVersion = 0
+let statsVersion = 0
+let keyVersion = 0
+let keysInitialized = false
+const current = client.captureSession()
+const isCurrent = () => active && current()
 
-watch(currentPage, () => {
-  fetchMappings()
-})
+onBeforeUnmount(() => { active = false })
 
-// 获取数据
+// An explicit page change triggers the page watcher. Never also fetch here.
+function loadFirstPage() {
+  if (currentPage.value !== 1) currentPage.value = 1
+  else return fetchMappings()
+}
+
+watch([searchQuery, includeExpired], ([search, expired], [previous, oldExpired], onCleanup) => {
+  listVersion++
+  if (expired !== oldExpired || !search || search === previous) {
+    loadFirstPage()
+    return
+  }
+  const timer = setTimeout(loadFirstPage, 250)
+  onCleanup(() => clearTimeout(timer))
+})
+watch(currentPage, fetchMappings)
+
 async function fetchData() {
-  await Promise.all([fetchStats(), fetchMappings(), fetchCapableKeys()])
+  await Promise.all([fetchStats(), fetchMappings(), authStore.isAdmin && fetchCapableKeys()])
 }
 
 async function fetchCapableKeys() {
+  const version = ++keyVersion
   try {
     const keys = await geminiFilesApi.getCapableKeys()
+    if (!isCurrent() || version !== keyVersion) return
     capableKeys.value = keys
-    // 默认全选
-    if (selectedKeyIds.value.length === 0 && keys.length > 0) {
-      selectedKeyIds.value = keys.map(k => k.id)
-    }
+    const ids = new Set(keys.map(key => key.id))
+    selectedKeyIds.value = keysInitialized
+      ? selectedKeyIds.value.filter(id => ids.has(id))
+      : [...ids]
+    keysInitialized = true
   } catch (error: unknown) {
-    log.error('Failed to fetch capable keys', error)
+    if (isCurrent() && version === keyVersion) log.error('Failed to fetch capable keys', error)
   }
 }
 
@@ -509,10 +538,12 @@ function toggleSelectAll() {
 }
 
 async function fetchStats() {
+  const version = ++statsVersion
   try {
     const data = await geminiFilesApi.getStats()
-    stats.value = data
+    if (isCurrent() && version === statsVersion) stats.value = data
   } catch (error: unknown) {
+    if (!isCurrent() || version !== statsVersion) return
     toast({
       get title() { return t('ui.failedToLoadStatistics') },
       description: error instanceof Error ? error.message : String(error),
@@ -522,6 +553,7 @@ async function fetchStats() {
 }
 
 async function fetchMappings() {
+  const version = ++listVersion
   loading.value = true
   try {
     const data = await geminiFilesApi.listMappings({
@@ -530,16 +562,22 @@ async function fetchMappings() {
       include_expired: includeExpired.value,
       search: searchQuery.value || undefined
     })
-    mappings.value = data.items
+    if (!isCurrent() || version !== listVersion) return
     total.value = data.total
+    if (currentPage.value > Math.max(1, totalPages.value)) {
+      currentPage.value = Math.max(1, totalPages.value)
+      return
+    }
+    mappings.value = data.items
   } catch (error: unknown) {
+    if (!isCurrent() || version !== listVersion) return
     toast({
       get title() { return t('ui.failedToLoadFileList') },
       description: error instanceof Error ? error.message : String(error),
       variant: 'destructive'
     })
   } finally {
-    loading.value = false
+    if (isCurrent() && version === listVersion) loading.value = false
   }
 }
 
@@ -549,13 +587,16 @@ async function deleteMapping(mapping: FileMappingResponse) {
   }
 
   try {
+    if (!isCurrent() || !authStore.isAdmin) return
     await geminiFilesApi.deleteMapping(mapping.id)
+    if (!isCurrent()) return
     toast({
       get title() { return t('ui.deletedSuccessfully') },
       description: t('ui.deletedMappingValue', { name: mapping.file_name })
     })
-    await fetchData()
+    await Promise.all([fetchStats(), fetchMappings()])
   } catch (error: unknown) {
+    if (!isCurrent()) return
     toast({
       get title() { return t('ui.deletionFailed') },
       description: error instanceof Error ? error.message : String(error),
@@ -570,13 +611,16 @@ async function cleanupExpired() {
   }
 
   try {
+    if (!isCurrent() || !authStore.isAdmin) return
     const result = await geminiFilesApi.cleanupExpired()
+    if (!isCurrent()) return
     toast({
       get title() { return t('ui.cleanupComplete') },
       description: t('ui.cleanedValueExpiredMappings', { count: result.deleted_count })
     })
-    await fetchData()
+    await Promise.all([fetchStats(), fetchMappings()])
   } catch (error: unknown) {
+    if (!isCurrent()) return
     toast({
       get title() { return t('ui.cleanupFailed') },
       description: error instanceof Error ? error.message : String(error),
@@ -587,6 +631,7 @@ async function cleanupExpired() {
 
 // 上传相关
 async function uploadFile(file: globalThis.File) {
+  if (uploading.value || !authStore.isAdmin || !isCurrent()) return
   if (selectedKeyIds.value.length === 0) {
     toast({
       get title() { return t('ui.selectAKey') },
@@ -599,17 +644,23 @@ async function uploadFile(file: globalThis.File) {
   uploading.value = true
   let hasSuccess = false
   try {
-    const result = await geminiFilesApi.uploadFile(file, selectedKeyIds.value)
-    if (result.fail_count === 0) {
+    const selected = [...selectedKeyIds.value]
+    const result = await geminiFilesApi.uploadFile(file, selected)
+    if (!isCurrent()) return
+    const succeeded = result.batch?.succeeded ?? result.success_count
+    const failed = result.batch?.failed ?? result.fail_count
+    if (failed === 0) {
       toast({
         get title() { return t('ui.uploadSucceeded') },
         description: `文件 ${result.display_name} 已上传到 ${result.success_count} 个 Key`
       })
       hasSuccess = true
-    } else if (result.success_count > 0) {
+    } else if (succeeded > 0) {
+      const retry = new Set(result.results.filter(row => !row.success).map(row => row.key_id))
+      selectedKeyIds.value = selected.filter(id => retry.has(id))
       toast({
         get title() { return t('ui.partiallySuccessful') },
-        description: t('ui.succeededValueFailedValue6c5022e', { count: result.success_count, count2: result.fail_count })
+        description: t('ui.succeededValueFailedValue6c5022e', { count: succeeded, count2: failed })
       })
       hasSuccess = true
     } else {
@@ -621,6 +672,7 @@ async function uploadFile(file: globalThis.File) {
       })
     }
   } catch (error: unknown) {
+    if (!isCurrent()) return
     toast({
       get title() { return t('ui.uploadFailed') },
       description: parseApiError(error, t('ui.uploadFailed')),
@@ -630,9 +682,8 @@ async function uploadFile(file: globalThis.File) {
     uploading.value = false
     isDragging.value = false
     // 有成功上传时刷新列表，并重置到第一页
-    if (hasSuccess) {
-      currentPage.value = 1
-      await fetchData()
+    if (hasSuccess && isCurrent()) {
+      await Promise.all([fetchStats(), loadFirstPage()])
     }
   }
 }

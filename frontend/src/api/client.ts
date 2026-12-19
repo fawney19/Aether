@@ -1,6 +1,6 @@
 import axios, { getAdapter } from 'axios'
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig, AxiosAdapter } from 'axios'
-import { NETWORK_CONFIG, AUTH_CONFIG } from '@/config/constants'
+import { NETWORK_CONFIG } from '@/config/constants'
 import { isDemoMode } from '@/config/demo'
 import { getClientDeviceId } from '@/utils/deviceId'
 import { CrossTabRefreshCoordinator } from '@/utils/crossTabRefresh'
@@ -36,37 +36,42 @@ function loadMockRuntime(): Promise<MockRuntime> {
   return mockRuntimePromise
 }
 
-/**
- * 判断请求是否为公共端点
- */
-function requestPath(url?: string): string {
-  if (!url) return ''
-  try { return new URL(url, 'http://aether.local').pathname } catch { return '' }
+type RequestPolicy = 'external' | 'public' | 'device' | 'logout' | 'protected'
+type SessionRequest = InternalAxiosRequestConfig & {
+  _sessionPolicy?: RequestPolicy
+  _sessionId?: number
+  _retry?: boolean
 }
 
-function isPublicEndpoint(url?: string, method?: string): boolean {
-  const path = requestPath(url)
-  const isHealthCheck = ['/health', '/v1/health', '/_gateway/health'].includes(path) &&
-                       method?.toLowerCase() === 'get'
+const anonymousPaths = new Set([
+  '/api/auth/settings', '/api/auth/registration-settings', '/api/auth/verification-status',
+  '/api/auth/invite-code', '/api/modules/user-status', '/api/modules/auth-status',
+])
+const devicePaths = new Set([
+  '/api/auth/login', '/api/auth/register', '/api/auth/send-verification-code',
+  '/api/auth/verify-email', '/api/auth/refresh',
+])
 
-  return path === '/api/public' || path.startsWith('/api/public/') ||
-         path === '/public' || path.startsWith('/public/') ||
-         (!path.startsWith('/api/') && path.endsWith('.json')) ||
-         isHealthCheck
-}
-
-/**
- * 判断是否为认证相关请求
- */
-function isAuthRequest(url?: string): boolean {
-  return ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'].includes(requestPath(url))
-}
-
-function isProtectedOperationalEndpoint(url?: string): boolean {
-  const path = requestPath(url)
-  return path === '/_gateway/metrics' ||
-         path.startsWith('/_gateway/audit/') ||
-         path.startsWith('/_gateway/async-tasks/')
+function requestPolicy(config: InternalAxiosRequestConfig): RequestPolicy {
+  if (!config.url) return 'external'
+  try {
+    const origin = typeof window === 'undefined' ? 'http://aether.local' : window.location.origin
+    const base = new URL(API_BASE_URL || '/', origin)
+    const destination = new URL(config.baseURL || '/', origin)
+    const target = new URL(config.url, destination)
+    if (target.origin !== base.origin || destination.origin !== base.origin) return 'external'
+    const path = target.pathname.replace(/\/+$/, '')
+    if (path === '/api/auth/logout') return 'logout'
+    if (devicePaths.has(path)) return 'device'
+    if (path === '/api/public' || path.startsWith('/api/public/') || anonymousPaths.has(path)) return 'public'
+    if (path.startsWith('/api/') || path === '/_gateway/metrics' ||
+        path.startsWith('/_gateway/audit/') || path.startsWith('/_gateway/async-tasks/')) {
+      return 'protected'
+    }
+  } catch {
+    // Let the transport report the invalid URL without adding session headers.
+  }
+  return 'external'
 }
 
 /**
@@ -122,8 +127,11 @@ class ApiClient {
   private client: AxiosInstance
   private token: string | null = null
   private authStateVersion = 0
-  private isRefreshing = false
+  // A refresh rotates the access token within the same session. Login and
+  // logout advance this counter, invalidating outstanding reads and retries.
+  private sessionId = 0
   private refreshPromise: Promise<string> | null = null
+  private logoutPromise: Promise<void> | null = null
   private readonly refreshCoordinator = new CrossTabRefreshCoordinator()
 
   constructor() {
@@ -150,31 +158,35 @@ class ApiClient {
   private setupInterceptors(): void {
     // 请求拦截器 - 仅处理认证
     this.client.interceptors.request.use(
-      (config) => {
-        const carriesSessionCredentials = requestPath(config.url).startsWith('/api/') ||
-          isProtectedOperationalEndpoint(config.url)
-
-        if (carriesSessionCredentials) {
+      (config: SessionRequest) => {
+        const policy = requestPolicy(config)
+        config._sessionPolicy = policy
+        if (policy === 'external') config.withCredentials = false
+        if (policy === 'protected' || policy === 'device' || policy === 'logout') {
           config.headers['X-Client-Device-Id'] = getClientDeviceId()
-        }
-
-        const requiresAuth = !isPublicEndpoint(config.url, config.method) &&
-                           carriesSessionCredentials
-
-        if (requiresAuth) {
-          const token = this.getToken()
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`
+          if (config._sessionId !== undefined && config._sessionId !== this.sessionId) {
+            throw new axios.CanceledError('Session changed')
           }
+          config._sessionId = this.sessionId
+          if (policy !== 'device' && this.token) config.headers.Authorization = `Bearer ${this.token}`
         }
         return config
       },
-      (error) => Promise.reject(error)
+      error => { throw error },
+      // Bind the session before the caller can sign out or switch accounts.
+      { synchronous: true },
     )
 
     // 响应拦截器
     this.client.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        const config = response.config as SessionRequest
+        if ((config._sessionPolicy === 'protected' || config._sessionPolicy === 'device')
+          && config._sessionId !== this.sessionId) {
+          throw new axios.CanceledError('Session changed')
+        }
+        return response
+      },
       async (error) => this.handleResponseError(error)
     )
   }
@@ -237,7 +249,7 @@ class ApiClient {
       return Promise.reject(error)
     }
 
-    const originalRequest = error.config
+    const originalRequest = error.config as SessionRequest | undefined
 
     // 网络错误或服务器不可达
     if (!error.response) {
@@ -245,8 +257,9 @@ class ApiClient {
       return Promise.reject(error)
     }
 
-    // 认证请求错误,直接返回
-    if (isAuthRequest(originalRequest?.url)) {
+    // Public and credential endpoints own their errors. A late response from
+    // a previous login must never clear or retry in the next session.
+    if (originalRequest?._sessionPolicy !== 'protected' || originalRequest._sessionId !== this.sessionId) {
       return Promise.reject(error)
     }
 
@@ -266,65 +279,26 @@ class ApiClient {
 
     // 处理401错误
     if (status === 401) {
-      return this.handle401Error(error, originalRequest)
+      return this.refreshTokenAndRetry(originalRequest, error)
     }
 
     return Promise.reject(error)
   }
 
-  /**
-   * 处理401认证错误
-   */
-  private async handle401Error(error: import('axios').AxiosError, originalRequest: InternalAxiosRequestConfig & { _retry?: boolean; _retryCount?: number } | undefined): Promise<AxiosResponse> {
-    // 如果不需要认证,直接返回错误
-    if (isPublicEndpoint(originalRequest?.url, originalRequest?.method)) {
-      return Promise.reject(error)
-    }
-
-    // 如果已经重试过,不再重试
-    if (!originalRequest || originalRequest._retry) {
-      return Promise.reject(error)
-    }
-
-    log.debug('Got 401 error, attempting token refresh')
-
-    // 标记为已重试
-    originalRequest._retry = true
-    originalRequest._retryCount = (originalRequest._retryCount || 0) + 1
-
-    // 超过最大重试次数
-    if (originalRequest._retryCount > AUTH_CONFIG.MAX_RETRY_COUNT) {
-      log.error('Max retry attempts reached')
-      return Promise.reject(error)
-    }
-
-    // 如果正在刷新,等待刷新完成
-    if (this.isRefreshing) {
-      try {
-        const accessToken = await this.refreshPromise
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`
-        return this.client.request(originalRequest)
-      } catch {
-        return Promise.reject(error)
-      }
-    }
-
-    // 开始刷新token
-    return this.refreshTokenAndRetry(originalRequest, error)
-  }
-
-  /**
-   * 刷新token并重试原始请求
-   */
   private async refreshTokenAndRetry(
-    originalRequest: InternalAxiosRequestConfig,
+    originalRequest: SessionRequest,
     originalError: import('axios').AxiosError
   ): Promise<AxiosResponse> {
+    if (originalRequest._retry || originalRequest.signal?.aborted) throw originalError
+    originalRequest._retry = true
+    const previousVersion = this.authStateVersion
     try {
-      const accessToken = await this.restoreSession()
-
-      // 重试原始请求
-      originalRequest.headers.Authorization = `Bearer ${accessToken}`
+      // A slower 401 may arrive after the first request finished refreshing.
+      // Requests from this same session can use its new access token directly.
+      if (!this.token || originalRequest.headers.Authorization === `Bearer ${this.token}`) {
+        await this.restoreSession()
+      }
+      if (originalRequest._sessionId !== this.sessionId) throw originalError
       return this.client.request(originalRequest)
     } catch (refreshError: unknown) {
       log.error('Token refresh failed', refreshError instanceof Error ? refreshError.message : String(refreshError))
@@ -332,7 +306,7 @@ class ApiClient {
       // Network errors and refresh-rotation conflicts do not prove that the
       // current access token or another tab's newly rotated session is invalid.
       // Only an authoritative refresh rejection signs the browser out.
-      if (status === 401 || status === 403) {
+      if (previousVersion === this.authStateVersion && (status === 401 || status === 403)) {
         this.clearAuth()
       }
       return Promise.reject(originalError)
@@ -359,6 +333,12 @@ class ApiClient {
   }
 
   setToken(token: string, notifyOtherTabs = false): void {
+    this.sessionId += 1
+    this.refreshPromise = null
+    this.applyToken(token, notifyOtherTabs)
+  }
+
+  private applyToken(token: string, notifyOtherTabs: boolean): void {
     this.purgeLegacyStoredTokens()
     this.authStateVersion += 1
     if (this.token === token) {
@@ -371,12 +351,20 @@ class ApiClient {
     }
   }
 
+  /** A token refresh keeps this identity. Signing out or switching accounts invalidates it. */
+  captureSession(): () => boolean {
+    const session = this.sessionId
+    return () => this.sessionId === session
+  }
+
   getToken(): string | null {
     return this.token
   }
 
   clearAuth(notifyOtherTabs = true, emitLocalEvent = true): void {
     const hadAuth = this.token !== null
+    this.sessionId += 1
+    this.refreshPromise = null
     this.authStateVersion += 1
     this.syncTokenState(null)
     this.purgeLegacyStoredTokens()
@@ -388,24 +376,49 @@ class ApiClient {
     }
   }
 
+  logout(): Promise<void> {
+    if (this.logoutPromise && !this.token) return this.logoutPromise
+    // Dispatch with the current bearer, then invalidate reads immediately.
+    // The response must never clear an account established while it was in flight.
+    const request = this.post('/api/auth/logout', {})
+      .then(() => undefined)
+      .catch(() => { log.warn('网关退出失败，已清除本地登录状态') })
+      .finally(() => {
+        if (this.logoutPromise === request) this.logoutPromise = null
+      })
+    this.logoutPromise = request
+    this.clearAuth()
+    return request
+  }
+
+  async login<T extends { access_token: string }>(credentials: unknown): Promise<T> {
+    // Keep Set-Cookie responses from a previous logout ahead of this login.
+    const session = this.sessionId
+    if (this.logoutPromise) await this.logoutPromise
+    if (session !== this.sessionId) throw new axios.CanceledError('Session changed')
+    const response = await this.post<T>('/api/auth/login', credentials)
+    if (session !== this.sessionId) throw new axios.CanceledError('Session changed')
+    this.setToken(response.data.access_token, true)
+    return response.data
+  }
+
   async restoreSession(notifyOtherTabs = false): Promise<string> {
+    if (this.logoutPromise && !this.token) throw new axios.CanceledError('Signing out')
     if (this.refreshPromise) {
       return this.refreshPromise
     }
 
-    this.isRefreshing = true
     const requestAuthStateVersion = this.authStateVersion
     const restorePromise = (async () => {
       const accessToken = await this.coordinatedRefresh()
       if (requestAuthStateVersion !== this.authStateVersion) {
         throw new Error('Auth state changed during session restore')
       }
-      this.setToken(accessToken, notifyOtherTabs)
+      this.applyToken(accessToken, notifyOtherTabs)
       return accessToken
     })().finally(() => {
       if (this.refreshPromise === restorePromise) {
         this.refreshPromise = null
-        this.isRefreshing = false
       }
     })
     this.refreshPromise = restorePromise

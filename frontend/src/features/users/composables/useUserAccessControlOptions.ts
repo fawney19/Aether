@@ -1,13 +1,11 @@
 import { computed, ref } from 'vue'
-import { getProvidersSummary } from '@/api/endpoints/providers'
-import { getGlobalModels } from '@/api/globalModels'
+import { getProviderOptions, type ProviderOption } from '@/api/endpoints/providers'
+import { getGlobalModelOptions, type GlobalModelOption } from '@/api/globalModels'
 import { adminApi } from '@/api/admin'
-import type { ProviderWithEndpointsSummary } from '@/api/endpoints/types'
-import type { GlobalModelResponse } from '@/api/globalModels'
 
 export function useUserAccessControlOptions() {
-  const providers = ref<ProviderWithEndpointsSummary[]>([])
-  const globalModels = ref<GlobalModelResponse[]>([])
+  const providers = ref<ProviderOption[]>([])
+  const globalModels = ref<GlobalModelOption[]>([])
   const apiFormats = ref<Array<{ value: string; label: string }>>([])
 
   const providerOptions = computed(() =>
@@ -31,12 +29,12 @@ export function useUserAccessControlOptions() {
 
   async function loadAccessControlOptions(): Promise<void> {
     const [providersResponse, modelsData, formatsData] = await Promise.all([
-      getProvidersSummary({ page_size: 9999 }),
-      getGlobalModels({ limit: 1000, is_active: true }),
+      getProviderOptions(),
+      getGlobalModelOptions({ activeOnly: true }),
       adminApi.getApiFormats(),
     ])
-    providers.value = providersResponse.items
-    globalModels.value = modelsData.models || []
+    providers.value = providersResponse
+    globalModels.value = modelsData
     apiFormats.value = formatsData.formats || []
   }
 

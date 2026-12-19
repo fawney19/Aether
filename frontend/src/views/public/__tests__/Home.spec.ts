@@ -38,19 +38,19 @@ describe('home setup examples', () => {
   it('uses the selected account model with one endpoint and placeholder credentials', () => {
     const model = 'team/agent-"B"\nnot-a-setting'
     const cli = ref<CliName>('codex')
-    const { files } = useCliSetup(cli, origin + '/proxy/', model)
-    expect(files.value[0].content).toContain('base_url = "' + origin + '/proxy/v1"')
-    expect(files.value[0].content.split('\n')[1]).toBe('model = ' + JSON.stringify(model))
+    const { files } = useCliSetup(cli, `${origin}/proxy/`, model)
+    expect(files.value[0].content).toContain(`base_url = "${origin}/proxy/v1"`)
+    expect(files.value[0].content.split('\n')[1]).toBe(`model = ${JSON.stringify(model)}`)
     expect(JSON.parse(files.value[1].content)).toEqual({ OPENAI_API_KEY: 'your-api-key' })
     cli.value = 'claude'
     expect(JSON.parse(files.value[0].content).env).toEqual({
-      ANTHROPIC_MODEL: model, ANTHROPIC_BASE_URL: origin + '/proxy', ANTHROPIC_AUTH_TOKEN: 'your-api-key',
+      ANTHROPIC_MODEL: model, ANTHROPIC_BASE_URL: `${origin}/proxy`, ANTHROPIC_AUTH_TOKEN: 'your-api-key',
     })
     cli.value = 'gemini'
     expect(files.value[0].content.split('\n')).toEqual([
-      'GOOGLE_GEMINI_BASE_URL=' + origin + '/proxy',
+      `GOOGLE_GEMINI_BASE_URL=${origin}/proxy`,
       'GEMINI_API_KEY=your-api-key',
-      'GEMINI_MODEL=' + JSON.stringify(model),
+      `GEMINI_MODEL=${JSON.stringify(model)}`,
     ])
   })
 

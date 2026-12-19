@@ -1,5 +1,5 @@
 import apiClient from './client'
-import { log } from '@/utils/logger'
+import type { UserModuleStatus } from './modules'
 
 export interface LoginRequest {
   email: string
@@ -128,6 +128,8 @@ export interface BillingSummary {
 }
 
 export interface User {
+  vscodex_enabled?: boolean
+  provider_plugins_configured?: boolean
   id: string // UUID
   username: string
   email?: string
@@ -144,33 +146,18 @@ export interface User {
 }
 
 export const authApi = {
-  async login(credentials: LoginRequest): Promise<LoginResponse> {
-    const response = await apiClient.post<LoginResponse>('/api/auth/login', credentials)
-    apiClient.setToken(response.data.access_token, true)
-    return response.data
+  login(credentials: LoginRequest): Promise<LoginResponse> {
+    return apiClient.login<LoginResponse>(credentials)
   },
 
-  async logout() {
-    try {
-      // 调用后端登出接口，将 Token 加入黑名单
-      await apiClient.post('/api/auth/logout', {})
-    } catch (error) {
-      // 即使后端登出失败，也要清除本地认证信息
-      log.warn('后端登出失败，仅清除本地认证信息:', error)
-    } finally {
-      // 清除本地认证信息
-      apiClient.clearAuth()
-    }
+  logout() {
+    return apiClient.logout()
   },
 
-  async getCurrentUser(): Promise<User> {
-    const response = await apiClient.get<User>('/api/users/me')
-    return response.data
-  },
-
-  async refreshToken(): Promise<LoginResponse> {
-    const response = await apiClient.post<LoginResponse>('/api/auth/refresh')
-    apiClient.setToken(response.data.access_token)
+  async getCurrentUser() {
+    const response = await apiClient.get<User & { user_modules?: Record<string, UserModuleStatus> }>(
+      '/api/users/me', { params: { include_modules: true } }
+    )
     return response.data
   },
 

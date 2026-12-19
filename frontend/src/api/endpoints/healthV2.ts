@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from '../pagination'
 import client from '@/api/client'
 
 export type HealthObjectKind = 'api_format' | 'model' | 'provider'
@@ -61,7 +62,7 @@ export interface HealthMeta {
   policy: { version: string; minimum_samples: number; healthy_threshold: number; degraded_threshold: number }
 }
 
-export interface HealthEnvelope<T> { meta: HealthMeta; data: T }
+export interface HealthEnvelope<T> extends PaginatedResponse { meta: HealthMeta; data: T }
 export interface HealthSummaryV2 {
   status: ServiceHealthStatus
   object_count: number
@@ -71,7 +72,13 @@ export interface HealthSummaryV2 {
   unknown_count: number
   requests: PublicHealthObject
 }
-export interface HealthObjectsPage<T> { items: T[]; total: number; limit: number; offset: number }
+export interface HealthObjectsPage<T> {
+  items: T[]
+  total: number
+  limit: number
+  offset: number
+  summary?: HealthSummaryV2
+}
 export interface HealthQuery { kind: HealthObjectKind; window: HealthWindow; limit?: number; offset?: number }
 export type PublicHealthQuery = Omit<HealthQuery, 'kind'> & { kind: PublicHealthObjectKind }
 export interface HealthPublication {
@@ -89,10 +96,10 @@ export async function getAdminHealthSummary(query: HealthQuery, signal?: AbortSi
 export async function getPublicHealthSummaryV2(query: PublicHealthQuery, signal?: AbortSignal) {
   return (await client.get<HealthEnvelope<HealthSummaryV2>>(`${publicRoot}/summary`, { params: query, signal })).data
 }
-export async function getAdminHealthObjects(query: HealthQuery, signal?: AbortSignal) {
+export async function getAdminHealthObjects(query: HealthQuery & { include_summary?: boolean }, signal?: AbortSignal) {
   return (await client.get<HealthEnvelope<HealthObjectsPage<AdminHealthObject>>>(`${adminRoot}/objects`, { params: query, signal })).data
 }
-export async function getPublicHealthObjects(query: PublicHealthQuery, signal?: AbortSignal) {
+export async function getPublicHealthObjects(query: PublicHealthQuery & { include_summary?: boolean }, signal?: AbortSignal) {
   return (await client.get<HealthEnvelope<HealthObjectsPage<PublicHealthObject>>>(`${publicRoot}/objects`, { params: query, signal })).data
 }
 export async function getAdminHealthObject(id: string, query: HealthQuery, signal?: AbortSignal) {
@@ -104,7 +111,7 @@ export async function getPublicHealthObject(id: string, query: PublicHealthQuery
 export async function getUserHealthSummary(query: PublicHealthQuery, signal?: AbortSignal) {
   return (await client.get<HealthEnvelope<HealthSummaryV2>>(`${userRoot}/summary`, { params: query, signal })).data
 }
-export async function getUserHealthObjects(query: PublicHealthQuery, signal?: AbortSignal) {
+export async function getUserHealthObjects(query: PublicHealthQuery & { include_summary?: boolean }, signal?: AbortSignal) {
   return (await client.get<HealthEnvelope<HealthObjectsPage<PublicHealthObject>>>(`${userRoot}/objects`, { params: query, signal })).data
 }
 export async function getUserHealthObject(id: string, query: PublicHealthQuery, signal?: AbortSignal) {

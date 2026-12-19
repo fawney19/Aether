@@ -51,7 +51,7 @@ export function Card({
   flush?: boolean
 }) {
   return (
-    <HeroCard render={props => <section {...props} />} className={'react-card' + (flush ? ' flush' : '')}>
+    <HeroCard render={props => <section {...props} />} className={`react-card${flush ? ' flush' : ''}`}>
       {(title || aside) && (
         <div className="block-header">
           <h2>{title}</h2>
@@ -96,7 +96,7 @@ export function Badge({
   marked?: boolean
 }) {
   return (
-    <Chip className={'tag ' + tone} data-status-tone={marked ? tone : undefined}>
+    <Chip className={`tag ${tone}`} data-status-tone={marked ? tone : undefined}>
       {children}
     </Chip>
   )

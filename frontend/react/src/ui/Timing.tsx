@@ -49,7 +49,7 @@ export function Timing({ options, children }: { options: Preferences; children: 
     setPalette(readPalette())
     redrawCharts()
     for (const [token, ms] of Object.entries(timing)) {
-      element.style.setProperty('--t-' + token, Math.max(1, Math.round(ms * rate)) + 'ms')
+      element.style.setProperty(`--t-${token}`, `${Math.max(1, Math.round(ms * rate))}ms`)
     }
     document
       .querySelector('meta[name="theme-color"]')

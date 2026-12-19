@@ -17,7 +17,10 @@
         :class="modelValue.length ? 'text-foreground' : 'text-muted-foreground'"
         class="truncate text-sm"
       >
-        <slot name="selection" :count="modelValue.length">{{ displayText }}</slot>
+        <slot
+          name="selection"
+          :count="modelValue.length"
+        >{{ displayText }}</slot>
         <span
           v-if="invalidItems.length"
           class="text-destructive"

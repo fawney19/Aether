@@ -1,3 +1,6 @@
+import { readCatalogPages } from '../catalogPages'
+import { deleteInBatches, type BatchResponse, type DeletionResult } from '../batches'
+import type { PaginatedResponse } from '../pagination'
 import client from '../client'
 import type { EndpointAPIKey, AllowedModels } from './types'
 import type { QuotaStatusSnapshot } from './types'
@@ -91,17 +94,16 @@ export async function deleteEndpointKey(keyId: string): Promise<{ message: strin
 /**
  * 批量删除 Keys
  */
-export interface BatchDeleteKeysResult {
-  success_count: number
+export interface BatchDeleteKeysResult extends DeletionResult {
   failed_count: number
-  failed: Array<{ id: string; error: string }>
 }
 
 export async function batchDeleteEndpointKeys(ids: string[]): Promise<BatchDeleteKeysResult> {
-  const response = await client.post<BatchDeleteKeysResult>('/api/admin/endpoints/keys/batch-delete', { ids })
-  return response.data
+  return deleteInBatches(ids, async chunk => {
+    const response = await client.post<BatchDeleteKeysResult>('/api/admin/endpoints/keys/batch-delete', { ids: chunk })
+    return response.data
+  })
 }
-
 
 // ========== Provider 级别的 Keys API ==========
 
@@ -109,7 +111,7 @@ export async function batchDeleteEndpointKeys(ids: string[]): Promise<BatchDelet
 /**
  * 获取 Provider 的所有 Keys
  */
-export interface ProviderKeysPageResponse {
+export interface ProviderKeysPageResponse extends PaginatedResponse {
   total: number
   page: number
   page_size: number
@@ -141,6 +143,7 @@ function normalizeProviderKeysPage(
 
   const keys = Array.isArray(value.keys) ? value.keys : []
   return {
+    ...(value.pagination && { pagination: value.pagination }),
     total: typeof value.total === 'number' && Number.isFinite(value.total)
       ? value.total
       : keys.length,
@@ -168,24 +171,12 @@ export async function getProviderKeysPage(
 }
 
 export async function getProviderKeys(providerId: string): Promise<EndpointAPIKey[]> {
-  // 后端默认 limit=100，这里主动分页拉取，避免账号数 >100 时前端被截断
-  const pageSize = 1000
-  let skip = 0
-  const allKeys: EndpointAPIKey[] = []
-
-  while (true) {
-    const response = await client.get(`/api/admin/endpoints/providers/${providerId}/keys`, {
-      params: { skip, limit: pageSize },
+  return readCatalogPages(1000, async (skip, limit) => {
+    const response = await client.get<EndpointAPIKey[]>(`/api/admin/endpoints/providers/${providerId}/keys`, {
+      params: { skip, limit },
     })
-
-    const batch = Array.isArray(response.data) ? (response.data as EndpointAPIKey[]) : []
-    allKeys.push(...batch)
-
-    if (batch.length < pageSize) break
-    skip += pageSize
-  }
-
-  return allKeys
+    return { items: response.data }
+  })
 }
 
 /**
@@ -286,7 +277,7 @@ export async function resetProviderKeyCycleStats(keyId: string): Promise<{
 /**
  * 刷新 Provider 的所有 Key 限额信息（Codex / Antigravity）
  */
-export interface RefreshQuotaResult {
+export interface RefreshQuotaResult extends BatchResponse {
   success: number
   failed: number
   total: number
@@ -314,7 +305,8 @@ export async function refreshProviderQuota(
   providerId: string,
   keyIds?: string[],
 ): Promise<RefreshQuotaResult> {
-  const body = keyIds && keyIds.length > 0 ? { key_ids: keyIds } : undefined
+  // Omitting key_ids requests a refresh of every eligible key. Preserve [].
+  const body = keyIds === undefined ? undefined : { key_ids: keyIds }
   const response = await client.post<RefreshQuotaResult>(
     `/api/admin/endpoints/providers/${providerId}/refresh-quota`,
     body,

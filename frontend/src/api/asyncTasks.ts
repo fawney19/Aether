@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 
 export type AsyncTaskStatus =
@@ -44,8 +45,10 @@ export interface AsyncTaskItem {
   progress_message: string | null
   payload?: unknown
   result?: unknown
-  error_message: string | null
+  error_message?: string | null
   cancel_requested?: boolean
+  has_payload?: boolean
+  has_result?: boolean
   has_error?: boolean
   created_by?: string | null
   provider_id?: string
@@ -65,12 +68,18 @@ export interface AsyncTaskItem {
   submitted_at?: string | null
 }
 
+export interface AsyncTaskEventPage extends PaginatedResponse<null> {
+  items: AsyncTaskEvent[]
+  page: number
+  page_size: number
+}
+
 export interface AsyncTaskEvent {
   id: string
   run_id: string
   event_type: string
   message: string
-  payload: unknown
+  payload?: unknown
   created_at: string
 }
 
@@ -128,13 +137,14 @@ export interface AsyncTaskDetail extends AsyncTaskItem {
   request_metadata?: AsyncTaskRequestMetadata | null
 }
 
-export interface AsyncTaskListResponse {
+export interface AsyncTaskListResponse extends PaginatedResponse {
   items: AsyncTaskItem[]
   total: number
   page: number
   page_size: number
   pages: number
   definitions?: AsyncTaskDefinition[]
+  stats?: AsyncTaskStatsResponse
 }
 
 export interface AsyncTaskStatsResponse {
@@ -159,6 +169,9 @@ export interface AsyncTaskQueryParams {
   model?: string
   page?: number
   page_size?: number
+  include_stats?: boolean
+  include_definitions?: boolean
+  signal?: AbortSignal
 }
 
 function normalizeStatus(status: AsyncTaskStatus): AsyncTaskStatus {
@@ -166,6 +179,11 @@ function normalizeStatus(status: AsyncTaskStatus): AsyncTaskStatus {
   if (status === 'submitted' || status === 'pending') return 'queued'
   if (status === 'completed') return 'succeeded'
   return status
+}
+
+// Older gateways compare boot:<name> directly against the raw URL path.
+function taskSegment(id: string) {
+  return encodeURIComponent(id).replace(/%3A/g, ':')
 }
 
 export const asyncTasksApi = {
@@ -179,42 +197,48 @@ export const asyncTasksApi = {
     if (params.page) searchParams.append('page', params.page.toString())
     if (params.page_size) searchParams.append('page_size', params.page_size.toString())
 
+    if (params.include_stats) searchParams.set('include_stats', 'true')
+    if (params.include_definitions === false) searchParams.set('include_definitions', 'false')
+
     const query = searchParams.toString()
     const url = query ? `/api/admin/tasks?${query}` : '/api/admin/tasks'
-    const response = await apiClient.get<AsyncTaskListResponse>(url)
+    const response = await apiClient.get<AsyncTaskListResponse>(url, { signal: params.signal })
     return response.data
   },
 
-  async getStats(): Promise<AsyncTaskStatsResponse> {
-    const response = await apiClient.get<AsyncTaskStatsResponse>('/api/admin/tasks/stats')
+  async getStats(signal?: AbortSignal): Promise<AsyncTaskStatsResponse> {
+    const response = await apiClient.get<AsyncTaskStatsResponse>('/api/admin/tasks/stats', { signal })
     return response.data
   },
 
-  async getDetail(taskId: string): Promise<AsyncTaskDetail> {
-    const response = await apiClient.get<AsyncTaskDetail>(`/api/admin/tasks/${taskId}`)
+  async getDetail(taskId: string, signal?: AbortSignal): Promise<AsyncTaskDetail> {
+    const response = await apiClient.get<AsyncTaskDetail>(`/api/admin/tasks/${taskSegment(taskId)}`, { signal })
     return response.data
   },
 
-  async getEvents(taskId: string): Promise<{ items: AsyncTaskEvent[] }> {
-    const response = await apiClient.get<{ items: AsyncTaskEvent[] }>(`/api/admin/tasks/${taskId}/events`)
+  async getEvents(taskId: string, page = 1, signal?: AbortSignal): Promise<AsyncTaskEventPage> {
+    const response = await apiClient.get<AsyncTaskEventPage>(`/api/admin/tasks/${taskSegment(taskId)}/events`, {
+      params: { page, page_size: 20, include_payload: false },
+      signal,
+    })
     return response.data
   },
 
   async cancel(taskId: string): Promise<{ id: string; status: string; message: string }> {
-    const response = await apiClient.post<{ id: string; status: string; message: string }>(`/api/admin/tasks/${taskId}/cancel`)
+    const response = await apiClient.post<{ id: string; status: string; message: string }>(`/api/admin/tasks/${taskSegment(taskId)}/cancel`)
     return response.data
   },
 
-  async getVideoBlob(taskId: string): Promise<Blob> {
+  async getVideoBlob(taskId: string, signal?: AbortSignal): Promise<Blob> {
     const response = await apiClient.get<Blob>(
       `/api/admin/video-tasks/${encodeURIComponent(taskId)}/video`,
-      { responseType: 'blob', timeout: 0 },
+      { responseType: 'blob', timeout: 0, signal },
     )
     return response.data
   },
 
   async trigger(taskKey: string, payload: Record<string, unknown> = {}): Promise<{ run_id: string; status: string }> {
-    const response = await apiClient.post<{ run_id: string; status: string }>(`/api/admin/tasks/${taskKey}/trigger`, payload)
+    const response = await apiClient.post<{ run_id: string; status: string }>(`/api/admin/tasks/${taskSegment(taskKey)}/trigger`, payload)
     return response.data
   },
 }

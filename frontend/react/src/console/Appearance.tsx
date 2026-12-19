@@ -31,7 +31,7 @@ function SkinSample({ skin, selected }: { skin: Skin; selected: boolean }) {
           '--sample-surface': surface,
           '--sample-accent': accent,
           '--sample-round': skin.header === 'flat' ? '1px' : '4px',
-          backgroundImage: showScene ? 'url(' + mountain + ')' : undefined,
+          backgroundImage: showScene ? `url(${mountain})` : undefined,
         } as CSSProperties
       }
     >

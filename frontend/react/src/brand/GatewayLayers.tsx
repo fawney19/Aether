@@ -1,4 +1,4 @@
-import { useId, useRef, type PointerEvent } from 'react'
+import { useId, type PointerEvent } from 'react'
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { Check } from 'lucide-react'
 import { AETHER_FULL_PATH } from '@/constants/logoPaths'
@@ -33,9 +33,8 @@ export function GatewayLayers({
   onChange: (index: number) => void
 }) {
   const { tr } = useConsole()
-  const uid = 'gateway' + useId().replace(/[^a-zA-Z0-9]/g, '')
+  const uid = `gateway${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const { reduce, rate } = useTiming()
-  const buttons = useRef<HTMLDivElement>(null)
   const glide = useGlide()
   const cursor = useMotionValue(0)
   const spring = useSpring(cursor, { stiffness: 190, damping: 26 })
@@ -46,7 +45,7 @@ export function GatewayLayers({
     const bounds = e.currentTarget.getBoundingClientRect()
     cursor.set(((e.clientX - bounds.left) * 2) / bounds.width - 1)
   }
-  const url = (id: string) => 'url(#' + uid + id + ')'
+  const url = (id: string) => `url(#${uid}${id})`
   return (
     <div className="gateway-layers">
       <svg
@@ -58,13 +57,13 @@ export function GatewayLayers({
         onPointerLeave={() => cursor.set(0)}
       >
         <defs>
-          <linearGradient id={uid + 'face'} x1="0" x2="1" y1="0" y2=".7">
+          <linearGradient id={`${uid}face`} x1="0" x2="1" y1="0" y2=".7">
             <stop stopColor="var(--glass-far)" />
             <stop offset=".36" stopColor="var(--glass-high)" />
             <stop offset=".68" stopColor="var(--glass-mid)" />
             <stop offset="1" stopColor="var(--glass-near)" />
           </linearGradient>
-          <linearGradient id={uid + 'edge'}>
+          <linearGradient id={`${uid}edge`}>
             <stop stopColor="var(--glass-rim)" />
             <stop offset=".4" stopColor="var(--glass-near)" />
             <stop offset=".48" stopColor="var(--glass-rim)" />
@@ -72,17 +71,17 @@ export function GatewayLayers({
             <stop offset=".56" stopColor="var(--glass-mid)" />
             <stop offset="1" stopColor="var(--glass-rim)" />
           </linearGradient>
-          <linearGradient id={uid + 'trace'}>
+          <linearGradient id={`${uid}trace`}>
             <stop stopColor="var(--quiet)" stopOpacity="0" />
             <stop offset="1" stopColor="var(--quiet)" stopOpacity=".65" />
           </linearGradient>
-          <linearGradient id={uid + 'enamel'} x1=".15" y1="0" x2=".85" y2="1">
+          <linearGradient id={`${uid}enamel`} x1=".15" y1="0" x2=".85" y2="1">
             <stop stopColor="var(--metal-far)" />
             <stop offset=".48" stopColor="var(--metal-mid)" />
             <stop offset=".79" stopColor="var(--metal-near)" />
             <stop offset="1" stopColor="var(--metal-mid)" />
           </linearGradient>
-          <linearGradient id={uid + 'rim'}>
+          <linearGradient id={`${uid}rim`}>
             <stop stopColor="var(--metal-near)" />
             <stop offset=".28" stopColor="var(--metal-mid)" />
             <stop offset=".48" stopColor="var(--metal-far)" />
@@ -91,7 +90,7 @@ export function GatewayLayers({
             <stop offset="1" stopColor="var(--metal-near)" />
           </linearGradient>
           <pattern
-            id={uid + 'etch'}
+            id={`${uid}etch`}
             width="5"
             height="5"
             patternUnits="userSpaceOnUse"
@@ -102,7 +101,7 @@ export function GatewayLayers({
         </defs>
         <g className="connection-traces" fill="none" strokeWidth=".8">
           {paths.map((d, i) => (
-            <g key={i} transform={'translate(0 ' + (i - 1) * 52 + ')'}>
+            <g key={i} transform={`translate(0 ${(i - 1) * 52})`}>
               <path d={d} stroke={url('trace')} />
               {i === selected && !reduce && (
                 <path
@@ -169,7 +168,7 @@ export function GatewayLayers({
                 {pins.map(p => (
                   <path
                     key={p}
-                    d={'M' + p + ' ' + (46 + p * 0.47) + 'v2.3'}
+                    d={`M${p} ${46 + p * 0.47}v2.3`}
                     stroke="currentColor"
                     opacity=".74"
                     strokeWidth="1.2"
@@ -189,7 +188,7 @@ export function GatewayLayers({
           {layers.map((_, i) => (
             <g
               key={i}
-              transform={'translate(0 ' + (i - 1) * 50 + ')'}
+              transform={`translate(0 ${(i - 1) * 50})`}
               className="layer-wire"
               data-current={selected === i || undefined}
             >
@@ -207,7 +206,6 @@ export function GatewayLayers({
       <div
         role="group"
         className="layer-actions"
-        ref={buttons}
         aria-label={tr('接入进度', 'Setup progress')}
         onKeyDown={e => {
           const delta = ['ArrowRight', 'ArrowDown'].includes(e.key)
@@ -216,7 +214,7 @@ export function GatewayLayers({
               ? -1
               : 0
           if (!delta || !(e.target instanceof HTMLButtonElement)) return
-          const keys = Array.from(buttons.current!.querySelectorAll('button'))
+          const keys = Array.from(e.currentTarget.querySelectorAll('button'))
           const next = (keys.indexOf(e.target) + delta + keys.length) % keys.length
           e.preventDefault()
           keys[next].focus({ preventScroll: true })
@@ -228,7 +226,7 @@ export function GatewayLayers({
             key={i}
             className="layer-label"
             aria-pressed={selected === i}
-            aria-label={label + ' · ' + (done ? tr('已配置', 'Configured') : tr('待处理', 'Pending'))}
+            aria-label={`${label} · ${done ? tr('已配置', 'Configured') : tr('待处理', 'Pending')}`}
             onPress={() => onChange(i)}
           >
             {done ? (

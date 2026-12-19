@@ -39,7 +39,7 @@ function Breakdown({ report, query, onView }: { report: PeriodReport } & ReportL
   ] as const
   const rows = useMemo(() => reportRows(report, dimension), [report, dimension])
   const ordered = useMemo(() => orderRows(rows, sort, direction), [rows, sort, direction])
-  const title = groups.find(g => g.id === dimension)!.label
+  const title = groups.find(g => g.id === dimension)?.label ?? groups[0].label
   const headings = [
     { key: 'requests', label: tr('请求量', 'Requests') },
     { key: 'failed', label: tr('失败', 'Failed') },
@@ -109,7 +109,7 @@ function Breakdown({ report, query, onView }: { report: PeriodReport } & ReportL
                     <tr key={row.key}>
                       <th scope="row">
                         {link ? (
-                          <NavLink href={link} aria-label={tr('查看请求', 'View requests') + ' · ' + name}>
+                          <NavLink href={link} aria-label={`${tr('查看请求', 'View requests')} · ${name}`}>
                             {name}
                           </NavLink>
                         ) : (
@@ -120,7 +120,7 @@ function Breakdown({ report, query, onView }: { report: PeriodReport } & ReportL
                       <td>
                         {row.failed > 0 ? (
                           <CountLink
-                            name={name + ' · ' + tr('失败请求', 'Failed requests')}
+                            name={`${name} · ${tr('失败请求', 'Failed requests')}`}
                             label={count(row.failed)}
                             path={rowPath(row, true)}
                             warning
@@ -129,7 +129,7 @@ function Breakdown({ report, query, onView }: { report: PeriodReport } & ReportL
                           count(row.failed)
                         )}
                       </td>
-                      <td title={count(row.success) + ' / ' + count(row.terminal)}>{successLabel}</td>
+                      <td title={`${count(row.success)} / ${count(row.terminal)}`}>{successLabel}</td>
                       <td>
                         <Price exact amount={row.amount} />
                       </td>
@@ -181,14 +181,14 @@ function FailureSummary({ report }: { report: PeriodReport }) {
           <span>{tr('请求占比', 'Share of traffic')}</span>
           <b>{share}</b>
           <div aria-hidden>
-            <i style={{ width: focus.share * 100 + '%' }} />
+            <i style={{ width: `${focus.share * 100}%` }} />
           </div>
         </div>
         <div className="share-row incident">
           <span>{tr('失败占比', 'Share of failures')}</span>
           <b>{percentOf(portion, locale)}</b>
           <div aria-hidden>
-            <i style={{ width: portion * 100 + '%' }} />
+            <i style={{ width: `${portion * 100}%` }} />
           </div>
         </div>
         <p>
@@ -257,21 +257,19 @@ export function PeriodAnalysis({
     )
   if (coverage.usage_available_count < coverage.request_count)
     notices.push(
-      tr('有用量数据 ', 'Usage reported ') +
-        count(coverage.usage_available_count) +
-        ' / ' +
-        count(coverage.request_count),
+      `${tr('有用量数据 ', 'Usage reported ') + count(coverage.usage_available_count)} / ${count(
+        coverage.request_count,
+      )}`,
     )
   if (coverage.pricing_available_count < coverage.request_count)
     notices.push(
-      tr('已知价格 ', 'Priced ') +
-        count(coverage.pricing_available_count) +
-        ' / ' +
-        count(coverage.request_count),
+      `${tr('已知价格 ', 'Priced ') + count(coverage.pricing_available_count)} / ${count(
+        coverage.request_count,
+      )}`,
     )
   if (coverage.settled_count < coverage.request_count)
     notices.push(
-      tr('已结算 ', 'Settled ') + count(coverage.settled_count) + ' / ' + count(coverage.request_count),
+      `${tr('已结算 ', 'Settled ') + count(coverage.settled_count)} / ${count(coverage.request_count)}`,
     )
   return (
     <section className="report-period" aria-label={tr('时段分析', 'Period analysis')}>

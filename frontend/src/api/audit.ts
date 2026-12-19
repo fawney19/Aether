@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 
 export interface AuditLog {
@@ -19,7 +20,7 @@ export interface PaginationMeta {
   count: number
 }
 
-export interface AuditLogsResponse {
+export interface AuditLogsResponse extends PaginatedResponse {
   items: AuditLog[]
   meta: PaginationMeta
   filters?: Record<string, unknown>
@@ -33,9 +34,12 @@ export interface AuditFilters {
   offset?: number
 }
 
-function normalizeAuditResponse(data: Record<string, unknown>): AuditLogsResponse {
+function normalizeAuditResponse(data: Record<string, unknown> & PaginatedResponse): AuditLogsResponse {
   const items: AuditLog[] = (data.items ?? data.logs ?? []) as AuditLog[]
-  const meta: PaginationMeta = (data.meta as PaginationMeta) ?? {
+  const { pagination } = data
+  const meta: PaginationMeta = pagination ? {
+    total: pagination.total, limit: pagination.limit, offset: pagination.offset, count: items.length,
+  } : (data.meta as PaginationMeta) ?? {
     total: (data.total as number) ?? items.length,
     limit: (data.limit as number) ?? items.length,
     offset: (data.offset as number) ?? 0,
@@ -45,6 +49,7 @@ function normalizeAuditResponse(data: Record<string, unknown>): AuditLogsRespons
   return {
     items,
     meta,
+    ...(pagination && { pagination }),
     filters: data.filters as Record<string, unknown> | undefined
   }
 }

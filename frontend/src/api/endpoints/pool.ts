@@ -1,3 +1,5 @@
+import type { BatchResponse } from '../batches'
+import type { PaginatedResponse } from '../pagination'
 import client from '../client'
 import { buildCacheKey, cachedRequest } from '@/utils/cache'
 import type {
@@ -203,7 +205,7 @@ export interface PoolSchedulingReason {
   detail?: string | null
 }
 
-export interface PoolKeysPageResponse {
+export interface PoolKeysPageResponse extends PaginatedResponse {
   total: number
   page: number
   page_size: number
@@ -260,7 +262,7 @@ export interface PoolMemberScoreItem extends PoolKeyScoreDetail {
   key?: PoolScoreKeySummary | null
 }
 
-export interface PoolScoresResponse {
+export interface PoolScoresResponse extends PaginatedResponse<null> {
   provider_id: string
   page: number
   page_size: number
@@ -387,7 +389,7 @@ export interface PoolKeyBatchModelSyncResult {
   error?: string
 }
 
-export interface PoolKeyBatchUpdateResponse {
+export interface PoolKeyBatchUpdateResponse extends BatchResponse {
   affected: number
   message: string
   model_sync: PoolKeyBatchModelSyncResult | null
@@ -409,7 +411,7 @@ export interface PoolBatchImportRequest {
   settings?: PoolKeySettingsPatch
 }
 
-export interface PoolBatchImportResult {
+export interface PoolBatchImportResult extends BatchResponse {
   imported: number
   skipped: number
   errors: Array<{ index: number; reason: string }>
@@ -505,11 +507,17 @@ export async function resolvePoolKeySelection(
   return response.data
 }
 
+export interface PoolBatchActionResponse extends BatchResponse {
+  affected: number
+  message: string
+  task_id?: string
+}
+
 export async function batchActionPoolKeys(
   providerId: string,
   body: PoolBatchAction,
-): Promise<{ affected: number; message: string; task_id?: string }> {
-  const response = await client.post<{ affected: number; message: string; task_id?: string }>(
+): Promise<PoolBatchActionResponse> {
+  const response = await client.post<PoolBatchActionResponse>(
     `/api/admin/pool/${providerId}/keys/batch-action`,
     body,
     { timeout: POOL_BATCH_ACTION_TIMEOUT_MS },

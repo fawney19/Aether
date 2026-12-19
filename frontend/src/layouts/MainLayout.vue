@@ -189,7 +189,10 @@
 
     <template #header>
       <!-- Mobile Header (matches Home page style) -->
-      <header v-if="!consoleFrame" class="lg:hidden fixed top-0 left-0 right-0 z-50 border-b border-[var(--shell-border)] bg-[var(--shell-glass)] backdrop-blur-xl transition-all">
+      <header
+        v-if="!consoleFrame"
+        class="lg:hidden fixed top-0 left-0 right-0 z-50 border-b border-[var(--shell-border)] bg-[var(--shell-glass)] backdrop-blur-xl transition-all"
+      >
         <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
           <div class="flex min-w-0 items-center justify-between gap-2">
             <!-- Logo & Brand -->
@@ -365,7 +368,10 @@
 
       <!-- Desktop Page Header -->
       <header :class="consoleFrame ? 'console-services' : 'hidden lg:flex min-h-16 gap-4 px-8 py-3 items-center justify-between shrink-0 border-b border-[#3d3929]/5 dark:border-white/5 sticky top-0 z-40 backdrop-blur-md bg-[#faf9f5]/90 dark:bg-[#191714]/90'">
-        <div v-if="!consoleFrame" class="flex min-w-0 flex-col gap-0.5">
+        <div
+          v-if="!consoleFrame"
+          class="flex min-w-0 flex-col gap-0.5"
+        >
           <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <template
               v-for="(crumb, index) in breadcrumbs"
@@ -509,8 +515,9 @@ import { computed, inject, provide, ref, watch, onMounted, onUnmounted, type Com
 import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { provideConsolePage } from '@/composables/useConsolePage'
 import { useModuleStore } from '@/stores/modules'
-import { useNavigationModules } from '@/layouts/main-layout/modules'
+import { isAdminWorkspace, useNavigationModules } from '@/layouts/main-layout/modules'
 import { useSiteInfo } from '@/composables/useSiteInfo'
 import { useToast } from '@/composables/useToast'
 import { useSidebarResize } from '@/composables/useSidebarResize'
@@ -557,14 +564,16 @@ const consoleFrame = inject<Component | null>('aether:console-frame', null)
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+provideConsolePage(authStore)
 const moduleStore = useModuleStore()
-useNavigationModules(() => authStore.canAccessAdmin)
+const adminView = computed(() => isAdminWorkspace(route.path, authStore.canAccessAdmin))
+useNavigationModules(() => adminView.value, () => authStore.user?.id)
 const announcementStore = useAnnouncementStore()
 const { siteName, siteSubtitle } = useSiteInfo()
 const { success, error: showError } = useToast()
 const { t, locale } = useI18n()
 const isDemo = computed(() => isDemoMode())
-const isAdmin = computed(() => authStore.user?.role === 'admin')
+const isAdmin = computed(() => authStore.isAdmin)
 
 const showAuthError = ref(false)
 const mobileMenuOpen = ref(false)
@@ -1277,9 +1286,9 @@ function prefetchNavigationItem(href: string) {
 
 const navigation = computed(() => {
   return buildNavigation({
-    canAccessAdmin: authStore.canAccessAdmin,
+    canAccessAdmin: adminView.value,
     modules: moduleStore.modules,
-    isModuleActive: authStore.canAccessAdmin ? moduleStore.isActive : moduleStore.isUserActive,
+    isModuleActive: adminView.value ? moduleStore.isActive : moduleStore.isUserActive,
     t,
   })
 })

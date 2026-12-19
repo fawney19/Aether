@@ -16,7 +16,7 @@ export function useNumbers() {
       n == null || !Number.isFinite(n) ? '—' : normal.format(n)
     const compact = (n: number | null | undefined) => (n != null && n >= 1e5 ? short.format(n) : count(n))
     const time = (n: number | null | undefined) =>
-      n == null || !Number.isFinite(n) ? '—' : n >= 1000 ? count(n / 1000) + ' s' : count(n) + ' ms'
+      n == null || !Number.isFinite(n) ? '—' : n >= 1000 ? `${count(n / 1000)} s` : `${count(n)} ms`
     const stamp = (instant: string, zone: string) =>
       new Intl.DateTimeFormat(locale, {
         timeZone: zone,
@@ -74,7 +74,7 @@ export function CountLink({
   return path ? (
     <NavLink
       href={path}
-      aria-label={name + ' · ' + label}
+      aria-label={`${name} · ${label}`}
       className="report-count"
       data-warning={warning || undefined}
     >

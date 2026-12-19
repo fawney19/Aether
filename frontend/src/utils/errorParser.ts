@@ -2,18 +2,8 @@
  * 解析 API 错误响应，提取友好的错误信息
  */
 
-import { isApiError } from '@/types/apiError'
+import { isApiError, readApiErrorMessage, type ApiValidationError as ValidationError } from '@/types/apiError'
 import { translate, type MessageKey } from '@/i18n'
-
-/**
- * Pydantic 验证错误项
- */
-interface ValidationError {
-  loc: (string | number)[]
-  msg: string
-  type: string
-  ctx?: Record<string, unknown>
-}
 
 /**
  * 已知字段的消息 key。
@@ -115,7 +105,7 @@ function getFieldName(loc: (string | number)[]): string {
   const fieldPath = loc.filter(item => item !== 'body').join('.')
   const fieldKey = String(loc[loc.length - 1])
 
-  const key = fieldNameMap[fieldKey]
+  const key = Object.prototype.hasOwnProperty.call(fieldNameMap, fieldKey) ? fieldNameMap[fieldKey] : undefined
   return key ? translate(key) : fieldPath || translate('feedback.error.field.default')
 }
 
@@ -124,7 +114,7 @@ function getFieldName(loc: (string | number)[]): string {
  */
 function formatValidationError(error: ValidationError): string {
   const fieldName = getFieldName(error.loc)
-  const errorFormatter = errorTypeMap[error.type]
+  const errorFormatter = Object.prototype.hasOwnProperty.call(errorTypeMap, error.type) ? errorTypeMap[error.type] : undefined
 
   if (errorFormatter) {
     const errorMsg = errorFormatter(error)
@@ -185,48 +175,8 @@ export function parseApiError(err: unknown, defaultMessage: string = translate('
     return translate('feedback.error.network')
   }
 
-  const data = err.response?.data
-
-  // 1. 处理 {error: {type, message}} 格式（ProxyException 返回格式）
-  if (data?.error?.message) {
-    return normalizeKnownApiErrorMessage(data.error.message)
-  }
-
-  const detail = data?.detail
-
-  // 如果没有 detail 字段
-  if (!detail) {
-    return normalizeKnownApiErrorMessage(data?.message || err.message || defaultMessage)
-  }
-
-  // 1. 处理 Pydantic 验证错误（数组格式）
-  if (Array.isArray(detail)) {
-    const errors = detail
-      .map((error: ValidationError) => formatValidationError(error))
-      .join('\n')
-    return errors || defaultMessage
-  }
-
-  // 2. 处理字符串错误
-  if (typeof detail === 'string') {
-    return normalizeKnownApiErrorMessage(detail)
-  }
-
-  // 3. 处理对象错误
-  if (typeof detail === 'object') {
-    // 可能是自定义错误对象
-    if ((detail as Record<string, unknown>).message) {
-      return normalizeKnownApiErrorMessage(String((detail as Record<string, unknown>).message))
-    }
-    // 尝试 JSON 序列化
-    try {
-      return JSON.stringify(detail, null, 2)
-    } catch {
-      return defaultMessage
-    }
-  }
-
-  return defaultMessage
+  const message = readApiErrorMessage(err.response.data, formatValidationError)
+  return normalizeKnownApiErrorMessage(message ?? defaultMessage)
 }
 
 /**

@@ -43,7 +43,11 @@
         </div>
       </div>
 
-      <p v-if="activeOnly" class="px-4 py-2 text-sm" role="status">
+      <p
+        v-if="activeOnly"
+        class="px-4 py-2 text-sm"
+        role="status"
+      >
         {{ getI18nLocale() === 'zh-CN'
           ? '当前网关仅支持查看有效公告。更新网关后可管理已停用和定时公告。'
           : 'This gateway only lists active announcements. Update it to manage inactive and scheduled announcements.' }}
@@ -56,9 +60,17 @@
         <Loader2 class="w-8 h-8 animate-spin text-primary" />
       </div>
 
-      <div v-else-if="loadError" role="alert" class="flex items-center gap-3 p-4">
+      <div
+        v-else-if="loadError"
+        role="alert"
+        class="flex items-center gap-3 p-4"
+      >
         <span>{{ t('ui.failedToLoadAnnouncements') }}</span>
-        <Button variant="outline" size="sm" @click="loadAnnouncements(currentPage)">
+        <Button
+          variant="outline"
+          size="sm"
+          @click="loadAnnouncements(currentPage)"
+        >
           {{ t('vscodex.connection.retry') }}
         </Button>
       </div>

@@ -32,7 +32,8 @@ export function createWidgets() {
           const target = ref<HTMLElement>()
           const id = String(++sequence)
           function update() {
-            const node = target.value!
+            const node = target.value
+            if (!node) return
             portals.set(node, createPortal(createElement(Component, props.model as Props), node, id))
             publish()
           }

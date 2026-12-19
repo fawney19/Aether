@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 
+const user = vi.hoisted(() => ({ vscodex_enabled: undefined as boolean | undefined }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user }) }))
+
 const vscodexApiMock = vi.hoisted(() => ({
   listDevices: vi.fn(),
   createPairing: vi.fn(),
@@ -104,6 +107,7 @@ function dispatchFrameMessage(options: {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  user.vscodex_enabled = undefined
   vscodexApiMock.listDevices.mockResolvedValue([
     {
       id: 'device-1',
@@ -135,6 +139,26 @@ afterEach(() => {
 })
 
 describe('VscodeControl iframe bridge', () => {
+  it('skips the initial device lookup when disabled but keeps retry available', async () => {
+    user.vscodex_enabled = false
+    vscodexApiMock.listDevices.mockResolvedValueOnce([])
+    const { root } = await mountDeviceList()
+    expect(vscodexApiMock.listDevices).not.toHaveBeenCalled()
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('vscodex.devices.unavailable')
+    expect(root.querySelector('[data-testid="vscodex-pairing-state"]')).toBeNull()
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click()
+    await settle()
+    expect(vscodexApiMock.listDevices).toHaveBeenCalledOnce()
+    expect(root.querySelector('[role="alert"]')).toBeNull()
+    expect(root.querySelector('[data-testid="vscodex-pairing-state"]')).not.toBeNull()
+  })
+
+  it('loads the device list immediately when enabled', async () => {
+    user.vscodex_enabled = true
+    await mountControl()
+    expect(vscodexApiMock.listDevices).toHaveBeenCalledOnce()
+  })
+
   it.each([
     [503, 'vscodex.devices.unavailable'],
     [502, 'vscodex.devices.unavailable'],

@@ -12,14 +12,14 @@ import { useConsole } from './store'
 const Studio = lazy(() => import('../features/Studio'))
 function readLayout(key: string, fallback: string) {
   try {
-    return localStorage.getItem('aether.preview.' + key) ?? fallback
+    return localStorage.getItem(`aether.preview.${key}`) ?? fallback
   } catch {
     return fallback
   }
 }
 function persist(key: string, value: string) {
   try {
-    localStorage.setItem('aether.preview.' + key, value)
+    localStorage.setItem(`aether.preview.${key}`, value)
   } catch {
     /* temporary mode */
   }
@@ -92,7 +92,7 @@ export function Shell() {
       data-collapsed={side && collapsed}
       data-layout={layout}
       data-sizing={sizing}
-      style={{ '--rail-width': railWidth + 'px' } as CSSProperties}
+      style={{ '--rail-width': `${railWidth}px` } as CSSProperties}
     >
       {!mobile && side && (
         <aside className="rail sidebar" data-compact={collapsed}>

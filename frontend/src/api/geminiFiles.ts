@@ -2,6 +2,8 @@
  * Gemini Files 管理 API
  */
 
+import type { BatchResponse } from './batches'
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 
 export interface FileMappingResponse {
@@ -18,7 +20,7 @@ export interface FileMappingResponse {
   is_expired: boolean
 }
 
-export interface FileMappingListResponse {
+export interface FileMappingListResponse extends PaginatedResponse {
   items: FileMappingResponse[]
   total: number
   page: number
@@ -54,7 +56,7 @@ export interface UploadResultItem {
   error: string | null
 }
 
-export interface UploadResponse {
+export interface UploadResponse extends BatchResponse {
   display_name: string
   mime_type: string
   size_bytes: number

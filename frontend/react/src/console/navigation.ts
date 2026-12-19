@@ -157,7 +157,7 @@ export function workspaceNavigation(menus: Menu[], admin: boolean, lang: Lang): 
     key,
     title: lang === 'zh' ? zh : en,
     items: names.flatMap(name => {
-      const path = '/admin/' + name
+      const path = `/admin/${name}`
       const item = remaining.get(path)
       remaining.delete(path)
       return item ? [item] : []

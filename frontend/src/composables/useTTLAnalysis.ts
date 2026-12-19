@@ -1,4 +1,5 @@
-import { translate } from '@/i18n'
+import { translate, useI18n } from '@/i18n'
+import { useLatestRequest } from './useLatestRequest'
 import type { TimeScatterChartData } from '@/components/charts/types'
 /**
  * TTL 分析 composable
@@ -75,90 +76,79 @@ export function getFrequencyClass(ttl: number): string {
 }
 
 export function useTTLAnalysis() {
-  const { error: showError, info: showInfo } = useToast()
+  const { error: showError } = useToast()
+  const { locale } = useI18n()
+  const ttl = useLatestRequest()
+  const hit = useLatestRequest()
+  const timeline = useLatestRequest()
 
   // 状态
   const ttlAnalysis = ref<TTLAnalysisResponse | null>(null)
   const hitAnalysis = ref<CacheHitAnalysisResponse | null>(null)
-  const ttlAnalysisLoading = ref(false)
-  const hitAnalysisLoading = ref(false)
+  const ttlAnalysisLoading = ttl.loading
+  const hitAnalysisLoading = hit.loading
   const analysisHours = ref('24')
 
   // 用户散点图展开状态
   const expandedUserId = ref<string | null>(null)
   const userTimelineData = ref<IntervalTimelineResponse | null>(null)
-  const userTimelineLoading = ref(false)
+  const userTimelineLoading = timeline.loading
 
   // 计算属性：是否正在加载
   const isLoading = computed(() => ttlAnalysisLoading.value || hitAnalysisLoading.value)
 
-  // 获取 TTL 分析数据
-  async function fetchTTLAnalysis() {
-    ttlAnalysisLoading.value = true
-    try {
-      const hours = parseInt(analysisHours.value)
-      const result = await cacheAnalysisApi.analyzeTTL({ hours })
-      ttlAnalysis.value = result
-
-      if (result.total_users_analyzed === 0) {
-        const periodText = hours >= 24 ? `${hours / 24} 天` : `${hours} 小时`
-        showInfo(`未找到符合条件的数据（最近 ${periodText}）`)
-      }
-    } catch (error) {
-      showError('获取 TTL 分析失败')
-      log.error('获取 TTL 分析失败', error)
-    } finally {
-      ttlAnalysisLoading.value = false
+  function report(zh: string, en: string) {
+    return (error: unknown) => {
+      showError(locale.value === 'zh-CN' ? zh : en)
+      log.error(en, error)
     }
   }
 
-  // 获取缓存命中分析数据
-  async function fetchHitAnalysis() {
-    hitAnalysisLoading.value = true
-    try {
-      hitAnalysis.value = await cacheAnalysisApi.analyzeHit({
-        hours: parseInt(analysisHours.value)
-      })
-    } catch (error) {
-      showError('获取缓存命中分析失败')
-      log.error('获取缓存命中分析失败', error)
-    } finally {
-      hitAnalysisLoading.value = false
-    }
+  function fetchTTLAnalysis() {
+    ttlAnalysis.value = null
+    return ttl.run(
+      signal => cacheAnalysisApi.analyzeTTL({ hours: Number(analysisHours.value) }, signal),
+      result => { ttlAnalysis.value = result },
+      report('获取 TTL 分析失败', 'Could not load TTL analysis'),
+    )
   }
 
-  // 获取指定用户的时间线数据
-  async function fetchUserTimeline(userId: string) {
-    userTimelineLoading.value = true
-    try {
-      userTimelineData.value = await cacheAnalysisApi.getIntervalTimeline({
-        hours: parseInt(analysisHours.value),
-        limit: 2000,
-        user_id: userId
-      })
-    } catch (error) {
-      showError('获取用户时间线数据失败')
-      log.error('获取用户时间线数据失败', error)
-    } finally {
-      userTimelineLoading.value = false
-    }
+  function fetchHitAnalysis() {
+    hitAnalysis.value = null
+    return hit.run(
+      signal => cacheAnalysisApi.analyzeHit({ hours: Number(analysisHours.value) }, signal),
+      result => { hitAnalysis.value = result },
+      report('获取缓存命中分析失败', 'Could not load cache hit analysis'),
+    )
   }
 
-  // 切换用户行展开状态
-  async function toggleUserExpand(userId: string) {
-    if (expandedUserId.value === userId) {
-      expandedUserId.value = null
-      userTimelineData.value = null
-    } else {
-      expandedUserId.value = userId
-      await fetchUserTimeline(userId)
-    }
+  function fetchUserTimeline(userId: string) {
+    userTimelineData.value = null
+    // The timeline cache can be shared with another view. Only discard this
+    // view's subscription when its selection changes.
+    return timeline.run(
+      () => cacheAnalysisApi.getIntervalTimeline({
+        hours: Number(analysisHours.value), limit: 2000, user_id: userId,
+      }),
+      result => { userTimelineData.value = result },
+      report('获取用户时间线数据失败', 'Could not load the user timeline'),
+    )
   }
 
-  // 刷新所有分析数据
-  async function refreshAnalysis() {
+  function closeTimeline() {
+    timeline.cancel()
     expandedUserId.value = null
     userTimelineData.value = null
+  }
+
+  async function toggleUserExpand(userId: string) {
+    if (expandedUserId.value === userId) return closeTimeline()
+    expandedUserId.value = userId
+    await fetchUserTimeline(userId)
+  }
+
+  async function refreshAnalysis() {
+    closeTimeline()
     await Promise.all([fetchTTLAnalysis(), fetchHitAnalysis()])
   }
 

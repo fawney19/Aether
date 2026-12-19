@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import client from './client'
 import type { OverviewRange } from './overview'
 
@@ -39,7 +40,7 @@ export interface ProviderExpenseTotals {
   subscription_amount: string
   other_amount: string
 }
-export interface ProviderExpenses {
+export interface ProviderExpenses extends PaginatedResponse {
   items: ProviderExpense[]
   total: number
   limit: number

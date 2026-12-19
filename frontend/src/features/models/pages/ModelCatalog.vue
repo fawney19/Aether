@@ -65,7 +65,10 @@
                 colspan="4"
                 class="text-center py-12 text-muted-foreground"
               >
-                <span v-if="loadError" role="alert">{{ t('ui.failedToLoadModels') }}</span>
+                <span
+                  v-if="loadError"
+                  role="alert"
+                >{{ t('ui.failedToLoadModels') }}</span>
                 <span v-else-if="models.length === 0">{{ locale === 'zh-CN' ? '当前账户暂无可用模型' : 'No models are available for this account.' }}</span>
                 <span v-else>{{ t('ui.noMatchingModelsFound') }}</span>
               </TableCell>
@@ -108,7 +111,9 @@
                         class="text-primary shrink-0"
                         @click.stop
                         @mousedown.stop
-                      >{{ locale === 'zh-CN' ? '接入配置' : 'Set up' }}</RouterLink>
+                      >
+                        {{ locale === 'zh-CN' ? '接入配置' : 'Set up' }}
+                      </RouterLink>
                     </div>
                   </div>
                 </TableCell>
@@ -195,7 +200,9 @@
                     class="text-primary shrink-0"
                     @click.stop
                     @mousedown.stop
-                  >{{ locale === 'zh-CN' ? '接入配置' : 'Set up' }}</RouterLink>
+                  >
+                    {{ locale === 'zh-CN' ? '接入配置' : 'Set up' }}
+                  </RouterLink>
                 </div>
               </div>
               <Badge :variant="model.is_active ? 'success' : 'secondary'">
@@ -211,7 +218,10 @@
               >
                 In: ${{ getFirstTierPrice(model, 'input')?.toFixed(2) || '-' }} / Out: ${{ getFirstTierPrice(model, 'output')?.toFixed(2) || '-' }}
               </span>
-              <span v-if="model.default_price_per_request != null" class="font-mono">
+              <span
+                v-if="model.default_price_per_request != null"
+                class="font-mono"
+              >
                 ${{ model.default_price_per_request.toFixed(3) }}{{ t('ui.requestad9c0d7') }}
               </span>
               <span class="font-mono">{{ formatUsageCount(model.usage_count || 0) }} {{ t('ui.times') }}</span>

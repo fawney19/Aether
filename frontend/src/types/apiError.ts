@@ -5,16 +5,21 @@
 
 import type { AxiosError } from 'axios'
 
-/**
- * 后端标准错误响应格式
- */
+export interface ApiValidationError {
+  loc: (string | number)[]
+  msg: string
+  type: string
+  ctx?: Record<string, unknown>
+}
+
+/** The console accepts both gateway and legacy validation responses. */
 export interface ApiErrorResponse {
   error?: {
     type?: string
     message?: string
     details?: Record<string, unknown>
   }
-  detail?: string
+  detail?: string | { message?: string } | ApiValidationError[]
   message?: string
 }
 
@@ -39,41 +44,48 @@ export function isApiError(error: unknown): error is ApiError {
   )
 }
 
-/**
- * 从错误对象中安全提取错误消息
- */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length ? value : undefined
+}
+
+/** Extract display text without rewriting the response or exposing arbitrary fields. */
+export function readApiErrorMessage(
+  data: unknown,
+  formatValidation?: (entry: ApiValidationError) => string,
+): string | undefined {
+  if (!isRecord(data)) return undefined
+  const { error, detail } = data
+  const primary = isRecord(error) ? text(error.message) : text(error)
+  // A general HTTP error can accompany more useful field-level messages.
+  if (Array.isArray(detail)) {
+    const lines: string[] = []
+    for (const entry of detail) {
+      if (!isRecord(entry)) continue
+      const msg = text(entry.msg) ?? text(entry.message)
+      if (!msg) continue
+      const { loc, type, ctx } = entry
+      if (formatValidation && typeof type === 'string' && Array.isArray(loc) &&
+        loc.every(key => typeof key === 'string' || typeof key === 'number')) {
+        lines.push(formatValidation({ loc, msg, type, ctx: isRecord(ctx) ? ctx : undefined }))
+      } else {
+        lines.push(msg)
+      }
+    }
+    if (lines.length) return lines.join('\n')
+  }
+  return primary ?? (isRecord(detail) ? text(detail.message) : text(detail)) ?? text(data.message)
+}
+
+/** Prefer the service response over generic Axios status messages. */
 export function getErrorMessage(error: unknown, defaultMessage = '操作失败'): string {
-  if (!error) return defaultMessage
-
   if (isApiError(error)) {
-    // 优先从标准错误格式提取
-    if (error.response?.data?.error?.message) {
-      return error.response.data.error.message
-    }
-    // FastAPI 标准 detail 字段
-    if (error.response?.data?.detail) {
-      return error.response.data.detail
-    }
-    // 通用 message 字段
-    if (error.response?.data?.message) {
-      return error.response.data.message
-    }
-    // API 错误但没有可用的错误消息，返回默认消息
-    // 不使用 error.message，因为那是 Axios 的默认消息如 "Request failed with status code 400"
-    return defaultMessage
+    return readApiErrorMessage(error.response?.data) ?? defaultMessage
   }
-
-  // 非 API 错误的 Error 实例
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  // 字符串错误
-  if (typeof error === 'string') {
-    return error
-  }
-
-  return defaultMessage
+  return (isRecord(error) ? text(error.message) : text(error)) ?? defaultMessage
 }
 
 /**

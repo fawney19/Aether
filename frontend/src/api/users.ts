@@ -1,3 +1,5 @@
+import type { BatchResponse } from './batches'
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 import { cachedRequest } from '@/utils/cache'
 import type { UserSession as SessionRecord } from '@/types/session'
@@ -179,7 +181,7 @@ export interface UserBatchActionFailure {
   reason: string
 }
 
-export interface UserBatchActionResponse {
+export interface UserBatchActionResponse extends BatchResponse {
   total: number
   success: number
   failed: number
@@ -302,7 +304,7 @@ export interface GetAllUsersOptions {
   cacheKeySuffix?: string
 }
 
-export interface AdminUsersListResponse {
+export interface AdminUsersListResponse extends PaginatedResponse {
   items: User[]
   total: number
   skip: number

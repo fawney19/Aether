@@ -32,13 +32,13 @@ export function chartSeries(series: DailyPoint[], dimension: Dimension) {
     if (point.y == null) continue
     if (i === 0 || points[i - 1].y == null) {
       start = i
-      paths.push({ d: 'M' + point.x + ' ' + point.y, area: '', single: true, from: i, to: i })
+      paths.push({ d: `M${point.x} ${point.y}`, area: '', single: true, from: i, to: i })
     } else {
       const part = paths[paths.length - 1]
       part.single = false
       part.to = i
-      part.d += ' L' + point.x + ' ' + point.y
-      part.area = part.d + ' V100 H' + points[start].x + ' Z'
+      part.d += ` L${point.x} ${point.y}`
+      part.area = `${part.d} V100 H${points[start].x} Z`
     }
   }
   return { limit, points, paths }

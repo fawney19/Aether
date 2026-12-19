@@ -69,7 +69,7 @@ export function PersonalKeys(m: PersonalKeysModel) {
                       (k.routing_group_id
                         ? tr('已绑定分组', 'Assigned group')
                         : tr('跟随默认', 'Default routing'))}
-                    {k.created_at && ' · ' + formatDateOnly(k.created_at)}
+                    {k.created_at && ` · ${formatDateOnly(k.created_at)}`}
                   </small>
                   <small title={k.ip_rules?.join(', ')}>
                     IP · {k.ip_rules?.join(', ') || tr('不限制', 'Unrestricted')}
@@ -97,7 +97,7 @@ export function PersonalKeys(m: PersonalKeysModel) {
               className: 'numeric',
               render: k => (
                 <div>
-                  {k.total_cost_usd == null ? '—' : '$' + k.total_cost_usd.toFixed(4)}
+                  {k.total_cost_usd == null ? '—' : `$${k.total_cost_usd.toFixed(4)}`}
                   <small>{k.total_requests == null ? '—' : formatNumber(k.total_requests)}</small>
                 </div>
               ),
@@ -136,8 +136,10 @@ export function PersonalKeys(m: PersonalKeysModel) {
                     Icon: ListFilter,
                     handler: (key: ApiKey) =>
                       navigate(
-                        '/dashboard/usage?' +
-                          new URLSearchParams({ api_key_id: key.id, preset: 'last7days' }),
+                        `/dashboard/usage?${new URLSearchParams({
+                          api_key_id: key.id,
+                          preset: 'last7days',
+                        })}`,
                       ),
                   },
                   {
@@ -170,7 +172,7 @@ export function PersonalKeys(m: PersonalKeysModel) {
                       <Pencil size={14} /> {tr('编辑', 'Edit')}
                     </Button>
                     <ActionMenu
-                      label={tr('更多操作', 'More actions') + ' · ' + k.name}
+                      label={`${tr('更多操作', 'More actions')} · ${k.name}`}
                       items={actions.map(({ label, Icon, handler, disabled, danger }) => ({
                         label,
                         icon: Icon,

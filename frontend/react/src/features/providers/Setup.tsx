@@ -27,7 +27,7 @@ function Resources({ entry, m }: { entry: ProviderEntry; m: DirectoryModel }) {
           {next && canOperateAdmin ? tr('完成接入', 'Complete setup') : tr('接入配置', 'Connection settings')}
         </h3>
         {next && (
-          <div className="step-meter" aria-label={tr('已完成', 'Completed') + ' ' + enabled + ' / 3'}>
+          <div className="step-meter" aria-label={`${tr('已完成', 'Completed')} ${enabled} / 3`}>
             <span>{enabled} / 3</span>
             {sequence.map(k => (
               <i key={k} data-valid={resources[k] === 'present'} />
@@ -116,7 +116,7 @@ function Health({ entry }: { entry: ProviderEntry }) {
           : tr('无可用账号', 'No active account')
         : percent === undefined
           ? tr('暂无数据', 'No data')
-          : percent + '%'
+          : `${percent}%`
     const tone = !e.is_active
       ? 'quiet'
       : e.active_keys === 0
@@ -133,10 +133,10 @@ function Health({ entry }: { entry: ProviderEntry }) {
         <span>{formatApiFormat(e.api_format)}</span>
         {percent !== undefined && (
           <span className="health-scale" aria-hidden>
-            <i style={{ width: percent + '%', background: 'var(--' + tone + ')' }} />
+            <i style={{ width: `${percent}%`, background: `var(--${tone})` }} />
           </span>
         )}
-        <strong style={{ color: 'var(--' + tone + ')' }}>{message}</strong>
+        <strong style={{ color: `var(--${tone})` }}>{message}</strong>
       </div>
     )
   })
@@ -148,8 +148,8 @@ function Health({ entry }: { entry: ProviderEntry }) {
         <details className="coverage-list">
           <summary>
             {key
-              ? tr(endpoints.length + ' 个端点待配置密钥', endpoints.length + ' endpoints need keys')
-              : tr(endpoints.length + ' 个端点待授权账号', endpoints.length + ' endpoints need an account')}
+              ? tr(`${endpoints.length} 个端点待配置密钥`, `${endpoints.length} endpoints need keys`)
+              : tr(`${endpoints.length} 个端点待授权账号`, `${endpoints.length} endpoints need an account`)}
           </summary>
           {rows}
         </details>
@@ -213,7 +213,7 @@ function Funds({ entry }: { entry: ProviderEntry }) {
           <strong>
             {'$'}
             {(p.monthly_used_usd ?? 0).toFixed(2)} /{' '}
-            {p.monthly_quota_usd == null ? '—' : '$' + p.monthly_quota_usd.toFixed(2)}
+            {p.monthly_quota_usd == null ? '—' : `$${p.monthly_quota_usd.toFixed(2)}`}
           </strong>
         </div>
       )}
@@ -257,7 +257,7 @@ function Routing({ entry, m }: { entry: ProviderEntry; m: DirectoryModel }) {
       {p.pool_advanced != null && groups.some(g => g.items.some(i => i.path === '/admin/pool')) && (
         <div className="routing-row">
           <span>{tr('号池调度', 'Pool scheduling')}</span>
-          <ViewLink path={'/admin/pool?providerId=' + encodeURIComponent(p.id)}>
+          <ViewLink path={`/admin/pool?providerId=${encodeURIComponent(p.id)}`}>
             {tr('查看号池', 'View pool')}
           </ViewLink>
         </div>
@@ -294,7 +294,7 @@ export function ProviderInspector({
   return (
     <article
       className="provider-inspector"
-      aria-label={tr('接入详情', 'Connection details') + ' · ' + p.name}
+      aria-label={`${tr('接入详情', 'Connection details')} · ${p.name}`}
       data-shared={multiple}
     >
       <Nameplate p={p} m={m} />

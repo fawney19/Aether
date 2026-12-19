@@ -716,11 +716,13 @@ import {
   type RefundRequest,
   type WalletBalanceResponse,
   type WalletRedeemResponse,
+  type WalletRechargeCreateResponse,
   type WalletRechargeOption,
 } from '@/api/wallet'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
+import { isAwaitingCredit, readRechargePage } from '@/features/wallet/utils/rechargePage'
 import { safePaymentTargetUrl } from '@/features/wallet/utils/paymentUrl'
 import {
   getPaymentInstructionString,
@@ -757,7 +759,7 @@ const submittingRecharge = ref(false)
 const submittingRefund = ref(false)
 
 const walletBalance = ref<WalletBalanceResponse | null>(null)
-const latestRecharge = ref<{ order: PaymentOrder; payment_instructions: Record<string, unknown> } | null>(null)
+const latestRecharge = ref<WalletRechargeCreateResponse | null>(null)
 const latestRedeem = ref<WalletRedeemResponse | null>(null)
 const rechargeOptions = ref<WalletRechargeOption[]>([])
 const stripeDialogOpen = ref(false)
@@ -1028,12 +1030,6 @@ function handleVisibilityChange() {
   }
 }
 
-function isAwaitingCredit(order: PaymentOrder): boolean {
-  return order.status === 'paid'
-    || (order.status === 'pending'
-      && (!order.expires_at || new Date(order.expires_at).getTime() > Date.now()))
-}
-
 function stopOrderPolling() {
   if (orderPollTimer === null) return
   clearTimeout(orderPollTimer)
@@ -1060,26 +1056,22 @@ async function reloadOrders(silent: boolean) {
   loadingOrders.value = !silent
   try {
     const offset = (orderPage.value - 1) * orderPageSize.value
-    const resp = await walletApi.listRechargeOrders({ limit: orderPageSize.value, offset })
-    if (unmounted || version !== orderLoadVersion) return
-    const orders = [...resp.items]
-    const visibleIds = new Set(orders.map(order => order.id))
-    const missingOrders = [...pendingOrders.values()].filter(order =>
-      isAwaitingCredit(order) && !visibleIds.has(order.id)
-    )
-    const details = await Promise.allSettled(missingOrders.map(order => walletApi.getRechargeOrder(order.id)))
-    if (unmounted || version !== orderLoadVersion) return
-    for (const detail of details) {
-      if (detail.status === 'fulfilled') orders.push(detail.value.order)
-      else log.error('加载待到账订单失败:', detail.reason)
-    }
+    const current = () => !unmounted && version === orderLoadVersion
+    const result = await readRechargePage(orderPageSize.value, offset, pendingOrders, current)
+    if (!result || !current()) return
+    const { page: resp, updates: orders, missing } = result
+    for (const id of missing) pendingOrders.delete(id)
     const newlyCredited = orders.filter(order =>
       order.status === 'credited' && pendingOrders.has(order.id)
     )
     for (const order of orders) {
+      // Put checked orders at the back so a large pending set rotates fairly.
+      if (order.status !== 'credited') pendingOrders.delete(order.id)
       if (isAwaitingCredit(order)) pendingOrders.set(order.id, order)
-      else if (order.status !== 'credited') pendingOrders.delete(order.id)
-      if (latestRecharge.value?.order.id === order.id) latestRecharge.value.order = order
+      if (latestRecharge.value?.order.id === order.id) {
+        latestRecharge.value.order = order
+        if (order.status !== 'pending') latestRecharge.value.payment_instructions = {}
+      }
     }
 
     // Order lists include the wallet snapshot, but omit the daily package quota.
@@ -1202,6 +1194,7 @@ async function submitRedeem() {
 }
 
 async function submitRecharge() {
+  if (submittingRecharge.value || unmounted) return
   if (!rechargeForm.amount_usd || rechargeForm.amount_usd <= 0) {
     showError(t('ui.enterAValidTopUpAmount'))
     return
@@ -1239,23 +1232,30 @@ async function submitRecharge() {
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`
     }
     rechargeIdempotencyFingerprint = requestFingerprint
-    latestRecharge.value = await walletApi.createRechargeOrder({
+    const response = await walletApi.createRechargeOrder({
       amount_usd: rechargeForm.amount_usd,
       payment_method: option.payment_method,
       payment_provider: option.payment_provider,
       payment_channel: option.payment_channel,
       idempotency_key: rechargeForm.idempotency_key,
     })
-    if (isAwaitingCredit(latestRecharge.value.order)) {
-      pendingOrders.set(latestRecharge.value.order.id, latestRecharge.value.order)
+    if (unmounted) return
+    latestRecharge.value = response
+    if (isAwaitingCredit(response.order)) {
+      pendingOrders.set(response.order.id, response.order)
     }
-    success(t('ui.topUpOrderCreated'))
-    await loadOrders()
-    activeTab.value = 'orders'
-    submitPaymentInstructions(latestRecharge.value.payment_instructions)
+    if (response.reused_idempotent_order) info(t('ui.topUpOrderReused'))
+    else success(t('ui.topUpOrderCreated'))
     rechargeForm.idempotency_key = ''
     rechargeIdempotencyFingerprint = ''
+    await loadOrders()
+    if (unmounted) return
+    activeTab.value = 'orders'
+    if (latestRecharge.value.order.status === 'pending' && isAwaitingCredit(latestRecharge.value.order)) {
+      submitPaymentInstructions(latestRecharge.value.payment_instructions)
+    }
   } catch (error) {
+    if (unmounted) return
     log.error('创建充值订单失败:', error)
     showError(parseApiError(error, t('ui.failedToCreateTopUpOrder')))
   } finally {

@@ -7,6 +7,6 @@ export function formerLocation(pathname: string, hash: string) {
   if (!value) return null
   if (value === '/home' || value === '/signed-out') return '/'
   if (value === '/gateway' || value === '/admin') return '/admin/dashboard'
-  if (value === '/motion' || value === '/components') return '/lab' + value
+  if (value === '/motion' || value === '/components') return `/lab${value}`
   return /^\/(admin|dashboard|lab)(?:\/|[?#]|$)/.test(value) ? value : null
 }

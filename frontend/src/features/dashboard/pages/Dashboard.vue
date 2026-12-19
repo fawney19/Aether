@@ -15,231 +15,230 @@
           }"
         />
         <template v-else>
-        <Badge
-          :variant="authStore.isAdmin ? 'default' : 'secondary'"
-          class="mb-4 self-start uppercase tracking-[0.45em]"
-        >
-          {{ dashboardModeLabel }}
-        </Badge>
-
-        <div
-          v-if="dashboardError && !isAdmin"
-          role="alert"
-          class="mb-4 flex items-center justify-between gap-3 text-sm text-destructive"
-        >
-          <span>{{ dashboardError }}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            :disabled="loading"
-            @click="loadDashboardData"
+          <Badge
+            :variant="authStore.isAdmin ? 'default' : 'secondary'"
+            class="mb-4 self-start uppercase tracking-[0.45em]"
           >
-            {{ getI18nLocale() === 'en-US' ? 'Retry' : kt('vscodex.connection.retry') }}
-          </Button>
-        </div>
+            {{ dashboardModeLabel }}
+          </Badge>
 
-        <!-- 主要统计卡片 -->
-        <div
-          class="grid gap-3 sm:gap-4"
-          :class="isAdmin
-            ? 'grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-5'
-            : 'grid-cols-2 xl:grid-cols-4'"
-        >
-          <!-- 加载中骨架屏 -->
-          <template v-if="loading">
-            <Card
-              v-for="i in statSkeletonCount"
-              :key="'skeleton-' + i"
-              class="p-5"
+          <div
+            v-if="dashboardError && !isAdmin"
+            role="alert"
+            class="mb-4 flex items-center justify-between gap-3 text-sm text-destructive"
+          >
+            <span>{{ dashboardError }}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="loading"
+              @click="loadDashboardData"
             >
-              <Skeleton class="h-4 w-20 mb-4" />
-              <Skeleton class="h-8 w-32 mb-2" />
-              <Skeleton class="h-4 w-16" />
-            </Card>
-          </template>
-          <!-- 有数据时显示统计卡片 -->
-          <template v-else-if="stats.length > 0">
-            <Card
-              v-for="(stat, index) in stats"
-              :key="stat.name"
-              class="relative overflow-hidden p-3"
-              :class="[statCardBorders[index % statCardBorders.length], isAdmin ? 'sm:p-4' : 'sm:p-5'].join(' ')"
-            >
-              <div
-                class="pointer-events-none absolute -right-4 -top-6 h-28 w-28 rounded-full blur-3xl opacity-40"
-                :class="statCardGlows[index % statCardGlows.length]"
-              />
-              <!-- 图标固定在右上角 -->
-              <div
-                v-if="!isAdmin"
-                class="absolute top-3 right-3 sm:top-5 sm:right-5 rounded-xl sm:rounded-2xl border border-border bg-card/50 p-2 sm:p-3 shadow-inner backdrop-blur-sm"
-                :class="getStatIconColor(index)"
+              {{ getI18nLocale() === 'en-US' ? 'Retry' : kt('vscodex.connection.retry') }}
+            </Button>
+          </div>
+
+          <!-- 主要统计卡片 -->
+          <div
+            class="grid gap-3 sm:gap-4"
+            :class="isAdmin
+              ? 'grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-5'
+              : 'grid-cols-2 xl:grid-cols-4'"
+          >
+            <!-- 加载中骨架屏 -->
+            <template v-if="loading">
+              <Card
+                v-for="i in statSkeletonCount"
+                :key="'skeleton-' + i"
+                class="p-5"
               >
-                <component
-                  :is="stat.icon"
-                  class="h-4 w-4 sm:h-5 sm:w-5"
-                />
-              </div>
-              <!-- 内容区域 -->
-              <div :class="isAdmin ? 'grid min-w-0 grid-rows-[20px_36px_auto] gap-y-1' : ''">
-                <p
-                  class="text-xs font-semibold tracking-normal text-muted-foreground"
-                  :class="isAdmin ? 'whitespace-nowrap leading-5' : 'min-h-10 pr-10 sm:pr-14 leading-snug break-words'"
-                  :title="isAdmin ? statisticsScope : undefined"
-                >
-                  {{ stat.name }}
-                </p>
+                <Skeleton class="h-4 w-20 mb-4" />
+                <Skeleton class="h-8 w-32 mb-2" />
+                <Skeleton class="h-4 w-16" />
+              </Card>
+            </template>
+            <!-- 有数据时显示统计卡片 -->
+            <template v-else-if="stats.length > 0">
+              <Card
+                v-for="(stat, index) in stats"
+                :key="stat.name"
+                class="relative overflow-hidden p-3"
+                :class="[statCardBorders[index % statCardBorders.length], isAdmin ? 'sm:p-4' : 'sm:p-5'].join(' ')"
+              >
                 <div
-                  v-if="isAdmin"
-                  class="flex h-9 min-w-0 items-center"
+                  class="pointer-events-none absolute -right-4 -top-6 h-28 w-28 rounded-full blur-3xl opacity-40"
+                  :class="statCardGlows[index % statCardGlows.length]"
+                />
+                <!-- 图标固定在右上角 -->
+                <div
+                  v-if="!isAdmin"
+                  class="absolute top-3 right-3 sm:top-5 sm:right-5 rounded-xl sm:rounded-2xl border border-border bg-card/50 p-2 sm:p-3 shadow-inner backdrop-blur-sm"
+                  :class="getStatIconColor(index)"
                 >
-                  <MetricValue
-                    :value="stat.value"
-                    :max-font-size="30"
-                    :title="stat.valueHint || stat.value"
-                    class="w-full font-semibold leading-none tabular-nums text-foreground"
+                  <component
+                    :is="stat.icon"
+                    class="h-4 w-4 sm:h-5 sm:w-5"
                   />
                 </div>
-                <p
-                  v-else
-                  :title="stat.valueHint"
-                  class="mt-2 sm:mt-4 text-xl sm:text-3xl font-semibold tabular-nums text-foreground"
-                >
-                  {{ stat.value }}
-                </p>
-                <p
-                  v-if="stat.subValue"
-                  :title="stat.totalHint || (isAdmin ? statisticsScope : undefined)"
-                  class="break-words text-[10px] sm:text-sm text-muted-foreground"
-                  :class="isAdmin ? 'leading-5' : 'mt-0.5 sm:mt-1'"
-                >
-                  <span>{{ stat.subValue }}</span>
-                  <span
-                    v-if="stat.userChange"
-                    class="ml-2 inline-flex gap-2 whitespace-nowrap tabular-nums"
+                <!-- 内容区域 -->
+                <div :class="isAdmin ? 'grid min-w-0 grid-rows-[20px_36px_auto] gap-y-1' : ''">
+                  <p
+                    class="text-xs font-semibold tracking-normal text-muted-foreground"
+                    :class="isAdmin ? 'whitespace-nowrap leading-5' : 'min-h-10 pr-10 sm:pr-14 leading-snug break-words'"
+                    :title="isAdmin ? statisticsScope : undefined"
                   >
+                    {{ stat.name }}
+                  </p>
+                  <div
+                    v-if="isAdmin"
+                    class="flex h-9 min-w-0 items-center"
+                  >
+                    <MetricValue
+                      :value="stat.value"
+                      :max-font-size="30"
+                      :title="stat.valueHint || stat.value"
+                      class="w-full font-semibold leading-none tabular-nums text-foreground"
+                    />
+                  </div>
+                  <p
+                    v-else
+                    :title="stat.valueHint"
+                    class="mt-2 sm:mt-4 text-xl sm:text-3xl font-semibold tabular-nums text-foreground"
+                  >
+                    {{ stat.value }}
+                  </p>
+                  <p
+                    v-if="stat.subValue"
+                    :title="stat.totalHint || (isAdmin ? statisticsScope : undefined)"
+                    class="break-words text-[10px] sm:text-sm text-muted-foreground"
+                    :class="isAdmin ? 'leading-5' : 'mt-0.5 sm:mt-1'"
+                  >
+                    <span>{{ stat.subValue }}</span>
                     <span
-                      class="text-red-600 dark:text-red-400"
-                      :title="t('今日新增', 'Added today')"
-                    >+{{ metricCount(stat.userChange.added) }}</span>
-                    <span
-                      class="text-green-600 dark:text-green-400"
-                      :title="t('今日减少', 'Removed today')"
-                    >-{{ metricCount(stat.userChange.removed) }}</span>
-                  </span>
-                </p>
-                <div
-                  v-if="!isAdmin && (stat.change || stat.extraBadge)"
-                  class="mt-1.5 sm:mt-2 flex items-center gap-1 sm:gap-1.5 flex-wrap"
-                >
-                  <Badge
-                    v-if="stat.change"
-                    variant="secondary"
-                    class="text-[9px] sm:text-xs"
+                      v-if="stat.userChange"
+                      class="ml-2 inline-flex gap-2 whitespace-nowrap tabular-nums"
+                    >
+                      <span
+                        class="text-red-600 dark:text-red-400"
+                        :title="t('今日新增', 'Added today')"
+                      >+{{ metricCount(stat.userChange.added) }}</span>
+                      <span
+                        class="text-green-600 dark:text-green-400"
+                        :title="t('今日减少', 'Removed today')"
+                      >-{{ metricCount(stat.userChange.removed) }}</span>
+                    </span>
+                  </p>
+                  <div
+                    v-if="!isAdmin && (stat.change || stat.extraBadge)"
+                    class="mt-1.5 sm:mt-2 flex items-center gap-1 sm:gap-1.5 flex-wrap"
                   >
-                    {{ stat.change }}
-                  </Badge>
-                  <Badge
-                    v-if="stat.extraBadge"
-                    variant="secondary"
-                    class="text-[9px] sm:text-xs"
-                  >
-                    {{ stat.extraBadge }}
-                  </Badge>
+                    <Badge
+                      v-if="stat.change"
+                      variant="secondary"
+                      class="text-[9px] sm:text-xs"
+                    >
+                      {{ stat.change }}
+                    </Badge>
+                    <Badge
+                      v-if="stat.extraBadge"
+                      variant="secondary"
+                      class="text-[9px] sm:text-xs"
+                    >
+                      {{ stat.extraBadge }}
+                    </Badge>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          </template>
-          <!-- 无数据时显示占位卡片 -->
-          <template v-else>
-            <Card
-              v-for="(placeholder, index) in emptyStatPlaceholders"
-              :key="'empty-' + index"
-              class="relative overflow-hidden p-3"
-              :class="[statCardBorders[index % statCardBorders.length], isAdmin ? 'sm:p-4' : 'sm:p-5'].join(' ')"
-            >
-              <div
-                class="pointer-events-none absolute -right-4 -top-6 h-28 w-28 rounded-full blur-3xl opacity-20"
-                :class="statCardGlows[index % statCardGlows.length]"
-              />
-              <div
-                v-if="!isAdmin"
-                class="absolute top-3 right-3 sm:top-5 sm:right-5 rounded-xl sm:rounded-2xl border border-border bg-card/50 p-2 sm:p-3 shadow-inner backdrop-blur-sm"
-                :class="getStatIconColor(index)"
+              </Card>
+            </template>
+            <!-- 无数据时显示占位卡片 -->
+            <template v-else>
+              <Card
+                v-for="(placeholder, index) in emptyStatPlaceholders"
+                :key="'empty-' + index"
+                class="relative overflow-hidden p-3"
+                :class="[statCardBorders[index % statCardBorders.length], isAdmin ? 'sm:p-4' : 'sm:p-5'].join(' ')"
               >
-                <component
-                  :is="placeholder.icon"
-                  class="h-4 w-4 sm:h-5 sm:w-5"
+                <div
+                  class="pointer-events-none absolute -right-4 -top-6 h-28 w-28 rounded-full blur-3xl opacity-20"
+                  :class="statCardGlows[index % statCardGlows.length]"
                 />
-              </div>
-              <div :class="isAdmin ? 'grid min-w-0 grid-rows-[20px_36px_auto] gap-y-1' : ''">
-                <p
-                  class="text-xs font-semibold tracking-normal text-muted-foreground"
-                  :class="isAdmin ? 'whitespace-nowrap leading-5' : 'min-h-10 pr-10 sm:pr-14 leading-snug break-words'"
-                  :title="isAdmin ? statisticsScope : undefined"
+                <div
+                  v-if="!isAdmin"
+                  class="absolute top-3 right-3 sm:top-5 sm:right-5 rounded-xl sm:rounded-2xl border border-border bg-card/50 p-2 sm:p-3 shadow-inner backdrop-blur-sm"
+                  :class="getStatIconColor(index)"
                 >
-                  {{ placeholder.name }}
-                </p>
-                <p
-                  class="font-semibold text-muted-foreground/50"
-                  :class="isAdmin ? 'flex h-9 items-center text-3xl leading-none' : 'mt-2 sm:mt-4 text-xl sm:text-3xl'"
-                >
-                  {{ isAdmin ? '—' : '--' }}
-                </p>
-                <p
-                  class="text-[10px] sm:text-sm text-muted-foreground/50"
-                  :class="isAdmin ? 'leading-5' : 'mt-0.5 sm:mt-1'"
-                >
-                  {{ kt('stats.empty.title') }}
-                </p>
-              </div>
-            </Card>
-          </template>
-        </div>
-
-        <!-- 管理员：全站今日性能 -->
-        <div
-          v-if="isAdmin"
-          class="mt-6"
-          :aria-busy="loading"
-        >
-          <div class="mb-3 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-medium text-foreground">
-              {{ t('请求概况', 'Request overview') }}
-            </h3>
-            <Badge
-              variant="outline"
-              class="shrink-0 text-[10px]"
-            >
-              {{ t('实时', 'Live') }}
-            </Badge>
+                  <component
+                    :is="placeholder.icon"
+                    class="h-4 w-4 sm:h-5 sm:w-5"
+                  />
+                </div>
+                <div :class="isAdmin ? 'grid min-w-0 grid-rows-[20px_36px_auto] gap-y-1' : ''">
+                  <p
+                    class="text-xs font-semibold tracking-normal text-muted-foreground"
+                    :class="isAdmin ? 'whitespace-nowrap leading-5' : 'min-h-10 pr-10 sm:pr-14 leading-snug break-words'"
+                    :title="isAdmin ? statisticsScope : undefined"
+                  >
+                    {{ placeholder.name }}
+                  </p>
+                  <p
+                    class="font-semibold text-muted-foreground/50"
+                    :class="isAdmin ? 'flex h-9 items-center text-3xl leading-none' : 'mt-2 sm:mt-4 text-xl sm:text-3xl'"
+                  >
+                    {{ isAdmin ? '—' : '--' }}
+                  </p>
+                  <p
+                    class="text-[10px] sm:text-sm text-muted-foreground/50"
+                    :class="isAdmin ? 'leading-5' : 'mt-0.5 sm:mt-1'"
+                  >
+                    {{ kt('stats.empty.title') }}
+                  </p>
+                </div>
+              </Card>
+            </template>
           </div>
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
-            <Card
-              v-for="(metric, index) in performanceCards"
-              :key="metric.key"
-              :data-request-metric="metric.key"
-              :title="metric.tooltip"
-              :tabindex="metric.tooltip ? 0 : undefined"
-              class="relative min-w-0 p-3 sm:p-4"
-              :class="statCardBorders[index % statCardBorders.length]"
-            >
-              <p class="text-xs font-semibold break-words text-muted-foreground">
-                {{ metric.label }}
-              </p>
-              <Skeleton
-                v-if="loading"
-                class="mt-2 h-7 w-16"
-              />
-              <MetricValue
-                v-else
-                :value="metric.value"
-                class="mt-2 font-semibold tabular-nums"
-              />
-            </Card>
-          </div>
-        </div>
 
+          <!-- 管理员：全站今日性能 -->
+          <div
+            v-if="isAdmin"
+            class="mt-6"
+            :aria-busy="loading"
+          >
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="text-sm font-medium text-foreground">
+                {{ t('请求概况', 'Request overview') }}
+              </h3>
+              <Badge
+                variant="outline"
+                class="shrink-0 text-[10px]"
+              >
+                {{ t('实时', 'Live') }}
+              </Badge>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+              <Card
+                v-for="(metric, index) in performanceCards"
+                :key="metric.key"
+                :data-request-metric="metric.key"
+                :title="metric.tooltip"
+                :tabindex="metric.tooltip ? 0 : undefined"
+                class="relative min-w-0 p-3 sm:p-4"
+                :class="statCardBorders[index % statCardBorders.length]"
+              >
+                <p class="text-xs font-semibold break-words text-muted-foreground">
+                  {{ metric.label }}
+                </p>
+                <Skeleton
+                  v-if="loading"
+                  class="mt-2 h-7 w-16"
+                />
+                <MetricValue
+                  v-else
+                  :value="metric.value"
+                  class="mt-2 font-semibold tabular-nums"
+                />
+              </Card>
+            </div>
+          </div>
         </template>
 
         <!-- 普通用户：月度统计 -->
@@ -345,7 +344,10 @@
           </div>
         </div>
       </div>
-      <div v-show="showAnnouncements" class="min-w-0 min-[1440px]:relative">
+      <div
+        v-show="showAnnouncements"
+        class="min-w-0 min-[1440px]:relative"
+      >
         <DashboardAnnouncements
           :admin="isAdmin"
           class="min-[1440px]:absolute min-[1440px]:inset-0"
@@ -366,18 +368,24 @@
 
     <!-- 趋势图表筛选 -->
     <div :class="PeriodAnalysis ? 'report-title-row' : 'flex flex-wrap items-center justify-between gap-3'">
-      <h2 v-if="PeriodAnalysis" class="report-title">{{ t('按时段分析', 'Period analysis') }}</h2>
-      <h3 v-else
+      <h2
+        v-if="PeriodAnalysis"
+        class="report-title"
+      >
+        {{ t('按时段分析', 'Period analysis') }}
+      </h2>
+      <h3
+        v-else
         class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
       >
         {{ " " + kt('ui.statisticsPeriod') + " " }}
       </h3>
       <TimeRangePicker
         :model-value="dailyTimeRange"
-        @update:model-value="selectPeriod"
         :emit-on-mount="!PeriodAnalysis"
         :allow-hourly="!isAdmin && !PersonalPeriod"
         :show-granularity="!isAdmin && !PersonalPeriod"
+        @update:model-value="selectPeriod"
       />
     </div>
 
@@ -409,321 +417,223 @@
       :model="{ report: personalReport, loading: loadingDaily, query: route?.query, onView: setReportView }"
     />
 
-    <h2 v-if="periodHasData" class="report-title">
+    <h2
+      v-if="periodHasData"
+      class="report-title"
+    >
       {{ t('费用分布与每日明细', 'Cost breakdown and daily details') }}
     </h2>
     <template v-if="!(isAdmin ? PeriodAnalysis : PersonalPeriod) || periodHasData">
-    <!-- 趋势图表区域 -->
-    <component
-      :is="CostBreakdown"
-      :key="[dailyTimeRange.preset, dailyTimeRange.start_date, dailyTimeRange.end_date, dailyTimeRange.timezone].join('/')"
-      v-if="CostBreakdown && periodHasData && (isAdmin || dailyStats.some(day => day.model_breakdown?.length))"
-      :model="{
-        daily: dailyModelCostChartData, providers: isAdmin ? providerCostChartData : null,
-        empty: dailyCostEmptyLabel, partial: dailyCostsPartial,
-      }"
-    />
-    <div
-      v-else-if="!dailyError"
-      class="grid grid-cols-1 gap-6"
-      :class="{ 'lg:grid-cols-2': isAdmin || !PersonalPeriod }"
-    >
-      <!-- 每日使用趋势（折线图）- 普通用户可见 -->
-      <Card
-        v-if="!isAdmin && !PersonalPeriod"
-        class="p-5"
+      <!-- 趋势图表区域 -->
+      <component
+        :is="CostBreakdown"
+        v-if="CostBreakdown && periodHasData && (isAdmin || dailyStats.some(day => day.model_breakdown?.length))"
+        :key="[dailyTimeRange.preset, dailyTimeRange.start_date, dailyTimeRange.end_date, dailyTimeRange.timezone].join('/')"
+        :model="{
+          daily: dailyModelCostChartData, providers: isAdmin ? providerCostChartData : null,
+          empty: dailyCostEmptyLabel, partial: dailyCostsPartial,
+        }"
+      />
+      <div
+        v-else-if="!dailyError"
+        class="grid grid-cols-1 gap-6"
+        :class="{ 'lg:grid-cols-2': isAdmin || !PersonalPeriod }"
       >
-        <h4
-          class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
+        <!-- 每日使用趋势（折线图）- 普通用户可见 -->
+        <Card
+          v-if="!isAdmin && !PersonalPeriod"
+          class="p-5"
         >
-          {{ " " + kt('ui.dailyUsageTrends') + " " }}
-        </h4>
-        <div
-          v-if="loadingDaily"
-          class="flex items-center justify-center h-[280px]"
-        >
-          <Skeleton class="h-full w-full" />
-        </div>
-        <div
-          v-else
-          style="height: 280px"
-        >
-          <LineChart
-            v-if="
-              dailyUsageTrendChartData.labels &&
-                dailyUsageTrendChartData.labels.length > 0
-            "
-            :data="dailyUsageTrendChartData"
-            :options="dailyUsageTrendChartOptions"
-          />
+          <h4
+            class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
+          >
+            {{ " " + kt('ui.dailyUsageTrends') + " " }}
+          </h4>
+          <div
+            v-if="loadingDaily"
+            class="flex items-center justify-center h-[280px]"
+          >
+            <Skeleton class="h-full w-full" />
+          </div>
           <div
             v-else
-            class="flex h-full items-center justify-center text-xs text-muted-foreground"
+            style="height: 280px"
           >
-            {{ kt('stats.empty.title') }}
-          </div>
-        </div>
-      </Card>
-
-      <!-- 每日模型费用（堆叠柱状图）- 仅管理员可见 -->
-      <Card
-        v-if="isAdmin"
-        class="p-5"
-      >
-        <h4
-          class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
-        >
-          {{ " " + kt('ui.dailyModelCosts') + " " }}
-        </h4>
-        <div
-          v-if="loadingDaily"
-          class="flex items-center justify-center h-[280px]"
-        >
-          <Skeleton class="h-full w-full" />
-        </div>
-        <div
-          v-else
-          style="height: 280px"
-        >
-          <BarChart
-            v-if="
-              dailyModelCostChartData.labels &&
-                dailyModelCostChartData.labels.length > 0 && hasDailyModelCost
-            "
-            :data="dailyModelCostChartData"
-            :options="dailyModelCostChartOptions"
-          />
-          <div
-            v-else
-            class="flex h-full items-center justify-center text-xs text-muted-foreground"
-          >
-            {{ dailyCostEmptyLabel }}
-          </div>
-        </div>
-      </Card>
-
-      <!-- 提供商费用分布（环形图）- 仅管理员可见 -->
-      <Card
-        v-if="isAdmin"
-        class="p-5"
-      >
-        <h4
-          class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
-        >
-          {{ " " + kt('ui.providerCostDistribution2224786') + " " }}
-        </h4>
-        <div
-          v-if="loadingDaily"
-          class="flex items-center justify-center h-[280px]"
-        >
-          <Skeleton class="h-full w-full" />
-        </div>
-        <div
-          v-else
-          style="height: 280px"
-        >
-          <DoughnutChart
-            v-if="
-              providerCostChartData.labels &&
-                providerCostChartData.labels.length > 0
-            "
-            :data="providerCostChartData"
-            :options="providerCostChartOptions"
-          />
-          <div
-            v-else
-            class="flex h-full items-center justify-center text-xs text-muted-foreground"
-          >
-            {{ dailyCostEmptyLabel }}
-          </div>
-        </div>
-      </Card>
-
-      <!-- 每日模型费用（堆叠柱状图）- 普通用户可见 -->
-      <Card
-        v-if="!isAdmin && (!PersonalPeriod || dailyStats.some(day => day.model_breakdown?.length))"
-        class="p-5"
-      >
-        <h4
-          class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
-        >
-          {{ " " + kt('ui.dailyModelCosts') + " " }}
-        </h4>
-        <div
-          v-if="loadingDaily"
-          class="flex items-center justify-center h-[280px]"
-        >
-          <Skeleton class="h-full w-full" />
-        </div>
-        <div
-          v-else
-          style="height: 280px"
-        >
-          <BarChart
-            v-if="
-              dailyModelCostChartData.labels &&
-                dailyModelCostChartData.labels.length > 0
-            "
-            :data="dailyModelCostChartData"
-            :options="dailyModelCostChartOptions"
-          />
-          <div
-            v-else
-            class="flex h-full items-center justify-center text-xs text-muted-foreground"
-          >
-            {{ kt('stats.empty.title') }}
-          </div>
-        </div>
-      </Card>
-    </div>
-
-    <p
-      v-if="!CostBreakdown && dailyCostsPartial && !loadingDaily"
-      class="mt-3 text-xs text-amber-700 dark:text-amber-400"
-    >
-      {{ t('统计为已知数据小计，分布占比按已知金额计算', 'Statistics are known subtotals; distribution shares use known amounts') }}
-    </p>
-
-    <!-- 每日统计 -->
-    <Card
-      v-if="!dailyError"
-      class="overflow-hidden mt-6"
-      data-daily-report
-    >
-      <!-- 移动端：卡片列表 -->
-      <div class="sm:hidden">
-        <div class="px-4 py-3 border-b border-border/60">
-          <h3 class="text-sm font-semibold">
-            {{ " " + kt('ui.dailyStatistics') + " " }}
-          </h3>
-        </div>
-        <div
-          v-if="loadingDaily"
-          class="flex items-center justify-center py-8"
-        >
-          <Skeleton class="h-5 w-5 rounded-full" />
-          <span class="ml-2 text-muted-foreground text-xs">{{ kt('common.loading') }}</span>
-        </div>
-        <div
-          v-else-if="displayDailyStats.length === 0"
-          class="py-8 text-center text-muted-foreground text-xs"
-        >
-          {{ kt('stats.empty.title') }}
-        </div>
-        <div
-          v-else
-          class="divide-y divide-border/60"
-        >
-          <div
-            v-for="stat in displayDailyStats.slice().reverse()"
-            :key="stat.date"
-            class="p-4 space-y-2"
-          >
-            <div class="flex items-center justify-between">
-              <span class="font-medium text-sm">{{
-                formatDailyDate(stat.date)
-              }}</span>
-              <Badge
-                variant="success"
-                class="text-[10px]"
-              >
-                {{ formatDailyCost(stat.cost) }}
-                <span v-if="stat.billableAmount">{{ amountStatus(stat.billableAmount, t) }}</span>
-              </Badge>
-            </div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="flex justify-between">
-                <span class="text-muted-foreground">{{ kt('ui.request') }}</span>
-                <span>{{ stat.requests.toLocaleString() }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-muted-foreground">Tokens</span>
-                <span>{{ compactTokens(stat.tokens) }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-muted-foreground">{{ kt('ui.response') }}</span>
-                <span>{{ formatResponseTime(stat.avg_response_time) }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-muted-foreground">{{ kt('ui.model') }}</span>
-                <span>{{ stat.unique_models }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 桌面端：表格 -->
-      <Table class="hidden sm:table">
-        <TableHeader>
-          <TableRow>
-            <TableHead class="text-left">
-              {{ " " + kt('ui.date') + " " }}
-            </TableHead>
-            <TableHead class="text-center">
-              {{ " " + kt('ui.requestCount') + " " }}
-            </TableHead>
-            <TableHead class="text-center">
-              Tokens
-            </TableHead>
-            <TableHead class="text-center">
-              {{ " " + kt('ui.cost7fe8603') + " " }}
-            </TableHead>
-            <TableHead class="text-center">
-              {{ " " + kt('ui.averageResponse') + " " }}
-            </TableHead>
-            <TableHead class="text-center">
-              {{ " " + kt('ui.modelsUsed') + " " }}
-            </TableHead>
-            <TableHead
-              v-if="isAdmin"
-              class="text-center"
-            >
-              {{ " " + kt('ui.providersUsed') + " " }}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-if="loadingDaily">
-            <TableCell
-              :colspan="isAdmin ? 7 : 6"
-              class="text-center py-8"
-            >
-              <div class="flex items-center justify-center gap-2">
-                <Skeleton class="h-5 w-5 rounded-full" />
-                <span class="text-muted-foreground text-xs">{{ kt('common.loading') }}</span>
-              </div>
-            </TableCell>
-          </TableRow>
-          <TableRow v-else-if="displayDailyStats.length === 0">
-            <TableCell
-              :colspan="isAdmin ? 7 : 6"
-              class="text-center py-8 text-muted-foreground text-xs"
+            <LineChart
+              v-if="
+                dailyUsageTrendChartData.labels &&
+                  dailyUsageTrendChartData.labels.length > 0
+              "
+              :data="dailyUsageTrendChartData"
+              :options="dailyUsageTrendChartOptions"
+            />
+            <div
+              v-else
+              class="flex h-full items-center justify-center text-xs text-muted-foreground"
             >
               {{ kt('stats.empty.title') }}
-            </TableCell>
-          </TableRow>
-          <template v-else>
-            <TableRow
+            </div>
+          </div>
+        </Card>
+
+        <!-- 每日模型费用（堆叠柱状图）- 仅管理员可见 -->
+        <Card
+          v-if="isAdmin"
+          class="p-5"
+        >
+          <h4
+            class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
+          >
+            {{ " " + kt('ui.dailyModelCosts') + " " }}
+          </h4>
+          <div
+            v-if="loadingDaily"
+            class="flex items-center justify-center h-[280px]"
+          >
+            <Skeleton class="h-full w-full" />
+          </div>
+          <div
+            v-else
+            style="height: 280px"
+          >
+            <BarChart
+              v-if="
+                dailyModelCostChartData.labels &&
+                  dailyModelCostChartData.labels.length > 0 && hasDailyModelCost
+              "
+              :data="dailyModelCostChartData"
+              :options="dailyModelCostChartOptions"
+            />
+            <div
+              v-else
+              class="flex h-full items-center justify-center text-xs text-muted-foreground"
+            >
+              {{ dailyCostEmptyLabel }}
+            </div>
+          </div>
+        </Card>
+
+        <!-- 提供商费用分布（环形图）- 仅管理员可见 -->
+        <Card
+          v-if="isAdmin"
+          class="p-5"
+        >
+          <h4
+            class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
+          >
+            {{ " " + kt('ui.providerCostDistribution2224786') + " " }}
+          </h4>
+          <div
+            v-if="loadingDaily"
+            class="flex items-center justify-center h-[280px]"
+          >
+            <Skeleton class="h-full w-full" />
+          </div>
+          <div
+            v-else
+            style="height: 280px"
+          >
+            <DoughnutChart
+              v-if="
+                providerCostChartData.labels &&
+                  providerCostChartData.labels.length > 0
+              "
+              :data="providerCostChartData"
+              :options="providerCostChartOptions"
+            />
+            <div
+              v-else
+              class="flex h-full items-center justify-center text-xs text-muted-foreground"
+            >
+              {{ dailyCostEmptyLabel }}
+            </div>
+          </div>
+        </Card>
+
+        <!-- 每日模型费用（堆叠柱状图）- 普通用户可见 -->
+        <Card
+          v-if="!isAdmin && (!PersonalPeriod || dailyStats.some(day => day.model_breakdown?.length))"
+          class="p-5"
+        >
+          <h4
+            class="mb-3 text-xs font-semibold text-foreground uppercase tracking-wider"
+          >
+            {{ " " + kt('ui.dailyModelCosts') + " " }}
+          </h4>
+          <div
+            v-if="loadingDaily"
+            class="flex items-center justify-center h-[280px]"
+          >
+            <Skeleton class="h-full w-full" />
+          </div>
+          <div
+            v-else
+            style="height: 280px"
+          >
+            <BarChart
+              v-if="
+                dailyModelCostChartData.labels &&
+                  dailyModelCostChartData.labels.length > 0
+              "
+              :data="dailyModelCostChartData"
+              :options="dailyModelCostChartOptions"
+            />
+            <div
+              v-else
+              class="flex h-full items-center justify-center text-xs text-muted-foreground"
+            >
+              {{ kt('stats.empty.title') }}
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <p
+        v-if="!CostBreakdown && dailyCostsPartial && !loadingDaily"
+        class="mt-3 text-xs text-amber-700 dark:text-amber-400"
+      >
+        {{ t('统计为已知数据小计，分布占比按已知金额计算', 'Statistics are known subtotals; distribution shares use known amounts') }}
+      </p>
+
+      <!-- 每日统计 -->
+      <Card
+        v-if="!dailyError"
+        class="overflow-hidden mt-6"
+        data-daily-report
+      >
+        <!-- 移动端：卡片列表 -->
+        <div class="sm:hidden">
+          <div class="px-4 py-3 border-b border-border/60">
+            <h3 class="text-sm font-semibold">
+              {{ " " + kt('ui.dailyStatistics') + " " }}
+            </h3>
+          </div>
+          <div
+            v-if="loadingDaily"
+            class="flex items-center justify-center py-8"
+          >
+            <Skeleton class="h-5 w-5 rounded-full" />
+            <span class="ml-2 text-muted-foreground text-xs">{{ kt('common.loading') }}</span>
+          </div>
+          <div
+            v-else-if="displayDailyStats.length === 0"
+            class="py-8 text-center text-muted-foreground text-xs"
+          >
+            {{ kt('stats.empty.title') }}
+          </div>
+          <div
+            v-else
+            class="divide-y divide-border/60"
+          >
+            <div
               v-for="stat in displayDailyStats.slice().reverse()"
               :key="stat.date"
-              :data-daily-date="stat.date"
+              class="p-4 space-y-2"
             >
-              <TableCell class="font-medium text-xs">
-                {{ formatDailyDate(stat.date) }}
-              </TableCell>
-              <TableCell class="text-center text-xs">
-                {{ stat.requests.toLocaleString() }}
-              </TableCell>
-              <TableCell class="text-center">
-                <Badge
-                  variant="secondary"
-                  class="text-[10px]"
-                >
-                  {{ compactTokens(stat.tokens) }}
-                </Badge>
-              </TableCell>
-              <TableCell class="text-center">
+              <div class="flex items-center justify-between">
+                <span class="font-medium text-sm">{{
+                  formatDailyDate(stat.date)
+                }}</span>
                 <Badge
                   variant="success"
                   class="text-[10px]"
@@ -731,77 +641,180 @@
                   {{ formatDailyCost(stat.cost) }}
                   <span v-if="stat.billableAmount">{{ amountStatus(stat.billableAmount, t) }}</span>
                 </Badge>
-              </TableCell>
-              <TableCell class="text-center">
-                <Badge
-                  variant="outline"
-                  class="text-[10px]"
-                >
-                  {{ formatResponseTime(stat.avg_response_time) }}
-                </Badge>
-              </TableCell>
-              <TableCell class="text-center text-xs">
-                {{ stat.unique_models }}
-              </TableCell>
-              <TableCell
-                v-if="isAdmin"
-                class="text-center text-xs"
-              >
-                {{ stat.unique_providers ?? '—' }}
-              </TableCell>
-            </TableRow>
-          </template>
-        </TableBody>
-      </Table>
-
-      <!-- 汇总信息 -->
-      <div
-        v-if="displayDailyStats.length > 0 && !loadingDaily"
-        class="border-t border-border bg-muted/30 backdrop-blur-sm px-4 py-3 text-xs"
-        data-daily-total
-      >
-        <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div class="text-center">
-            <div class="text-muted-foreground text-[10px]">
-              {{ " " + kt('ui.totalRequests') + " " }}
-            </div>
-            <div class="font-semibold text-foreground">
-              {{ totalStats.requests.toLocaleString() }}
-            </div>
-          </div>
-          <div class="text-center">
-            <div class="text-muted-foreground text-[10px]">
-              {{ " " + kt('ui.totalTokens6a53a4d') + " " }}
-            </div>
-            <div class="font-semibold text-book-cloth dark:text-kraft">
-              {{ compactTokens(totalStats.tokens) }}
-            </div>
-          </div>
-          <div class="text-center">
-            <div class="text-muted-foreground text-[10px]">
-              {{ " " + kt('ui.totalCost') + " " }}
-            </div>
-            <div class="font-semibold text-amber-600 dark:text-amber-400">
-              {{ formatDailyCost(totalStats.cost) }}
-              <span v-if="adminDailyCharts">{{ amountStatus(adminDailyCharts.summary.billable_amount, t) }}</span>
-            </div>
-          </div>
-          <div class="text-center">
-            <div class="text-muted-foreground text-[10px]">
-              {{ " " + kt('ui.averageResponse') + " " }}
-            </div>
-            <div class="font-semibold text-book-cloth dark:text-kraft">
-              {{ formatResponseTime(totalStats.avgResponseTime) }}
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="flex justify-between">
+                  <span class="text-muted-foreground">{{ kt('ui.request') }}</span>
+                  <span>{{ stat.requests.toLocaleString() }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted-foreground">Tokens</span>
+                  <span>{{ compactTokens(stat.tokens) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted-foreground">{{ kt('ui.response') }}</span>
+                  <span>{{ formatResponseTime(stat.avg_response_time) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted-foreground">{{ kt('ui.model') }}</span>
+                  <span>{{ stat.unique_models }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </Card>
+
+        <!-- 桌面端：表格 -->
+        <Table class="hidden sm:table">
+          <TableHeader>
+            <TableRow>
+              <TableHead class="text-left">
+                {{ " " + kt('ui.date') + " " }}
+              </TableHead>
+              <TableHead class="text-center">
+                {{ " " + kt('ui.requestCount') + " " }}
+              </TableHead>
+              <TableHead class="text-center">
+                Tokens
+              </TableHead>
+              <TableHead class="text-center">
+                {{ " " + kt('ui.cost7fe8603') + " " }}
+              </TableHead>
+              <TableHead class="text-center">
+                {{ " " + kt('ui.averageResponse') + " " }}
+              </TableHead>
+              <TableHead class="text-center">
+                {{ " " + kt('ui.modelsUsed') + " " }}
+              </TableHead>
+              <TableHead
+                v-if="isAdmin"
+                class="text-center"
+              >
+                {{ " " + kt('ui.providersUsed') + " " }}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-if="loadingDaily">
+              <TableCell
+                :colspan="isAdmin ? 7 : 6"
+                class="text-center py-8"
+              >
+                <div class="flex items-center justify-center gap-2">
+                  <Skeleton class="h-5 w-5 rounded-full" />
+                  <span class="text-muted-foreground text-xs">{{ kt('common.loading') }}</span>
+                </div>
+              </TableCell>
+            </TableRow>
+            <TableRow v-else-if="displayDailyStats.length === 0">
+              <TableCell
+                :colspan="isAdmin ? 7 : 6"
+                class="text-center py-8 text-muted-foreground text-xs"
+              >
+                {{ kt('stats.empty.title') }}
+              </TableCell>
+            </TableRow>
+            <template v-else>
+              <TableRow
+                v-for="stat in displayDailyStats.slice().reverse()"
+                :key="stat.date"
+                :data-daily-date="stat.date"
+              >
+                <TableCell class="font-medium text-xs">
+                  {{ formatDailyDate(stat.date) }}
+                </TableCell>
+                <TableCell class="text-center text-xs">
+                  {{ stat.requests.toLocaleString() }}
+                </TableCell>
+                <TableCell class="text-center">
+                  <Badge
+                    variant="secondary"
+                    class="text-[10px]"
+                  >
+                    {{ compactTokens(stat.tokens) }}
+                  </Badge>
+                </TableCell>
+                <TableCell class="text-center">
+                  <Badge
+                    variant="success"
+                    class="text-[10px]"
+                  >
+                    {{ formatDailyCost(stat.cost) }}
+                    <span v-if="stat.billableAmount">{{ amountStatus(stat.billableAmount, t) }}</span>
+                  </Badge>
+                </TableCell>
+                <TableCell class="text-center">
+                  <Badge
+                    variant="outline"
+                    class="text-[10px]"
+                  >
+                    {{ formatResponseTime(stat.avg_response_time) }}
+                  </Badge>
+                </TableCell>
+                <TableCell class="text-center text-xs">
+                  {{ stat.unique_models }}
+                </TableCell>
+                <TableCell
+                  v-if="isAdmin"
+                  class="text-center text-xs"
+                >
+                  {{ stat.unique_providers ?? '—' }}
+                </TableCell>
+              </TableRow>
+            </template>
+          </TableBody>
+        </Table>
+
+        <!-- 汇总信息 -->
+        <div
+          v-if="displayDailyStats.length > 0 && !loadingDaily"
+          class="border-t border-border bg-muted/30 backdrop-blur-sm px-4 py-3 text-xs"
+          data-daily-total
+        >
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div class="text-center">
+              <div class="text-muted-foreground text-[10px]">
+                {{ " " + kt('ui.totalRequests') + " " }}
+              </div>
+              <div class="font-semibold text-foreground">
+                {{ totalStats.requests.toLocaleString() }}
+              </div>
+            </div>
+            <div class="text-center">
+              <div class="text-muted-foreground text-[10px]">
+                {{ " " + kt('ui.totalTokens6a53a4d') + " " }}
+              </div>
+              <div class="font-semibold text-book-cloth dark:text-kraft">
+                {{ compactTokens(totalStats.tokens) }}
+              </div>
+            </div>
+            <div class="text-center">
+              <div class="text-muted-foreground text-[10px]">
+                {{ " " + kt('ui.totalCost') + " " }}
+              </div>
+              <div class="font-semibold text-amber-600 dark:text-amber-400">
+                {{ formatDailyCost(totalStats.cost) }}
+                <span v-if="adminDailyCharts">{{ amountStatus(adminDailyCharts.summary.billable_amount, t) }}</span>
+              </div>
+            </div>
+            <div class="text-center">
+              <div class="text-muted-foreground text-[10px]">
+                {{ " " + kt('ui.averageResponse') + " " }}
+              </div>
+              <div class="font-semibold text-book-cloth dark:text-kraft">
+                {{ formatResponseTime(totalStats.avgResponseTime) }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Card>
     </template>
 
     <template v-if="PeriodAnalysis && isAdmin && dashboardSnapshot">
       <div class="report-title-row">
-        <h2 class="report-title">{{ t('年度活跃与时间分布', 'Annual activity and timeline') }}</h2>
+        <h2 class="report-title">
+          {{ t('年度活跃与时间分布', 'Annual activity and timeline') }}
+        </h2>
         <small>{{ t('近 365 天', 'Last 365 days') }} · {{ dashboardSnapshot.activity_timezone ?? dashboardSnapshot.timezone }}</small>
       </div>
       <DashboardActivity

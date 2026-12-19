@@ -11,7 +11,7 @@
           @click="handleClose"
         />
         <Card class="relative w-full max-w-6xl max-h-[85vh] min-h-[60vh] mx-4 shadow-2xl flex flex-col">
-          <!-- 头部：标题 + 提供商/Key 选择 + 发送 -->
+          <!-- 头部：标题 + 提供商/Key 选择 + 预览 -->
           <div class="px-4 py-2.5 border-b flex items-center gap-3 shrink-0 flex-wrap">
             <h3 class="text-sm font-semibold shrink-0">
               {{ t('ui.requestReplay') }}
@@ -50,6 +50,7 @@
                 v-model="selectedKeyId"
                 class="h-7 rounded-md border border-input bg-background px-2 text-xs min-w-[140px]"
                 :disabled="replaying || loadingKeys"
+                @change="clearResult"
               >
                 <option value="">
                   {{ loadingKeys ? t('common.loading') : selectedProviderId ? t('ui.automaticSelection') : t('ui.originalKey') }}
@@ -64,11 +65,11 @@
               </select>
             </div>
 
-            <!-- 右侧：发送 + 关闭 -->
+            <!-- 右侧：预览 + 关闭 -->
             <div class="flex items-center gap-1 ml-auto shrink-0">
               <Button
                 size="sm"
-                :disabled="replaying"
+                :disabled="replaying || loadingKeys || !requestId"
                 class="gap-1.5 h-7 text-xs"
                 @click="doReplay"
               >
@@ -80,7 +81,7 @@
                   v-else
                   class="w-3.5 h-3.5"
                 />
-                {{ replaying ? t('ui.sendingRequest') : t('ui.send') }}
+                {{ replaying ? t('ui.replayPreparing') : t('ui.replayPreview') }}
               </Button>
               <Button
                 variant="ghost"
@@ -178,7 +179,14 @@
               <!-- 右栏头 -->
               <div class="px-4 py-1.5 border-b bg-muted/30 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-xs font-medium text-muted-foreground">{{ t('ui.response') }}</span>
+                  <span class="text-xs font-medium text-muted-foreground">{{ replayResult ? t('ui.response') : t('ui.replayPlan') }}</span>
+                  <Badge
+                    v-if="plan"
+                    variant="secondary"
+                    class="text-[10px]"
+                  >
+                    {{ t('ui.replayNotSent') }}
+                  </Badge>
                   <template v-if="replayResult">
                     <Badge
                       :variant="replayResult.status_code < 400 ? 'success' : 'destructive'"
@@ -210,11 +218,11 @@
               <div class="flex-1 overflow-y-auto scrollbar-stable">
                 <!-- 空状态 -->
                 <div
-                  v-if="!replayResult && !replayError && !replaying"
+                  v-if="!result && !replayError && !replaying"
                   class="flex flex-col items-center justify-center h-full text-muted-foreground/40 gap-2"
                 >
                   <Play class="w-8 h-8" />
-                  <span class="text-xs">{{ t('ui.sendARequestToViewTheResponse') }}</span>
+                  <span class="max-w-xs text-center text-xs text-muted-foreground">{{ t('ui.replayPreviewHint') }}</span>
                 </div>
 
                 <!-- Loading -->
@@ -233,6 +241,53 @@
                   <div class="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3">
                     <p class="text-sm text-red-600 dark:text-red-400">
                       {{ replayError }}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  v-else-if="plan"
+                  class="p-4 text-xs space-y-4"
+                >
+                  <p class="text-muted-foreground leading-relaxed">
+                    {{ t('ui.replayPreviewHint') }}
+                  </p>
+                  <div class="space-y-2">
+                    <p class="font-medium break-all">
+                      {{ plan.target_provider_name }} · {{ formatApiFormat(plan.target_api_format) }}
+                    </p>
+                    <p class="font-mono break-all">
+                      {{ plan.method }} {{ plan.url }}
+                    </p>
+                    <p class="flex flex-wrap items-center gap-2">
+                      <span class="text-muted-foreground">{{ t('ui.model') }}</span>
+                      <span class="font-mono break-all">{{ plan.resolved_model }}</span>
+                      <Badge variant="outline">
+                        {{ formatReplayMode(plan.mode) }}
+                      </Badge>
+                    </p>
+                  </div>
+                  <div class="border-t pt-3 space-y-2">
+                    <div class="flex items-center justify-between text-muted-foreground">
+                      {{ t('ui.requestBody') }}
+                      <button
+                        v-if="plan.request_body_available"
+                        class="p-1 hover:bg-muted rounded"
+                        :title="t('ui.copyRequestBody')"
+                        @click="copyToClipboard(formattedPlanBody, false)"
+                      >
+                        <Copy class="w-3 h-3" />
+                      </button>
+                    </div>
+                    <pre
+                      v-if="plan.request_body_available"
+                      class="bg-muted/30 p-3 rounded whitespace-pre-wrap break-all font-mono text-[11px]"
+                    >{{ formattedPlanBody }}</pre>
+                    <p
+                      v-else
+                      class="text-muted-foreground"
+                    >
+                      {{ t('ui.noRequestBody') }}
                     </p>
                   </div>
                 </div>
@@ -322,10 +377,12 @@
 
 <script setup lang="ts">
 import { useI18n } from '@/i18n'
+import { getErrorMessage } from '@/types/apiError'
 
 import { ref, computed, watch } from 'vue'
+import client from '@/api/client'
 import { dashboardApi, type ReplayResponse, type RequestDetail } from '@/api/dashboard'
-import { getProvidersSummary } from '@/api/endpoints/providers'
+import { getProviderOptions, type ProviderOption } from '@/api/endpoints/providers'
 import { getProviderKeys } from '@/api/endpoints/keys'
 import type { EndpointAPIKey } from '@/api/endpoints/types'
 import { formatApiFormat } from '@/api/endpoints/types/apiFormat'
@@ -336,12 +393,6 @@ import Badge from '@/components/ui/badge.vue'
 import Button from '@/components/ui/button.vue'
 import Separator from '@/components/ui/separator.vue'
 import { X, Play, Loader2, ChevronRight, Copy, Check } from 'lucide-vue-next'
-import { log } from '@/utils/logger'
-
-interface ProviderOption {
-  id: string
-  name: string
-}
 
 const props = defineProps<{
   isOpen: boolean
@@ -361,7 +412,12 @@ const providers = ref<ProviderOption[]>([])
 const keys = ref<EndpointAPIKey[]>([])
 const loadingKeys = ref(false)
 const replaying = ref(false)
-const replayResult = ref<ReplayResponse | null>(null)
+const result = ref<ReplayResponse | null>(null)
+const plan = computed(() => result.value?.dry_run ? result.value : null)
+const replayResult = computed(() => result.value?.dry_run ? null : result.value)
+const formattedPlanBody = computed(() =>
+  plan.value?.request_body_available ? JSON.stringify(plan.value.request_body, null, 2) : '',
+)
 const replayError = ref<string | null>(null)
 const showRequestHeaders = ref(false)
 const showResponseHeaders = ref(false)
@@ -438,65 +494,84 @@ function formatMappingSource(source?: string) {
 
 // ---- 生命周期 ----
 
-watch(() => props.isOpen, async (isOpen) => {
-  if (isOpen) {
-    replayResult.value = null
-    replayError.value = null
-    selectedProviderId.value = ''
-    selectedKeyId.value = ''
-    keys.value = []
-    showRequestHeaders.value = false
-    showResponseHeaders.value = false
-    try {
-      const response = await getProvidersSummary({ page_size: 9999 })
-      providers.value = response.items
-        .filter(p => p.is_active && p.active_endpoints > 0)
-        .map(p => ({ id: p.id, name: p.name }))
-    } catch (e) {
-      log.error('Failed to load providers:', e)
-    }
+let generation = 0
+let keyGeneration = 0
+
+function clearResult() {
+  result.value = null
+  replayError.value = null
+  showResponseHeaders.value = false
+  responseCopied.value = false
+}
+
+watch([() => props.isOpen, () => props.requestId], async ([isOpen, requestId], _, onCleanup) => {
+  const version = ++generation
+  onCleanup(() => { generation++ })
+  clearResult()
+  replaying.value = false
+  loadingKeys.value = false
+  selectedProviderId.value = ''
+  selectedKeyId.value = ''
+  providers.value = []
+  keys.value = []
+  showRequestHeaders.value = false
+  requestCopied.value = false
+  if (!isOpen || !requestId) return
+  const current = client.captureSession()
+  const isCurrent = () => version === generation && current()
+  try {
+    const options = await getProviderOptions({ routableOnly: true, isCurrent })
+    if (isCurrent()) providers.value = options
+  } catch (e) {
+    if (isCurrent()) replayError.value = getErrorMessage(e, t('ui.replayProvidersUnavailable'))
   }
-})
+}, { immediate: true })
 
 async function onProviderChange() {
+  const version = generation
+  const keyVersion = ++keyGeneration
+  const current = client.captureSession()
+  const isCurrent = () => version === generation && keyVersion === keyGeneration && current()
+  clearResult()
   selectedKeyId.value = ''
   keys.value = []
+  loadingKeys.value = false
   if (!selectedProviderId.value) return
 
   loadingKeys.value = true
   try {
     const allKeys = await getProviderKeys(selectedProviderId.value)
+    if (!isCurrent()) return
     keys.value = allKeys.filter(k => k.health_score > 0 || allKeys.length <= 3)
     if (keys.value.length === 0) keys.value = allKeys
   } catch (e) {
-    log.error('Failed to load keys:', e)
+    if (isCurrent()) replayError.value = getErrorMessage(e, t('ui.replayKeysUnavailable'))
   } finally {
-    loadingKeys.value = false
+    if (isCurrent()) loadingKeys.value = false
   }
 }
 
 async function doReplay() {
-  if (!props.requestId || replaying.value) return
+  if (!props.requestId || replaying.value || loadingKeys.value) return
 
+  const version = generation
+  const current = client.captureSession()
+  const isCurrent = () => version === generation && current()
   replaying.value = true
-  replayError.value = null
-  replayResult.value = null
-
+  clearResult()
   try {
     const params: Record<string, string> = {}
     if (selectedProviderId.value) params.provider_id = selectedProviderId.value
     if (selectedKeyId.value) params.api_key_id = selectedKeyId.value
-
-    replayResult.value = await dashboardApi.replayRequest(
+    const response = await dashboardApi.replayRequest(
       props.requestId,
       Object.keys(params).length > 0 ? params : undefined,
     )
-  } catch (e: unknown) {
-    const err = e as { response?: { data?: { detail?: string } }; message?: string }
-    replayError.value = err?.response?.data?.detail || err?.message || '请求失败'
-    log.error('Replay failed:', e)
+    if (isCurrent()) result.value = response
+  } catch (e) {
+    if (isCurrent()) replayError.value = getErrorMessage(e, t('ui.replayPreviewFailed'))
   } finally {
-    replaying.value = false
+    if (isCurrent()) replaying.value = false
   }
 }
 

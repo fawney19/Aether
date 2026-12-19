@@ -2,6 +2,7 @@
  * Management Token API
  */
 
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 
 // ============== 类型定义 ==============
@@ -68,7 +69,7 @@ export interface ManagementTokenPermissionCatalogResponse {
   read_only_permissions: string[]
 }
 
-export interface ManagementTokenListResponse {
+export interface ManagementTokenListResponse extends PaginatedResponse {
   items: ManagementToken[]
   total: number
   skip: number

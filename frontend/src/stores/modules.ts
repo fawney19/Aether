@@ -1,73 +1,110 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, shallowRef, computed } from 'vue'
 import { modulesApi, type ModuleStatus, type UserModuleStatus } from '@/api/modules'
 import { log } from '@/utils/logger'
 import { parseApiError } from '@/utils/errorParser'
 
-export const useModuleStore = defineStore('modules', () => {
-  const modules = ref<Record<string, ModuleStatus>>({})
+// Reuse a recent navigation read on first render only. A manual refresh
+// or post-write read must still contact the gateway.
+const INITIAL_STATUS_REUSE_MS = 5000
+
+// Each scope owns its request. A logout, account change or newer snapshot
+// invalidates old promises without letting their callbacks update the next user.
+function moduleStatus<T>(read: () => Promise<Record<string, T>>) {
+  const items = shallowRef<Record<string, T>>({})
   const loaded = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
-  let fetchModulesPromise: Promise<Record<string, ModuleStatus>> | null = null
-  const userModules = ref<Record<string, UserModuleStatus>>({})
-  const userLoaded = ref(false)
-  const userLoading = ref(false)
-  let fetchUserModulesPromise: Promise<Record<string, UserModuleStatus>> | null = null
+  let pending: Promise<Record<string, T>> | undefined
+  let revision = 0
+  let fetchedAt = 0
 
-  async function fetchUserModules() {
-    if (fetchUserModulesPromise) return fetchUserModulesPromise
-    userLoading.value = true
-    fetchUserModulesPromise = (async () => {
-      try {
-        const nextModules = await modulesApi.getUserStatus()
-        userModules.value = nextModules
-        userLoaded.value = true
-        return nextModules
-      } catch (err) {
-        // 刷新失败时清除旧状态，避免继续显示已经关闭的功能入口。
-        userModules.value = {}
-        userLoaded.value = false
-        log.error('Failed to fetch user modules status', err)
+  function replace(snapshot?: Record<string, T>) {
+    revision += 1
+    pending = undefined
+    fetchedAt = 0
+    items.value = snapshot ?? {}
+    loaded.value = !!snapshot
+    loading.value = false
+    error.value = null
+  }
+
+  function fetch({ reuseRecent = false } = {}) {
+    if (pending) return pending
+    const age = Date.now() - fetchedAt
+    if (reuseRecent && loaded.value && age >= 0 && age < INITIAL_STATUS_REUSE_MS) {
+      return Promise.resolve(items.value)
+    }
+    const current = revision
+    loading.value = true
+    error.value = null
+    pending = read()
+      .then(result => {
+        if (current !== revision) return {}
+        items.value = result
+        fetchedAt = Date.now()
+        loaded.value = true
+        return result
+      })
+      .catch((err: unknown) => {
+        if (current !== revision) return {}
+        items.value = {}
+        loaded.value = false
+        error.value = parseApiError(err, '获取模块状态失败')
+        log.error('Failed to fetch module status', err)
         throw err
-      } finally {
-        userLoading.value = false
-        fetchUserModulesPromise = null
-      }
-    })()
-    return fetchUserModulesPromise
+      })
+      .finally(() => {
+        if (current === revision) {
+          pending = undefined
+          loading.value = false
+        }
+      })
+    return pending
+  }
+
+  return { items, loaded, loading, error, fetch, replace }
+}
+
+export const useModuleStore = defineStore('modules', () => {
+  const admin = moduleStatus<ModuleStatus>(async () => modulesApi.getAllStatus())
+  const personal = moduleStatus<UserModuleStatus>(async () => modulesApi.getUserStatus())
+  const { items: modules, loaded, loading, error, fetch: fetchModules } = admin
+  const { items: userModules, loaded: userLoaded, loading: userLoading, fetch: fetchUserModules } = personal
+  let identity = 0
+  let initialUserStatus = false
+
+  function reset() {
+    identity += 1
+    initialUserStatus = false
+    admin.replace()
+    personal.replace()
+  }
+
+  function hydrateUserModules(status: Record<string, UserModuleStatus>) {
+    personal.replace(status)
+    initialUserStatus = true
+  }
+
+  async function ensureModules(scope: 'admin' | 'user') {
+    const status = scope === 'admin' ? admin : personal
+    if (!status.loaded.value) {
+      await status.fetch()
+      if (scope === 'user') initialUserStatus = status.loaded.value
+    }
+  }
+
+  async function loadNavigation(adminView: boolean) {
+    if (adminView) return ensureModules('admin')
+    // Reuse the bootstrap or the first protected navigation once. Remounting
+    // later revalidates the public switches after an administrator edits them.
+    const reuse = initialUserStatus && userLoaded.value
+    initialUserStatus = false
+    if (!reuse) await fetchUserModules()
   }
 
   function isUserActive(moduleName: string): boolean {
-    return userModules.value[moduleName]?.active ?? false
-  }
-
-  /**
-   * 获取所有模块状态
-   */
-  async function fetchModules() {
-    if (fetchModulesPromise) return fetchModulesPromise
-
-    loading.value = true
-    error.value = null
-
-    fetchModulesPromise = (async () => {
-      try {
-        const nextModules = await modulesApi.getAllStatus()
-        modules.value = nextModules
-        loaded.value = true
-        return nextModules
-      } catch (err: unknown) {
-        log.error('Failed to fetch modules status', err)
-        error.value = parseApiError(err, '获取模块状态失败')
-        throw err
-      } finally {
-        loading.value = false
-        fetchModulesPromise = null
-      }
-    })()
-
-    return fetchModulesPromise
+    return userModules.value[moduleName]?.active === true
   }
 
   /**
@@ -91,17 +128,27 @@ export const useModuleStore = defineStore('modules', () => {
     return modules.value[moduleName]?.active ?? false
   }
 
+  function refreshAfterChange() {
+    // A request issued before the change cannot confirm the new setting.
+    admin.replace()
+    personal.replace()
+    initialUserStatus = false
+    return fetchModules()
+  }
+
   /**
    * 设置模块启用状态
    * @throws 如果设置失败会抛出错误
    */
   async function setEnabled(moduleName: string, enabled: boolean) {
+    const current = identity
     try {
       await modulesApi.setEnabled(moduleName, enabled)
-      // 刷新所有模块状态，确保依赖模块的 active 状态同步更新
-      await fetchModules()
-      return true
+      if (identity !== current) return false
+      await refreshAfterChange()
+      return identity === current
     } catch (err: unknown) {
+      if (identity !== current) return false
       log.error(`Failed to set module ${moduleName} enabled=${enabled}`, err)
       error.value = parseApiError(err, '设置模块状态失败')
       // 重新抛出错误，让调用方可以获取详细错误信息
@@ -137,6 +184,10 @@ export const useModuleStore = defineStore('modules', () => {
   })
 
   return {
+    reset,
+    hydrateUserModules,
+    ensureModules,
+    loadNavigation,
     userModules,
     userLoaded,
     userLoading,
@@ -147,6 +198,7 @@ export const useModuleStore = defineStore('modules', () => {
     loading,
     error,
     fetchModules,
+    refreshAfterChange,
     isAvailable,
     isEnabled,
     isActive,

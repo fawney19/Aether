@@ -1,37 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { routes } from '@/router/routes'
+import { needsSession } from '@/router/guards/authGuard'
 
-import { ensureUserLoaded } from '@/router/guards/authGuard'
+describe('session restoration on navigation', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes })
 
-describe('ensureUserLoaded', () => {
-  it('restores a page-load session before deciding a protected route is unauthenticated', async () => {
-    const store = {
-      token: null as string | null,
-      user: null,
-      restoreSession: vi.fn(async function (this: { token: string | null }) {
-        this.token = 'restored-access-token'
-        return true
-      }),
-      fetchCurrentUser: vi.fn(async function (this: { user: unknown }) {
-        this.user = { id: 'user-1' }
-      }),
-      logout: vi.fn(),
-    }
+  it.each(['/admin/dashboard', '/dashboard', '/dashboard/async-tasks', '/'])(
+    'waits for the session on %s', path => expect(needsSession(router.resolve(path))).toBe(true),
+  )
 
-    await expect(ensureUserLoaded(store as never)).resolves.toBe(true)
-    expect(store.restoreSession).toHaveBeenCalledTimes(1)
-    expect(store.fetchCurrentUser).toHaveBeenCalledTimes(1)
-  })
-
-  it('denies a protected route when the refresh cookie cannot restore a session', async () => {
-    const store = {
-      token: null,
-      user: null,
-      restoreSession: vi.fn(async () => false),
-      fetchCurrentUser: vi.fn(),
-      logout: vi.fn(),
-    }
-
-    await expect(ensureUserLoaded(store as never)).resolves.toBe(false)
-    expect(store.fetchCurrentUser).not.toHaveBeenCalled()
-  })
+  it.each(['/guide', '/guide/architecture#routing', '/status', '/privacy-policy', '/auth/callback'])(
+    'does not start an extra refresh on %s', path => expect(needsSession(router.resolve(path))).toBe(false),
+  )
 })

@@ -3,5 +3,6 @@
   "singleQuote": true,
   "printWidth": 110,
   "trailingComma": "all",
-  "arrowParens": "avoid"
+  "arrowParens": "avoid",
+  "overrides": [{ "files": "*.vue", "options": { "singleAttributePerLine": true } }]
 }

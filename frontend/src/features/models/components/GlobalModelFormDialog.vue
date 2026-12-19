@@ -969,14 +969,7 @@ function fillVideoResolutionPricePreset(preset: 'common' | 'sora' | 'veo') {
 }
 
 async function loadExistingModels() {
-  const models: GlobalModelResponse[] = []
-  let total = 0
-  do {
-    const response = await listGlobalModels({ skip: models.length, limit: 1000 })
-    models.push(...response.models)
-    total = response.total
-    if (response.models.length === 0) break
-  } while (models.length < total)
+  const { models } = await listGlobalModels({}, { all: true })
   existingModelsCache.value = models
 }
 

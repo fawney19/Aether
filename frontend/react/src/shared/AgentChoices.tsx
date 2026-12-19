@@ -19,7 +19,7 @@ export function AgentChoices({ selected, model }: { selected?: Agent['id']; mode
           key={a.id}
           className="agent-choice"
           aria-current={selected === a.id ? 'true' : undefined}
-          href={'/lab/gateway?' + new URLSearchParams({ agent: a.id, ...(model && { model }) })}
+          href={`/lab/gateway?${new URLSearchParams({ agent: a.id, ...(model && { model }) })}`}
         >
           {selected === a.id && (
             <motion.span

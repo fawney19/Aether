@@ -70,8 +70,8 @@ export function Tasks(m: TasksModel) {
     }
     return (
       [...new Set([task.kind, task.trigger])]
-        .filter(Boolean)
-        .map(key => known[key!] ?? key)
+        .filter((key): key is string => !!key)
+        .map(key => known[key] ?? key)
         .join(' · ') ||
       task.owner_instance ||
       '—'
@@ -81,7 +81,9 @@ export function Tasks(m: TasksModel) {
     if (task.cancel_requested && m.canCancel(task.status))
       return tr('已提交取消请求', 'Cancellation requested')
     if (task.has_error || task.error_message)
-      return task.error_message || tr('查看详情了解失败原因', 'Open details for the error')
+      return canOperateAdmin
+        ? task.error_message || tr('查看详情了解失败原因', 'Open details for the error')
+        : tr('任务失败', 'Task failed')
     if (task.prompt || task.progress_message) return m.description(task)
     return task.id
   }
@@ -96,7 +98,7 @@ export function Tasks(m: TasksModel) {
         className="report-count"
         data-warning={id === 'failed' || undefined}
         aria-pressed={selected}
-        aria-label={m.statusLabel(id) + ' · ' + count.format(value)}
+        aria-label={`${m.statusLabel(id)} · ${count.format(value)}`}
         title={
           selected
             ? tr('清除筛选', 'Clear filters')
@@ -171,7 +173,7 @@ export function Tasks(m: TasksModel) {
         pages={pages}
         label={title}
         cacheKey="async-tasks-page-size"
-        select={m.open}
+        select={canOperateAdmin ? m.open : undefined}
         empty={
           m.failed
             ? tr('当前列表暂不可用', 'Task list unavailable')
@@ -264,11 +266,11 @@ export function Tasks(m: TasksModel) {
             label: tr('参数', 'Parameters'),
             render: task =>
               [
-                task.duration_seconds != null ? task.duration_seconds + ' s' : '',
+                task.duration_seconds != null ? `${task.duration_seconds} s` : '',
                 task.attempt != null
                   ? tr('尝试 ', 'Attempt ') +
                     task.attempt +
-                    (task.max_attempts != null ? ' / ' + task.max_attempts : '')
+                    (task.max_attempts != null ? ` / ${task.max_attempts}` : '')
                   : '',
                 task.resolution,
                 task.aspect_ratio,
@@ -289,58 +291,62 @@ export function Tasks(m: TasksModel) {
               )
             },
           },
-          {
-            key: 'actions',
-            label: tr('操作', 'Actions'),
-            className: 'actions-col',
-            render: task => (
-              <div className="actions">
-                <Hint text={tr('任务详情', 'Task details')}>
-                  <Button
-                    kind="icon"
-                    aria-label={tr('任务详情', 'Task details')}
-                    onPress={() => m.open(task)}
-                  >
-                    <Eye size={16} />
-                  </Button>
-                </Hint>
-                {m.isVideo(task) && (
-                  <Hint text={tr('使用记录', 'Usage details')}>
-                    <Button
-                      kind="icon"
-                      aria-label={tr('使用记录', 'Usage details')}
-                      onPress={() => m.usage(task)}
-                    >
-                      <ExternalLink size={16} />
-                    </Button>
-                  </Hint>
-                )}
-                {canOperateAdmin && m.canCancel(task.status) && (
-                  <Hint
-                    text={
-                      task.cancel_requested
-                        ? tr('已提交取消请求', 'Cancellation requested')
-                        : tr('取消任务', 'Cancel task')
-                    }
-                  >
-                    <Button
-                      kind="icon"
-                      busy={m.cancelling.includes(task.id)}
-                      disabled={task.cancel_requested}
-                      aria-label={
-                        task.cancel_requested
-                          ? tr('已提交取消请求', 'Cancellation requested')
-                          : tr('取消任务', 'Cancel task')
-                      }
-                      onPress={() => m.cancel(task)}
-                    >
-                      <CircleX size={16} />
-                    </Button>
-                  </Hint>
-                )}
-              </div>
-            ),
-          },
+          ...(canOperateAdmin
+            ? [
+                {
+                  key: 'actions',
+                  label: tr('操作', 'Actions'),
+                  className: 'actions-col',
+                  render: (task: AsyncTaskItem) => (
+                    <div className="actions">
+                      <Hint text={tr('任务详情', 'Task details')}>
+                        <Button
+                          kind="icon"
+                          aria-label={tr('任务详情', 'Task details')}
+                          onPress={() => m.open(task)}
+                        >
+                          <Eye size={16} />
+                        </Button>
+                      </Hint>
+                      {m.isVideo(task) && (
+                        <Hint text={tr('使用记录', 'Usage details')}>
+                          <Button
+                            kind="icon"
+                            aria-label={tr('使用记录', 'Usage details')}
+                            onPress={() => m.usage(task)}
+                          >
+                            <ExternalLink size={16} />
+                          </Button>
+                        </Hint>
+                      )}
+                      {m.canCancel(task.status) && (
+                        <Hint
+                          text={
+                            task.cancel_requested
+                              ? tr('已提交取消请求', 'Cancellation requested')
+                              : tr('取消任务', 'Cancel task')
+                          }
+                        >
+                          <Button
+                            kind="icon"
+                            busy={m.cancelling.includes(task.id)}
+                            disabled={task.cancel_requested}
+                            aria-label={
+                              task.cancel_requested
+                                ? tr('已提交取消请求', 'Cancellation requested')
+                                : tr('取消任务', 'Cancel task')
+                            }
+                            onPress={() => m.cancel(task)}
+                          >
+                            <CircleX size={16} />
+                          </Button>
+                        </Hint>
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
     </div>

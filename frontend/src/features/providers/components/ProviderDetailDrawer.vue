@@ -49,7 +49,11 @@
 
         <!-- 密钥管理 -->
         <Card class="overflow-hidden">
-          <div ref="keyListHeading" tabindex="-1" class="p-4 border-b border-border/60">
+          <div
+            ref="keyListHeading"
+            tabindex="-1"
+            class="p-4 border-b border-border/60"
+          >
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-semibold">
                 {{ isKeyManagedProviderType(provider.provider_type) ? t('ui.keyManagement') : t('ui.accountManagement') }}
@@ -299,7 +303,12 @@
         </Card>
 
         <!-- 模型查看 -->
-        <div v-if="initialAction === 'model-list'" ref="modelListHeading" tabindex="-1" class="scroll-mt-5" />
+        <div
+          v-if="initialAction === 'model-list'"
+          ref="modelListHeading"
+          tabindex="-1"
+          class="scroll-mt-5"
+        />
         <ModelsTab
           v-if="provider"
           :key="`models-${provider.id}`"
@@ -1841,7 +1850,7 @@ async function toggleKeyActive(key: EndpointAPIKey) {
 function getKeyProxyNodeName(key: EndpointAPIKey): string | null {
   if (!key.proxy?.node_id) return null
   const node = proxyNodesStore.nodes.find(n => n.id === key.proxy?.node_id)
-  return node ? node.name : `${key.proxy.node_id.slice(0, 8)  }...`
+  return node ? node.name : `${key.proxy.node_id.slice(0, 8)}...`
 }
 
 /** 切换代理 Popover 的打开/关闭状态 */

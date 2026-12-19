@@ -67,10 +67,17 @@
         <span class="min-w-0 break-words text-left text-muted-foreground tabular-nums">{{ mobilePeriod }}</span>
         <span class="inline-flex shrink-0 items-center gap-1 font-medium">
           {{ showMobileFilters ? text('收起筛选', 'Hide filters') : text('筛选', 'Filters') }}
-          <ChevronDown :class="['h-3.5 w-3.5', { 'rotate-180': showMobileFilters }]" aria-hidden="true" />
+          <ChevronDown
+            class="h-3.5 w-3.5"
+            :class="{ 'rotate-180': showMobileFilters }"
+            aria-hidden="true"
+          />
         </span>
       </button>
-      <div v-show="!modern || showMobileFilters" class="order-3 grid w-full grid-cols-2 items-start gap-2 md:hidden">
+      <div
+        v-show="!modern || showMobileFilters"
+        class="order-3 grid w-full grid-cols-2 items-start gap-2 md:hidden"
+      >
         <!-- 时间范围筛选 -->
         <TimeRangePicker
           v-model="timeRangeModel"
@@ -189,7 +196,9 @@
         dropdown-min-width="14rem"
         :searchable="false"
       >
-        <template #selection="{ count }">{{ text('显示列', 'Columns') }} · {{ count }}</template>
+        <template #selection="{ count }">
+          {{ text('显示列', 'Columns') }} · {{ count }}
+        </template>
       </MultiSelect>
 
       <!-- 分隔线 -->
@@ -228,7 +237,11 @@
       v-if="modern || (timeRange.timezone && (timeRange.from || timeRange.start_date))"
       class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground sm:px-6"
     >
-      <span v-if="modern" role="status" class="tabular-nums">
+      <span
+        v-if="modern"
+        role="status"
+        class="tabular-nums"
+      >
         <template v-if="loadFailed">{{ text('匹配数不可用', 'Count unavailable') }}</template>
         <template v-else-if="loading">{{ text('正在查询…', 'Loading…') }}</template>
         <template v-else>
@@ -250,657 +263,678 @@
       class="flex flex-wrap items-center justify-center gap-3 px-4 py-10 text-sm"
     >
       <span>{{ text('请求记录加载失败，已保留当前筛选条件。', 'Could not load requests. Your filters are unchanged.') }}</span>
-      <Button variant="outline" size="sm" @click="emit('refresh')">{{ text('重试', 'Retry') }}</Button>
+      <Button
+        variant="outline"
+        size="sm"
+        @click="emit('refresh')"
+      >
+        {{ text('重试', 'Retry') }}
+      </Button>
     </div>
-    <div v-else-if="loading && !records.length" role="status" class="py-12 text-center text-sm text-muted-foreground">
+    <div
+      v-else-if="loading && !records.length"
+      role="status"
+      class="py-12 text-center text-sm text-muted-foreground"
+    >
       {{ text('正在加载请求记录…', 'Loading requests…') }}
     </div>
     <template v-else>
-    <div v-if="pageFiltered" class="border-b px-4 py-2 text-xs text-muted-foreground" role="status">
-      {{ text('部分条件仅筛选当前页。翻页仍按服务端返回的记录总数计算。', 'Some filters apply to this page only. The pager counts all matching server records.') }}
-    </div>
-    <div v-if="totalEstimated && !modern" role="status" class="px-4 pb-2 text-xs text-muted-foreground">
-      {{ text('分页中的记录总数为估算值。', 'The total in the pager is an estimate.') }}
-    </div>
-    <!-- 移动端卡片视图 -->
-    <div class="md:hidden">
       <div
-        v-if="records.length === 0"
-        class="text-center py-12 text-muted-foreground"
+        v-if="pageFiltered"
+        class="border-b px-4 py-2 text-xs text-muted-foreground"
+        role="status"
       >
-        {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
+        {{ text('部分条件仅筛选当前页。翻页仍按服务端返回的记录总数计算。', 'Some filters apply to this page only. The pager counts all matching server records.') }}
       </div>
-      <UsageRecordMobileCard
-        v-for="record in records"
-        v-else
-        :key="record.id"
-        :record="record"
-        :timezone="timeRange.timezone"
-        :is-admin="isAdmin"
-        :show-actual-cost="showActualCost"
-        @show-detail="emit('showDetail', $event)"
-      />
-    </div>
-
-    <!-- 桌面端表格视图 -->
-    <Table
-      class="hidden md:table table-fixed w-full"
-      :class="[desktopTableMinWidthClass]"
-    >
-      <colgroup v-if="isAdmin">
-        <col
-          v-if="isColumnVisible('time')"
-          class="w-[8%]"
+      <div
+        v-if="totalEstimated && !modern"
+        role="status"
+        class="px-4 pb-2 text-xs text-muted-foreground"
+      >
+        {{ text('分页中的记录总数为估算值。', 'The total in the pager is an estimate.') }}
+      </div>
+      <!-- 移动端卡片视图 -->
+      <div class="md:hidden">
+        <div
+          v-if="records.length === 0"
+          class="text-center py-12 text-muted-foreground"
         >
-        <col
-          v-if="isColumnVisible('user')"
-          class="w-[12%]"
-        >
-        <col
-          v-if="isColumnVisible('model')"
-          class="w-[14%]"
-        >
-        <col
-          v-if="isColumnVisible('provider')"
-          class="w-[16%]"
-        >
-        <col
-          v-if="isColumnVisible('api_format')"
-          class="w-[15%]"
-        >
-        <col
-          v-if="isColumnVisible('status')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('tokens')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('cost')"
-          class="w-[6%]"
-        >
-        <col
-          v-if="isColumnVisible('performance')"
-          class="w-[9%]"
-        >
-        <col
-          v-if="isColumnVisible('client_family')"
-          class="w-[12%]"
-        >
-        <col
-          v-if="isColumnVisible('client_ip')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('user_agent')"
-          class="w-[13%]"
-        >
-      </colgroup>
-      <colgroup v-else>
-        <col
-          v-if="isColumnVisible('time')"
-          class="w-[9%]"
-        >
-        <col
-          v-if="isColumnVisible('key')"
-          class="w-[17%]"
-        >
-        <col
-          v-if="isColumnVisible('model')"
-          class="w-[22%]"
-        >
-        <col
-          v-if="isColumnVisible('api_format')"
-          class="w-[14%]"
-        >
-        <col
-          v-if="isColumnVisible('status')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('tokens')"
-          class="w-[11%]"
-        >
-        <col
-          v-if="isColumnVisible('cost')"
-          class="w-[7%]"
-        >
-        <col
-          v-if="isColumnVisible('performance')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('client_family')"
-          class="w-[12%]"
-        >
-        <col
-          v-if="isColumnVisible('client_ip')"
-          class="w-[10%]"
-        >
-        <col
-          v-if="isColumnVisible('user_agent')"
-          class="w-[13%]"
-        >
-      </colgroup>
-      <TableHeader>
-        <TableRow class="border-b border-border/60 hover:bg-transparent">
-          <TableHead
-            v-if="isColumnVisible('time')"
-            class="h-12 font-semibold w-[8%]"
-          >
-            {{ t('ui.time') }}
-          </TableHead>
-          <SortableTableHead
-            v-if="isAdmin && isColumnVisible('user')"
-            class="h-12 font-semibold w-[12%]"
-            column-key="user"
-            :sortable="false"
-            :filter-active="filterUser !== '__all__'"
-            :filter-title="t('ui.filterUser')"
-            filter-content-class="w-64 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('auth.role.user') }} <template #filter="{ close }">
-              <ServerUserSelector
-                :model-value="filterUser"
-                :initial-users="availableUsers"
-                @update:model-value="$emit('update:filterUser', $event)"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <TableHead
-            v-if="!isAdmin && isColumnVisible('key')"
-            class="h-12 font-semibold w-[17%]"
-          >
-            {{ t('ui.key') }}
-          </TableHead>
-          <SortableTableHead
-            v-if="isColumnVisible('model')"
-            class="h-12 font-semibold"
-            :class="[isAdmin ? 'w-[14%]' : 'w-[22%]']"
-            column-key="model"
-            :sortable="false"
-            :filter-active="filterModel !== '__all__'"
-            :filter-title="t('ui.filterModels')"
-            filter-content-class="w-64 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('ui.model') }} <template #filter="{ close }">
-              <TableFilterMenu
-                :model-value="filterModel"
-                :options="modelFilterOptions"
-                @update:model-value="$emit('update:filterModel', $event)"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <SortableTableHead
-            v-if="isAdmin && isColumnVisible('provider')"
-            class="h-12 font-semibold w-[16%]"
-            column-key="provider"
-            :sortable="false"
-            :filter-active="providerSelection !== '__all__'"
-            :filter-title="t('ui.filterProvider')"
-            filter-content-class="w-48 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('nav.providers') }} <template #filter="{ close }">
-              <TableFilterMenu
-                :model-value="providerSelection"
-                :options="providerFilterOptions"
-                @update:model-value="selectProvider"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <SortableTableHead
-            v-if="isColumnVisible('api_format')"
-            class="h-12 font-semibold"
-            :class="[isAdmin ? 'w-[15%]' : 'w-[14%]']"
-            column-key="api_format"
-            :sortable="false"
-            :filter-active="filterApiFormat !== '__all__'"
-            :filter-title="t('ui.filterApiFormat')"
-            filter-content-class="w-72 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('ui.apiFormat55eba68') }} <template #filter="{ close }">
-              <TableFilterMenu
-                :model-value="filterApiFormat"
-                :options="apiFormatFilterOptions"
-                @update:model-value="$emit('update:filterApiFormat', $event)"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <SortableTableHead
-            v-if="isColumnVisible('status')"
-            class="h-12 font-semibold w-[10%] text-center"
-            column-key="status"
-            :sortable="false"
-            align="center"
-            :filter-active="filterStatus !== '__all__'"
-            :filter-title="t('ui.typeStatus')"
-            filter-content-class="w-44 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('ui.typeStatus') }} <template #filter="{ close }">
-              <TableFilterMenu
-                :model-value="filterStatus"
-                :options="statusFilterOptions"
-                @update:model-value="$emit('update:filterStatus', $event)"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <TableHead
-            v-if="isColumnVisible('tokens')"
-            class="h-12 font-semibold w-[10%] text-center"
-          >
-            Tokens
-          </TableHead>
-          <TableHead
-            v-if="isColumnVisible('cost')"
-            class="h-12 font-semibold w-[6%] text-right"
-          >
-            {{ t('ui.cost7fe8603') }}
-          </TableHead>
-          <TableHead
-            v-if="isColumnVisible('performance')"
-            class="h-12 font-semibold w-[9%] text-right"
-          >
-            <span
-              v-if="modern"
-              class="text-xs leading-4"
-              :title="[t('ui.endToEnd'), t('ui.firstTokenTotalTime'), t('ui.outputSpeed')].join(' · ')"
-            >{{ t('ui.durationSpeedf3ebf76') }}</span>
-            <div v-else class="flex flex-col items-end text-[11px] leading-3">
-              <span class="whitespace-nowrap">{{ t('ui.endToEnd') }}</span>
-              <span class="whitespace-nowrap">{{ t('ui.firstTokenTotalTime') }}</span>
-              <span class="text-muted-foreground font-normal">{{ t('ui.outputSpeed') }}</span>
-            </div>
-          </TableHead>
-          <SortableTableHead
-            v-if="isColumnVisible('client_family')"
-            class="h-12 font-semibold w-[12%]"
-            column-key="client_family"
-            :sortable="false"
-            :filter-active="filterClientFamily !== '__all__'"
-            :filter-title="t('ui.filterClients')"
-            filter-content-class="w-44 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
-          >
-            {{ t('ui.client') }} <template #filter="{ close }">
-              <TableFilterMenu
-                :model-value="filterClientFamily"
-                :options="clientFamilyFilterOptions"
-                @update:model-value="$emit('update:filterClientFamily', $event)"
-                @select="close"
-              />
-            </template>
-          </SortableTableHead>
-          <TableHead
-            v-if="isColumnVisible('client_ip')"
-            class="h-12 font-semibold w-[10%]"
-          >
-            {{ t('ui.ipAddress') }}
-          </TableHead>
-          <TableHead
-            v-if="isColumnVisible('user_agent')"
-            class="h-12 font-semibold w-[13%]"
-          >
-            User-Agent
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <TableRow v-if="records.length === 0">
-          <TableCell
-            :colspan="visibleColumnCount"
-            class="text-center py-12 text-muted-foreground"
-          >
-            {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
-          </TableCell>
-        </TableRow>
-        <TableRow
+          {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
+        </div>
+        <UsageRecordMobileCard
           v-for="record in records"
           v-else
           :key="record.id"
-          :class="isAdmin ? 'cursor-pointer border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]' : 'border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]'"
-          :tabindex="isAdmin ? 0 : undefined"
-          @keydown.enter.self="isAdmin && emit('showDetail', record.id)"
-          @mousedown="handleRowMouseDown($event, record.id)"
-          @click="handleRowClick($event, record.id)"
-        >
-          <TableCell
+          :record="record"
+          :timezone="timeRange.timezone"
+          :is-admin="isAdmin"
+          :show-actual-cost="showActualCost"
+          @show-detail="emit('showDetail', $event)"
+        />
+      </div>
+
+      <!-- 桌面端表格视图 -->
+      <Table
+        class="hidden md:table table-fixed w-full"
+        :class="[desktopTableMinWidthClass]"
+      >
+        <colgroup v-if="isAdmin">
+          <col
             v-if="isColumnVisible('time')"
-            class="py-4 w-[8%] align-top"
+            class="w-[8%]"
           >
-            <div class="flex flex-col gap-0.5 leading-tight">
-              <span class="text-xs text-foreground tabular-nums whitespace-nowrap">
-                {{ formatRecordTime(record.created_at, timeRange.timezone) }}
-              </span>
-              <span class="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
-                {{ formatRecordDate(record.created_at, timeRange.timezone) }}
-              </span>
-            </div>
-          </TableCell>
-          <TableCell
-            v-if="isAdmin && isColumnVisible('user')"
-            class="py-4 w-[12%] truncate"
-            :title="record.username || record.user_email || (record.user_id ? `User ${record.user_id}` : t('ui.deletedUser'))"
+          <col
+            v-if="isColumnVisible('user')"
+            class="w-[12%]"
           >
-            <div class="flex flex-col text-xs gap-0.5">
-              <span class="truncate">
-                {{ record.username || record.user_email || (record.user_id ? `User ${record.user_id}` : t('ui.deletedUser')) }}
-              </span>
-              <span
-                v-if="record.api_key?.name"
-                class="text-muted-foreground truncate"
-                :title="record.api_key.name"
-              >
-                {{ record.api_key.name }}
-              </span>
-            </div>
-          </TableCell>
-          <!-- 用户页面的密钥列 -->
-          <TableCell
-            v-if="!isAdmin && isColumnVisible('key')"
-            class="py-4 w-[17%]"
-            :title="record.api_key?.name || '-'"
-          >
-            <div class="flex flex-col text-xs gap-0.5">
-              <span class="truncate">{{ record.api_key?.name || '-' }}</span>
-              <span
-                v-if="record.api_key?.display"
-                class="text-muted-foreground truncate"
-              >
-                {{ record.api_key.display }}
-              </span>
-            </div>
-          </TableCell>
-          <TableCell
+          <col
             v-if="isColumnVisible('model')"
-            class="font-medium py-4"
-            :class="[isAdmin ? 'w-[14%]' : 'w-[22%]']"
-            :title="getModelTooltip(record)"
+            class="w-[14%]"
           >
-            <div class="flex min-w-0 items-start gap-1">
-              <UsageModelDisplay
-                :record="record"
-                class="text-xs"
-              />
-              <ShieldCheck
-                v-if="record.chat_pii_redaction"
-                data-usage-attempt-marker="pii-redaction"
-                class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
-                :title="t('ui.thisRequestTriggeredSensitiveInformationProtectionTheContentSentUpstream')"
-                :aria-label="t('ui.sensitiveInformationProtectionTriggered')"
-              />
-            </div>
-          </TableCell>
-          <TableCell
-            v-if="isAdmin && isColumnVisible('provider')"
-            class="py-4 w-[16%]"
+          <col
+            v-if="isColumnVisible('provider')"
+            class="w-[16%]"
           >
-            <div class="flex min-w-0 items-center gap-1">
-              <UsageProviderDisplay
-                :record="record"
-                class="text-xs"
-              />
-              <Shuffle
-                v-if="record.has_fallback"
-                data-usage-attempt-marker="fallback"
-                class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0"
-                :title="t('ui.thisRequestFailedOverToAnotherProvider')"
-                :aria-label="t('ui.providerFailover')"
-              />
-              <!--
+          <col
+            v-if="isColumnVisible('api_format')"
+            class="w-[15%]"
+          >
+          <col
+            v-if="isColumnVisible('status')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('tokens')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('cost')"
+            class="w-[6%]"
+          >
+          <col
+            v-if="isColumnVisible('performance')"
+            class="w-[9%]"
+          >
+          <col
+            v-if="isColumnVisible('client_family')"
+            class="w-[12%]"
+          >
+          <col
+            v-if="isColumnVisible('client_ip')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('user_agent')"
+            class="w-[13%]"
+          >
+        </colgroup>
+        <colgroup v-else>
+          <col
+            v-if="isColumnVisible('time')"
+            class="w-[9%]"
+          >
+          <col
+            v-if="isColumnVisible('key')"
+            class="w-[17%]"
+          >
+          <col
+            v-if="isColumnVisible('model')"
+            class="w-[22%]"
+          >
+          <col
+            v-if="isColumnVisible('api_format')"
+            class="w-[14%]"
+          >
+          <col
+            v-if="isColumnVisible('status')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('tokens')"
+            class="w-[11%]"
+          >
+          <col
+            v-if="isColumnVisible('cost')"
+            class="w-[7%]"
+          >
+          <col
+            v-if="isColumnVisible('performance')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('client_family')"
+            class="w-[12%]"
+          >
+          <col
+            v-if="isColumnVisible('client_ip')"
+            class="w-[10%]"
+          >
+          <col
+            v-if="isColumnVisible('user_agent')"
+            class="w-[13%]"
+          >
+        </colgroup>
+        <TableHeader>
+          <TableRow class="border-b border-border/60 hover:bg-transparent">
+            <TableHead
+              v-if="isColumnVisible('time')"
+              class="h-12 font-semibold w-[8%]"
+            >
+              {{ t('ui.time') }}
+            </TableHead>
+            <SortableTableHead
+              v-if="isAdmin && isColumnVisible('user')"
+              class="h-12 font-semibold w-[12%]"
+              column-key="user"
+              :sortable="false"
+              :filter-active="filterUser !== '__all__'"
+              :filter-title="t('ui.filterUser')"
+              filter-content-class="w-64 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('auth.role.user') }} <template #filter="{ close }">
+                <ServerUserSelector
+                  :model-value="filterUser"
+                  :initial-users="availableUsers"
+                  @update:model-value="$emit('update:filterUser', $event)"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <TableHead
+              v-if="!isAdmin && isColumnVisible('key')"
+              class="h-12 font-semibold w-[17%]"
+            >
+              {{ t('ui.key') }}
+            </TableHead>
+            <SortableTableHead
+              v-if="isColumnVisible('model')"
+              class="h-12 font-semibold"
+              :class="[isAdmin ? 'w-[14%]' : 'w-[22%]']"
+              column-key="model"
+              :sortable="false"
+              :filter-active="filterModel !== '__all__'"
+              :filter-title="t('ui.filterModels')"
+              filter-content-class="w-64 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('ui.model') }} <template #filter="{ close }">
+                <TableFilterMenu
+                  :model-value="filterModel"
+                  :options="modelFilterOptions"
+                  @update:model-value="$emit('update:filterModel', $event)"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <SortableTableHead
+              v-if="isAdmin && isColumnVisible('provider')"
+              class="h-12 font-semibold w-[16%]"
+              column-key="provider"
+              :sortable="false"
+              :filter-active="providerSelection !== '__all__'"
+              :filter-title="t('ui.filterProvider')"
+              filter-content-class="w-48 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('nav.providers') }} <template #filter="{ close }">
+                <TableFilterMenu
+                  :model-value="providerSelection"
+                  :options="providerFilterOptions"
+                  @update:model-value="selectProvider"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <SortableTableHead
+              v-if="isColumnVisible('api_format')"
+              class="h-12 font-semibold"
+              :class="[isAdmin ? 'w-[15%]' : 'w-[14%]']"
+              column-key="api_format"
+              :sortable="false"
+              :filter-active="filterApiFormat !== '__all__'"
+              :filter-title="t('ui.filterApiFormat')"
+              filter-content-class="w-72 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('ui.apiFormat55eba68') }} <template #filter="{ close }">
+                <TableFilterMenu
+                  :model-value="filterApiFormat"
+                  :options="apiFormatFilterOptions"
+                  @update:model-value="$emit('update:filterApiFormat', $event)"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <SortableTableHead
+              v-if="isColumnVisible('status')"
+              class="h-12 font-semibold w-[10%] text-center"
+              column-key="status"
+              :sortable="false"
+              align="center"
+              :filter-active="filterStatus !== '__all__'"
+              :filter-title="t('ui.typeStatus')"
+              filter-content-class="w-44 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('ui.typeStatus') }} <template #filter="{ close }">
+                <TableFilterMenu
+                  :model-value="filterStatus"
+                  :options="statusFilterOptions"
+                  @update:model-value="$emit('update:filterStatus', $event)"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <TableHead
+              v-if="isColumnVisible('tokens')"
+              class="h-12 font-semibold w-[10%] text-center"
+            >
+              Tokens
+            </TableHead>
+            <TableHead
+              v-if="isColumnVisible('cost')"
+              class="h-12 font-semibold w-[6%] text-right"
+            >
+              {{ t('ui.cost7fe8603') }}
+            </TableHead>
+            <TableHead
+              v-if="isColumnVisible('performance')"
+              class="h-12 font-semibold w-[9%] text-right"
+            >
+              <span
+                v-if="modern"
+                class="text-xs leading-4"
+                :title="[t('ui.endToEnd'), t('ui.firstTokenTotalTime'), t('ui.outputSpeed')].join(' · ')"
+              >{{ t('ui.durationSpeedf3ebf76') }}</span>
+              <div
+                v-else
+                class="flex flex-col items-end text-[11px] leading-3"
+              >
+                <span class="whitespace-nowrap">{{ t('ui.endToEnd') }}</span>
+                <span class="whitespace-nowrap">{{ t('ui.firstTokenTotalTime') }}</span>
+                <span class="text-muted-foreground font-normal">{{ t('ui.outputSpeed') }}</span>
+              </div>
+            </TableHead>
+            <SortableTableHead
+              v-if="isColumnVisible('client_family')"
+              class="h-12 font-semibold w-[12%]"
+              column-key="client_family"
+              :sortable="false"
+              :filter-active="filterClientFamily !== '__all__'"
+              :filter-title="t('ui.filterClients')"
+              filter-content-class="w-44 p-1 rounded-2xl border-border bg-card text-foreground shadow-2xl backdrop-blur-xl"
+            >
+              {{ t('ui.client') }} <template #filter="{ close }">
+                <TableFilterMenu
+                  :model-value="filterClientFamily"
+                  :options="clientFamilyFilterOptions"
+                  @update:model-value="$emit('update:filterClientFamily', $event)"
+                  @select="close"
+                />
+              </template>
+            </SortableTableHead>
+            <TableHead
+              v-if="isColumnVisible('client_ip')"
+              class="h-12 font-semibold w-[10%]"
+            >
+              {{ t('ui.ipAddress') }}
+            </TableHead>
+            <TableHead
+              v-if="isColumnVisible('user_agent')"
+              class="h-12 font-semibold w-[13%]"
+            >
+              User-Agent
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow v-if="records.length === 0">
+            <TableCell
+              :colspan="visibleColumnCount"
+              class="text-center py-12 text-muted-foreground"
+            >
+              {{ pageFiltered ? text('本页没有符合条件的请求。', 'No matching requests on this page.') : t('ui.noRequestRecords') }}
+            </TableCell>
+          </TableRow>
+          <TableRow
+            v-for="record in records"
+            v-else
+            :key="record.id"
+            :class="isAdmin ? 'cursor-pointer border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]' : 'border-b border-border/40 hover:bg-muted/30 transition-colors h-[72px]'"
+            :tabindex="isAdmin ? 0 : undefined"
+            @keydown.enter.self="isAdmin && emit('showDetail', record.id)"
+            @mousedown="handleRowMouseDown($event, record.id)"
+            @click="handleRowClick($event, record.id)"
+          >
+            <TableCell
+              v-if="isColumnVisible('time')"
+              class="py-4 w-[8%] align-top"
+            >
+              <div class="flex flex-col gap-0.5 leading-tight">
+                <span class="text-xs text-foreground tabular-nums whitespace-nowrap">
+                  {{ formatRecordTime(record.created_at, timeRange.timezone) }}
+                </span>
+                <span class="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                  {{ formatRecordDate(record.created_at, timeRange.timezone) }}
+                </span>
+              </div>
+            </TableCell>
+            <TableCell
+              v-if="isAdmin && isColumnVisible('user')"
+              class="py-4 w-[12%] truncate"
+              :title="record.username || record.user_email || (record.user_id ? `User ${record.user_id}` : t('ui.deletedUser'))"
+            >
+              <div class="flex flex-col text-xs gap-0.5">
+                <span class="truncate">
+                  {{ record.username || record.user_email || (record.user_id ? `User ${record.user_id}` : t('ui.deletedUser')) }}
+                </span>
+                <span
+                  v-if="record.api_key?.name"
+                  class="text-muted-foreground truncate"
+                  :title="record.api_key.name"
+                >
+                  {{ record.api_key.name }}
+                </span>
+              </div>
+            </TableCell>
+            <!-- 用户页面的密钥列 -->
+            <TableCell
+              v-if="!isAdmin && isColumnVisible('key')"
+              class="py-4 w-[17%]"
+              :title="record.api_key?.name || '-'"
+            >
+              <div class="flex flex-col text-xs gap-0.5">
+                <span class="truncate">{{ record.api_key?.name || '-' }}</span>
+                <span
+                  v-if="record.api_key?.display"
+                  class="text-muted-foreground truncate"
+                >
+                  {{ record.api_key.display }}
+                </span>
+              </div>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('model')"
+              class="font-medium py-4"
+              :class="[isAdmin ? 'w-[14%]' : 'w-[22%]']"
+              :title="getModelTooltip(record)"
+            >
+              <div class="flex min-w-0 items-start gap-1">
+                <UsageModelDisplay
+                  :record="record"
+                  class="text-xs"
+                />
+                <ShieldCheck
+                  v-if="record.chat_pii_redaction"
+                  data-usage-attempt-marker="pii-redaction"
+                  class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  :title="t('ui.thisRequestTriggeredSensitiveInformationProtectionTheContentSentUpstream')"
+                  :aria-label="t('ui.sensitiveInformationProtectionTriggered')"
+                />
+              </div>
+            </TableCell>
+            <TableCell
+              v-if="isAdmin && isColumnVisible('provider')"
+              class="py-4 w-[16%]"
+            >
+              <div class="flex min-w-0 items-center gap-1">
+                <UsageProviderDisplay
+                  :record="record"
+                  class="text-xs"
+                />
+                <Shuffle
+                  v-if="record.has_fallback"
+                  data-usage-attempt-marker="fallback"
+                  class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0"
+                  :title="t('ui.thisRequestFailedOverToAnotherProvider')"
+                  :aria-label="t('ui.providerFailover')"
+                />
+                <!--
                 被跳过的更高优先级候选：与"故障转移"区分开。
                 它表示候选在调度阶段就被排除、请求从未发出，因此不会有任何上游报错，
                 是"无报错却换了提供商"这一现象的直接解释。
               -->
-              <Ban
-                v-if="record.has_skipped_candidate && !record.has_fallback"
-                data-usage-attempt-marker="skipped-candidate"
-                class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 flex-shrink-0"
-                :title="skippedCandidateTooltip(record)"
-                :aria-label="skippedCandidateAriaLabel(record)"
-              />
-              <RefreshCcw
-                v-if="record.has_retry"
-                data-usage-attempt-marker="retry"
-                class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0"
-                :title="t('ui.thisRequestWasRetried')"
-                :aria-label="t('ui.retried')"
-              />
-            </div>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('api_format')"
-            class="py-4"
-            :class="[isAdmin ? 'w-[15%]' : 'w-[14%]']"
-            :title="getApiFormatTooltip(record)"
-          >
-            <!-- 有格式转换或同族格式差异：两行显示 -->
-            <div
-              v-if="shouldShowFormatConversion(record)"
-              class="flex flex-col text-xs gap-0.5"
-            >
-              <div class="flex items-center gap-1 whitespace-nowrap">
-                <span>{{ formatApiFormat(record.api_format!) }}</span>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  class="w-3 h-3 text-muted-foreground flex-shrink-0"
-                >
-                  <path
-                    fill-rule="evenodd"
-                    d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </div>
-              <span class="text-muted-foreground whitespace-nowrap">{{ formatApiFormat(record.endpoint_api_format!) }}</span>
-            </div>
-            <!-- 无格式转换：单行显示 -->
-            <span
-              v-else-if="record.api_format"
-              class="text-xs whitespace-nowrap"
-            >{{ formatApiFormat(record.api_format) }}</span>
-            <span
-              v-else
-              class="text-muted-foreground text-xs"
-            >-</span>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('status')"
-            class="text-center py-4 w-[10%]"
-          >
-            <!-- 优先显示请求状态 -->
-            <Badge
-              v-if="isUsageRecordFailed(record)"
-              variant="destructive"
-              class="whitespace-nowrap"
-            >
-              {{ t('ui.failed28384d7') }} {{ recordFailureCode(record) }}
-            </Badge>
-            <Badge
-              v-else-if="getDisplayStatus(record) === 'pending'"
-              variant="outline"
-              class="whitespace-nowrap animate-pulse border-muted-foreground/30 text-muted-foreground"
-            >
-              {{ t('ui.waiting') }}
-            </Badge>
-            <Badge
-              v-else-if="getDisplayStatus(record) === 'streaming'"
-              variant="outline"
-              class="whitespace-nowrap animate-pulse border-primary/50 text-primary"
-            >
-              {{ t('ui.transferring') }}
-            </Badge>
-            <Badge
-              v-else-if="record.status === 'cancelled'"
-              variant="outline"
-              class="whitespace-nowrap border-amber-500/50 text-amber-600 dark:text-amber-400"
-            >
-              {{ t('ui.canceled') }}
-            </Badge>
-            <Badge
-              v-else-if="isUsageWebSocket(record)"
-              variant="outline"
-              data-usage-transport="websocket"
-              :title="getWebSocketTransportTitle(record)"
-              class="whitespace-nowrap border-sky-500/50 text-sky-600 dark:text-sky-400"
-            >
-              WS
-            </Badge>
-            <Badge
-              v-else-if="getStreamModeSegments(record).hasConversion"
-              :variant="streamBadgeVariant(getStreamModeSegments(record).client === '流式')"
-              :class="(streamBadgeVariant(getStreamModeSegments(record).client === '流式') === 'secondary')
-                ? 'whitespace-nowrap inline-flex items-center gap-1'
-                : 'whitespace-nowrap border-border/60 text-muted-foreground inline-flex items-center gap-1'"
-            >
-              <span>{{ getStreamModeSegments(record).client }}</span>
-              <span class="opacity-60">→</span>
-              <span>{{ getStreamModeSegments(record).upstream }}</span>
-            </Badge>
-            <Badge
-              v-else
-              :variant="streamBadgeVariant(getUpstreamStream(record))"
-              :class="(streamBadgeVariant(getUpstreamStream(record)) === 'secondary')
-                ? 'whitespace-nowrap'
-                : 'whitespace-nowrap border-border/60 text-muted-foreground'"
-            >
-              {{ getStreamModeLabel(record) }}
-            </Badge>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('tokens')"
-            class="py-4 w-[10%]"
-          >
-            <template v-if="record.usage_available !== false">
-              <div class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1 text-xs leading-tight tabular-nums">
-                <span class="justify-self-end whitespace-nowrap text-right">
-                  {{ formatTokens(getRecordEffectiveInputTokens(record)) }}
-                </span>
-                <span class="justify-self-center text-muted-foreground">
-                  /
-                </span>
-                <span class="justify-self-start whitespace-nowrap text-left">
-                  {{ formatTokens(record.output_tokens || 0) }}
-                </span>
-              </div>
-              <div class="mt-0.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1 text-xs leading-tight tabular-nums text-muted-foreground">
-                <span
-                  class="justify-self-end whitespace-nowrap text-right"
-                  :class="[
-                    hasPositiveTokens(getRecordCacheReadTokens(record)) ? 'text-foreground/70' : ''
-                  ]"
-                >
-                  {{ formatOptionalTokens(getRecordCacheReadTokens(record)) }}
-                </span>
-                <span class="justify-self-center">
-                  /
-                </span>
-                <span
-                  class="justify-self-start whitespace-nowrap text-left"
-                  :class="[
-                    hasPositiveTokens(getRecordCacheCreationTokens(record)) ? 'text-foreground/70' : ''
-                  ]"
-                >
-                  {{ formatOptionalTokens(getRecordCacheCreationTokens(record)) }}
-                </span>
-              </div>
-              <div
-                v-if="(record.input_audio_tokens || 0) > 0 || (record.output_audio_tokens || 0) > 0"
-                class="mt-0.5 text-right text-[10px] leading-tight tabular-nums text-muted-foreground"
-              >
-                {{ t('ui.audio296c632') }} {{ formatOptionalTokens(record.input_audio_tokens) }} / {{ formatOptionalTokens(record.output_audio_tokens) }}
-              </div>
-            </template>
-            <div
-              v-else
-              data-usage-unavailable="tokens"
-              class="text-right text-xs text-muted-foreground"
-              :title="t('ui.theUpstreamDidNotProvideVerifiableTokenOrCostUsage')"
-            >
-              {{ t('ui.unavailable460b357') }}
-            </div>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('cost')"
-            class="text-right py-4 w-[6%]"
-          >
-            <UsageCostDisplay
-              :record="record"
-              :show-actual-cost="showActualCost"
-            />
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('performance')"
-            class="text-right py-4 w-[9%]"
-          >
-            <!-- pending/streaming 状态：首字与动态总耗时保留在同一行 -->
-            <div
-              v-if="getDisplayStatus(record) === 'pending' || getDisplayStatus(record) === 'streaming'"
-              class="flex flex-col items-end text-xs gap-0.5"
-            >
-              <span class="tabular-nums whitespace-nowrap">
-                <span>{{ formatRecordDurationSeconds(record.first_byte_time_ms) }}</span>
-                <span class="text-muted-foreground"> / </span>
-                <ElapsedTimeText
-                  class="text-primary"
-                  :created-at="record.created_at"
-                  :response-time-updated-at="record.response_time_updated_at ?? null"
-                  :status="getDisplayStatus(record)"
-                  :response-time-ms="record.response_time_ms ?? null"
+                <Ban
+                  v-if="record.has_skipped_candidate && !record.has_fallback"
+                  data-usage-attempt-marker="skipped-candidate"
+                  class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 flex-shrink-0"
+                  :title="skippedCandidateTooltip(record)"
+                  :aria-label="skippedCandidateAriaLabel(record)"
                 />
-              </span>
-            </div>
-            <!-- 已完成状态：首字 + 总耗时 -->
-            <div
-              v-else-if="hasRecordDisplayLatency(record)"
-              class="flex flex-col items-end text-xs gap-0.5"
-              :title="getRecordPerformanceTitle(record)"
+                <RefreshCcw
+                  v-if="record.has_retry"
+                  data-usage-attempt-marker="retry"
+                  class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0"
+                  :title="t('ui.thisRequestWasRetried')"
+                  :aria-label="t('ui.retried')"
+                />
+              </div>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('api_format')"
+              class="py-4"
+              :class="[isAdmin ? 'w-[15%]' : 'w-[14%]']"
+              :title="getApiFormatTooltip(record)"
             >
-              <span class="tabular-nums whitespace-nowrap">{{ formatRecordLatencyPair(record) }}</span>
-              <span class="text-muted-foreground tabular-nums whitespace-nowrap">
-                {{ formatOutputRate(getRecordDisplayOutputRate(record)) }}
-              </span>
-            </div>
-            <span
-              v-else
-              class="text-muted-foreground"
-            >-</span>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('client_family')"
-            class="py-4 w-[12%] text-xs"
-            :title="formatClientFamily(record.client_family)"
-          >
-            <Badge
-              variant="outline"
-              class="w-fit max-w-full border-border/60 text-muted-foreground"
+              <!-- 有格式转换或同族格式差异：两行显示 -->
+              <div
+                v-if="shouldShowFormatConversion(record)"
+                class="flex flex-col text-xs gap-0.5"
+              >
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  <span>{{ formatApiFormat(record.api_format!) }}</span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    class="w-3 h-3 text-muted-foreground flex-shrink-0"
+                  >
+                    <path
+                      fill-rule="evenodd"
+                      d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                </div>
+                <span class="text-muted-foreground whitespace-nowrap">{{ formatApiFormat(record.endpoint_api_format!) }}</span>
+              </div>
+              <!-- 无格式转换：单行显示 -->
+              <span
+                v-else-if="record.api_format"
+                class="text-xs whitespace-nowrap"
+              >{{ formatApiFormat(record.api_format) }}</span>
+              <span
+                v-else
+                class="text-muted-foreground text-xs"
+              >-</span>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('status')"
+              class="text-center py-4 w-[10%]"
             >
-              <span class="truncate">{{ formatClientFamily(record.client_family) }}</span>
-            </Badge>
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('client_ip')"
-            class="py-4 w-[10%] text-xs truncate"
-            :title="record.client_ip || '-'"
-          >
-            {{ record.client_ip || '-' }}
-          </TableCell>
-          <TableCell
-            v-if="isColumnVisible('user_agent')"
-            class="py-4 w-[13%] text-xs truncate"
-            :title="record.user_agent || '-'"
-          >
-            {{ formatUserAgent(record.user_agent) }}
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+              <!-- 优先显示请求状态 -->
+              <Badge
+                v-if="isUsageRecordFailed(record)"
+                variant="destructive"
+                class="whitespace-nowrap"
+              >
+                {{ t('ui.failed28384d7') }} {{ recordFailureCode(record) }}
+              </Badge>
+              <Badge
+                v-else-if="getDisplayStatus(record) === 'pending'"
+                variant="outline"
+                class="whitespace-nowrap animate-pulse border-muted-foreground/30 text-muted-foreground"
+              >
+                {{ t('ui.waiting') }}
+              </Badge>
+              <Badge
+                v-else-if="getDisplayStatus(record) === 'streaming'"
+                variant="outline"
+                class="whitespace-nowrap animate-pulse border-primary/50 text-primary"
+              >
+                {{ t('ui.transferring') }}
+              </Badge>
+              <Badge
+                v-else-if="record.status === 'cancelled'"
+                variant="outline"
+                class="whitespace-nowrap border-amber-500/50 text-amber-600 dark:text-amber-400"
+              >
+                {{ t('ui.canceled') }}
+              </Badge>
+              <Badge
+                v-else-if="isUsageWebSocket(record)"
+                variant="outline"
+                data-usage-transport="websocket"
+                :title="getWebSocketTransportTitle(record)"
+                class="whitespace-nowrap border-sky-500/50 text-sky-600 dark:text-sky-400"
+              >
+                WS
+              </Badge>
+              <Badge
+                v-else-if="getStreamModeSegments(record).hasConversion"
+                :variant="streamBadgeVariant(getStreamModeSegments(record).client === '流式')"
+                :class="(streamBadgeVariant(getStreamModeSegments(record).client === '流式') === 'secondary')
+                  ? 'whitespace-nowrap inline-flex items-center gap-1'
+                  : 'whitespace-nowrap border-border/60 text-muted-foreground inline-flex items-center gap-1'"
+              >
+                <span>{{ getStreamModeSegments(record).client }}</span>
+                <span class="opacity-60">→</span>
+                <span>{{ getStreamModeSegments(record).upstream }}</span>
+              </Badge>
+              <Badge
+                v-else
+                :variant="streamBadgeVariant(getUpstreamStream(record))"
+                :class="(streamBadgeVariant(getUpstreamStream(record)) === 'secondary')
+                  ? 'whitespace-nowrap'
+                  : 'whitespace-nowrap border-border/60 text-muted-foreground'"
+              >
+                {{ getStreamModeLabel(record) }}
+              </Badge>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('tokens')"
+              class="py-4 w-[10%]"
+            >
+              <template v-if="record.usage_available !== false">
+                <div class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1 text-xs leading-tight tabular-nums">
+                  <span class="justify-self-end whitespace-nowrap text-right">
+                    {{ formatTokens(getRecordEffectiveInputTokens(record)) }}
+                  </span>
+                  <span class="justify-self-center text-muted-foreground">
+                    /
+                  </span>
+                  <span class="justify-self-start whitespace-nowrap text-left">
+                    {{ formatTokens(record.output_tokens || 0) }}
+                  </span>
+                </div>
+                <div class="mt-0.5 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1 text-xs leading-tight tabular-nums text-muted-foreground">
+                  <span
+                    class="justify-self-end whitespace-nowrap text-right"
+                    :class="[
+                      hasPositiveTokens(getRecordCacheReadTokens(record)) ? 'text-foreground/70' : ''
+                    ]"
+                  >
+                    {{ formatOptionalTokens(getRecordCacheReadTokens(record)) }}
+                  </span>
+                  <span class="justify-self-center">
+                    /
+                  </span>
+                  <span
+                    class="justify-self-start whitespace-nowrap text-left"
+                    :class="[
+                      hasPositiveTokens(getRecordCacheCreationTokens(record)) ? 'text-foreground/70' : ''
+                    ]"
+                  >
+                    {{ formatOptionalTokens(getRecordCacheCreationTokens(record)) }}
+                  </span>
+                </div>
+                <div
+                  v-if="(record.input_audio_tokens || 0) > 0 || (record.output_audio_tokens || 0) > 0"
+                  class="mt-0.5 text-right text-[10px] leading-tight tabular-nums text-muted-foreground"
+                >
+                  {{ t('ui.audio296c632') }} {{ formatOptionalTokens(record.input_audio_tokens) }} / {{ formatOptionalTokens(record.output_audio_tokens) }}
+                </div>
+              </template>
+              <div
+                v-else
+                data-usage-unavailable="tokens"
+                class="text-right text-xs text-muted-foreground"
+                :title="t('ui.theUpstreamDidNotProvideVerifiableTokenOrCostUsage')"
+              >
+                {{ t('ui.unavailable460b357') }}
+              </div>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('cost')"
+              class="text-right py-4 w-[6%]"
+            >
+              <UsageCostDisplay
+                :record="record"
+                :show-actual-cost="showActualCost"
+              />
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('performance')"
+              class="text-right py-4 w-[9%]"
+            >
+              <!-- pending/streaming 状态：首字与动态总耗时保留在同一行 -->
+              <div
+                v-if="getDisplayStatus(record) === 'pending' || getDisplayStatus(record) === 'streaming'"
+                class="flex flex-col items-end text-xs gap-0.5"
+              >
+                <span class="tabular-nums whitespace-nowrap">
+                  <span>{{ formatRecordDurationSeconds(record.first_byte_time_ms) }}</span>
+                  <span class="text-muted-foreground"> / </span>
+                  <ElapsedTimeText
+                    class="text-primary"
+                    :created-at="record.created_at"
+                    :response-time-updated-at="record.response_time_updated_at ?? null"
+                    :status="getDisplayStatus(record)"
+                    :response-time-ms="record.response_time_ms ?? null"
+                  />
+                </span>
+              </div>
+              <!-- 已完成状态：首字 + 总耗时 -->
+              <div
+                v-else-if="hasRecordDisplayLatency(record)"
+                class="flex flex-col items-end text-xs gap-0.5"
+                :title="getRecordPerformanceTitle(record)"
+              >
+                <span class="tabular-nums whitespace-nowrap">{{ formatRecordLatencyPair(record) }}</span>
+                <span class="text-muted-foreground tabular-nums whitespace-nowrap">
+                  {{ formatOutputRate(getRecordDisplayOutputRate(record)) }}
+                </span>
+              </div>
+              <span
+                v-else
+                class="text-muted-foreground"
+              >-</span>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('client_family')"
+              class="py-4 w-[12%] text-xs"
+              :title="formatClientFamily(record.client_family)"
+            >
+              <Badge
+                variant="outline"
+                class="w-fit max-w-full border-border/60 text-muted-foreground"
+              >
+                <span class="truncate">{{ formatClientFamily(record.client_family) }}</span>
+              </Badge>
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('client_ip')"
+              class="py-4 w-[10%] text-xs truncate"
+              :title="record.client_ip || '-'"
+            >
+              {{ record.client_ip || '-' }}
+            </TableCell>
+            <TableCell
+              v-if="isColumnVisible('user_agent')"
+              class="py-4 w-[13%] text-xs truncate"
+              :title="record.user_agent || '-'"
+            >
+              {{ formatUserAgent(record.user_agent) }}
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </template>
 
     <!-- 分页控件 -->
@@ -1091,9 +1125,9 @@ const mobilePeriod = computed(() => {
   const { from, to, start_date: start, end_date: end, timezone, preset } = props.timeRange
   if (from && to && timezone) {
     const label = (date: string) => zonedInput(date, timezone).replace('T', ' ')
-    return label(from) + ' – ' + label(to)
+    return `${label(from)} – ${label(to)}`
   }
-  if (start && end) return start === end ? start : start + ' – ' + end
+  if (start && end) return start === end ? start : `${start} – ${end}`
   switch (preset) {
     case 'today': return t('ui.today')
     case 'yesterday': return t('ui.yesterday')

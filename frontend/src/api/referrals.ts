@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 
 export interface ReferralSummary {
@@ -50,7 +51,7 @@ export interface ReferralRewardRecord {
   updated_at_unix_secs: number
 }
 
-export interface ReferralListResponse<T> {
+export interface ReferralListResponse<T> extends PaginatedResponse {
   items: T[]
   total: number
   limit: number

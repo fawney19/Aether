@@ -51,7 +51,7 @@ export default defineConfig(({ mode }) => {
   const proxy: Record<string, ProxyOptions> = {}
   for (const prefix of ['/api/', '/v1/', '/v1beta/', '/_gateway/', '/health']) {
     proxy[prefix] = {
-      target: 'http://127.0.0.1:' + port,
+      target: `http://127.0.0.1:${port}`,
       changeOrigin: true,
       ws: prefix === '/api/' || prefix === '/_gateway/',
     }

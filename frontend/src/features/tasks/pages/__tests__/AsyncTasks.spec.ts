@@ -3,11 +3,14 @@ import { createApp, defineComponent, nextTick, type App } from 'vue'
 import AsyncTasks from '../AsyncTasks.vue'
 
 const mocks = vi.hoisted(() => ({
-  stats: vi.fn(), list: vi.fn(), cancel: vi.fn(), toast: vi.fn(),
+  stats: vi.fn(), list: vi.fn(), cancel: vi.fn(), toast: vi.fn(), detail: vi.fn(), video: vi.fn(),
   auth: { canAccessAdmin: true, canOperateAdmin: true },
 }))
 vi.mock('@/api/asyncTasks', () => ({
-  asyncTasksApi: { list: mocks.list, getStats: mocks.stats, cancel: mocks.cancel },
+  asyncTasksApi: {
+    list: mocks.list, getStats: mocks.stats, cancel: mocks.cancel,
+    getDetail: mocks.detail, getVideoBlob: mocks.video,
+  },
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/composables/useToast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
@@ -28,6 +31,8 @@ type View = {
   pages: { current: number; total: number }
   filter: (status: string, key: string) => void
   reload: () => Promise<void>
+  open: (task: Item) => Promise<void>
+  usage: (task: Item) => Promise<void>
   cancel: (task: Item) => Promise<void>
   cancelling: string[]
 }
@@ -64,11 +69,46 @@ beforeEach(() => {
 })
 afterEach(() => {
   app?.unmount()
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 describe('async task console', () => {
+  it('reads list and global totals together, then only the page when filtering', async () => {
+    mocks.list.mockResolvedValueOnce({
+      items: [task], total: 28, stats: { total: 28, running_count: 3, by_status: { failed: 1 } },
+    })
+    mount()
+    await settle()
+    expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({
+      include_stats: true, include_definitions: false, signal: expect.any(AbortSignal),
+    }))
+    expect(view.running).toBe(3)
+    mocks.list.mockResolvedValueOnce({ items: [], total: 0 })
+    view.filter('failed', '')
+    await settle()
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ include_stats: false }))
+    expect(mocks.stats).not.toHaveBeenCalled()
+    expect(view.pages.total).toBe(0)
+    expect(view.stats?.total).toBe(28)
+  })
+
+  it('aborts pending reads during a debounced search and ignores late errors', async () => {
+    let reject!: (error: unknown) => void
+    mocks.list.mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+    mount()
+    await settle()
+    const signal = mocks.list.mock.calls[0][0].signal
+    view.filter('all', 'sync')
+    await settle()
+    expect(signal.aborted).toBe(true)
+    reject(new Error('stale request'))
+    await settle()
+    expect(mocks.toast).not.toHaveBeenCalled()
+    expect(mocks.stats).not.toHaveBeenCalled()
+  })
+
   it('keeps gateway totals separate from the filtered count and ignores a late list response', async () => {
     let complete!: (value: unknown) => void
     mocks.list.mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
@@ -117,6 +157,16 @@ describe('async task console', () => {
     expect(view.failed).toBe(false)
     expect(view.stats?.total).toBe(28)
     expect(view.tasks).toHaveLength(1)
+  })
+
+  it('keeps raw task details, events and linked usage unavailable to auditors', async () => {
+    mocks.auth.canOperateAdmin = false
+    mount()
+    await settle()
+    await view.open(task)
+    await view.usage(task)
+    expect(mocks.detail).not.toHaveBeenCalled()
+    expect(mocks.toast).not.toHaveBeenCalled()
   })
 
   it('leaves cancellation unavailable to auditors, completed jobs and pending requests', async () => {

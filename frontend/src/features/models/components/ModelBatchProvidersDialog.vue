@@ -25,10 +25,24 @@
         <div class="border rounded-lg overflow-hidden">
           <div class="max-h-96 overflow-y-auto">
             <div
-              v-if="loadingProviderOptions"
+              v-if="loadingProviderOptions || loadingMappings"
               class="flex items-center justify-center py-12"
             >
               <Loader2 class="w-6 h-6 animate-spin text-primary" />
+            </div>
+
+            <div
+              v-else-if="providerOptionsFailed || mappingsFailed"
+              role="alert"
+              class="flex flex-col items-center gap-3 py-10 text-sm text-muted-foreground"
+            >
+              <span>{{ mappingsFailed ? t('ui.failedToLoadLinkedProviders') : t('ui.failedToLoadProviders') }}</span>
+              <Button
+                variant="outline"
+                @click="retryLoading"
+              >
+                {{ t('ui.refresh') }}
+              </Button>
             </div>
 
             <template v-else>
@@ -44,6 +58,7 @@
                   <button
                     type="button"
                     class="text-xs text-primary hover:underline shrink-0"
+                    :disabled="selectionBlocked"
                     @click="toggleAllBatchProviders"
                   >
                     {{ isAllBatchProvidersSelected ? t('ui.deselectAll') : t('ui.selectAll') }}
@@ -54,6 +69,7 @@
                     v-for="provider in filteredBatchProviders"
                     :key="provider.id"
                     class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted cursor-pointer"
+                    :data-testid="`provider-option-${provider.id}`"
                     @click="toggleBatchProviderSelection(provider.id)"
                   >
                     <div
@@ -103,7 +119,7 @@
         </p>
         <div class="flex items-center gap-2">
           <Button
-            :disabled="!hasBatchProviderChanges || submittingBatchProviders"
+            :disabled="!hasBatchProviderChanges || selectionBlocked"
             @click="saveBatchProviderChanges"
           >
             <Loader2
@@ -114,6 +130,7 @@
           </Button>
           <Button
             variant="outline"
+            :disabled="submittingBatchProviders"
             @click="closeBatchAddProvidersDialog"
           >
             {{ t('ui.close') }}
@@ -125,13 +142,15 @@
 </template>
 
 <script setup lang="ts">
+import client from '@/api/client'
+import { deleteProviderModelMappings } from '@/api/endpoints/models'
 import { useI18n } from '@/i18n'
 
 import { computed, ref, watch } from 'vue'
 import { Building2, Check, Loader2, Search, Server } from 'lucide-vue-next'
 import { Badge, Button, Dialog, Input } from '@/components/ui'
 import { batchAssignToProviders, type GlobalModelResponse } from '@/api/globalModels'
-import { getProvidersSummary, type ProviderWithEndpointsSummary } from '@/api/endpoints/providers'
+import { getProviderOptions, type ProviderOption } from '@/api/endpoints/providers'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
 
@@ -143,24 +162,27 @@ const props = defineProps<{
   open: boolean
   model: GlobalModelResponse | null
   linkedProviders: Array<{ id: string; model_id?: string | null }>
+  loadingMappings?: boolean
+  mappingsFailed?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
   saved: []
+  retryMappings: []
 }>()
 
 const { t } = useI18n()
 
 const { success, error: showError } = useToast()
 
-let providerOptionsRequest: Promise<void> | null = null
-
+let revision = 0
 const submittingBatchProviders = ref(false)
-
-const providerOptions = ref<ProviderWithEndpointsSummary[]>([])
-
+const providerOptions = ref<ProviderOption[]>([])
 const loadingProviderOptions = ref(false)
+const providerOptionsFailed = ref(false)
+const selectionBlocked = computed(() => submittingBatchProviders.value || loadingProviderOptions.value
+  || providerOptionsFailed.value || props.loadingMappings || props.mappingsFailed)
 
 // 单列勾选模式所需状态
 const batchProviderSearchQuery = ref('')
@@ -225,6 +247,7 @@ const batchProviderPendingChangesCount = computed(() => {
 
 // 切换提供商选择
 function toggleBatchProviderSelection(providerId: string) {
+  if (selectionBlocked.value) return
   if (selectedBatchProviderIds.value.has(providerId)) {
     selectedBatchProviderIds.value.delete(providerId)
   } else {
@@ -235,6 +258,7 @@ function toggleBatchProviderSelection(providerId: string) {
 
 // 全选/取消全选
 function toggleAllBatchProviders() {
+  if (selectionBlocked.value) return
   const allIds = filteredBatchProviders.value.map(p => p.id)
   if (isAllBatchProvidersSelected.value) {
     for (const id of allIds) {
@@ -248,53 +272,54 @@ function toggleAllBatchProviders() {
   selectedBatchProviderIds.value = new Set(selectedBatchProviderIds.value)
 }
 
-// 同步初始选择状态
+// Reconcile a parent refresh with pending edits. A request can commit part of
+// a batch even if the connection closes before its response reaches the UI.
 function syncBatchProviderSelection() {
-  const existingIds = new Set(props.linkedProviders.map((p) => p.id))
-  selectedBatchProviderIds.value = new Set(existingIds)
-  initialBatchProviderIds.value = new Set(existingIds)
+  if (!props.open || props.loadingMappings || props.mappingsFailed) return
+  const actual = new Set(props.linkedProviders.map(p => p.id))
+  const desired = new Set(actual)
+  for (const id of batchProvidersToAdd.value) desired.add(id)
+  for (const id of batchProvidersToRemove.value) desired.delete(id)
+  initialBatchProviderIds.value = actual
+  selectedBatchProviderIds.value = desired
 }
 
-// 保存变更
 async function saveBatchProviderChanges() {
-  if (!hasBatchProviderChanges.value || submittingBatchProviders.value || !props.model) return
+  if (!hasBatchProviderChanges.value || selectionBlocked.value || !props.model) return
 
+  const session = revision
+  const modelId = props.model.id
+  const current = client.captureSession()
+  const active = () => session === revision && current() && props.open && props.model?.id === modelId
+  const additions = batchProvidersToAdd.value
+  const removed = new Set(batchProvidersToRemove.value)
+  const mappings = props.linkedProviders.flatMap(provider => removed.has(provider.id) && provider.model_id
+    ? [{ provider_id: provider.id, model_id: provider.model_id }] : [])
   submittingBatchProviders.value = true
   try {
     let totalSuccess = 0
     const allErrors: string[] = []
-
-    // 并行移除提供商
-    if (batchProvidersToRemove.value.length > 0) {
-      const { deleteModel } = await import('@/api/endpoints')
-      const removePromises = batchProvidersToRemove.value.map(async (providerId) => {
-        const existingProvider = props.linkedProviders.find((p) => p.id === providerId)
-        if (existingProvider && existingProvider.model_id) {
-          return deleteModel(providerId, existingProvider.model_id)
-        }
-        return null
-      })
-
-      const results = await Promise.allSettled(removePromises)
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value !== null) {
-          totalSuccess++
-        } else if (result.status === 'rejected') {
-          allErrors.push(parseApiError(result.reason, t('ui.failedToRemove')))
-        }
+    if (mappings.length) {
+      const result = await deleteProviderModelMappings(mappings)
+      if (!active()) return
+      totalSuccess += result.success_count
+      allErrors.push(...result.failed.map(row => row.error))
+      const failed = new Set(result.failed.map(row => row.id))
+      for (const item of mappings) {
+        if (!failed.has(item.model_id)) initialBatchProviderIds.value.delete(item.provider_id)
       }
     }
+    if (mappings.length !== removed.size) allErrors.push(t('ui.failedToRemove'))
 
-    // 添加提供商
-    if (batchProvidersToAdd.value.length > 0) {
-      const result = await batchAssignToProviders(props.model.id, {
-        provider_ids: batchProvidersToAdd.value,
-        create_models: true
+    if (additions.length) {
+      const result = await batchAssignToProviders(modelId, {
+        provider_ids: additions,
+        create_models: true,
       })
+      if (!active()) return
       totalSuccess += result.success.length
-      if (result.errors.length > 0) {
-        allErrors.push(...result.errors.map(e => e.error))
-      }
+      for (const row of result.success) initialBatchProviderIds.value.add(row.provider_id)
+      allErrors.push(...result.errors.map(row => row.error))
     }
 
     if (totalSuccess > 0) {
@@ -306,39 +331,36 @@ async function saveBatchProviderChanges() {
     }
 
     emit('saved')
-    closeBatchAddProvidersDialog()
+    if (!allErrors.length) closeBatchAddProvidersDialog()
   } catch (err: unknown) {
+    if (!active()) return
+    emit('saved')
     showError(parseApiError(err, t('ui.failedToSave')), t('ui.error'))
   } finally {
-    submittingBatchProviders.value = false
+    if (session === revision) submittingBatchProviders.value = false
   }
 }
 
-// 确保 Provider 选项已加载
-async function ensureProviderOptions() {
-  if (providerOptions.value.length > 0 || loadingProviderOptions.value) {
-    return
-  }
-  if (providerOptionsRequest) {
-    await providerOptionsRequest
-    return
-  }
-  providerOptionsRequest = (async () => {
-    try {
-      loadingProviderOptions.value = true
-      providerOptions.value = (await getProvidersSummary({ page_size: 9999 })).items
-    } catch (err: unknown) {
-      const message = parseApiError(err, t('ui.failedToLoadProviders'))
-      showError(message, t('ui.error'))
-    } finally {
-      loadingProviderOptions.value = false
-    }
-  })()
+async function loadProviderOptions() {
+  const session = revision
+  const isCurrent = () => session === revision && props.open
+  loadingProviderOptions.value = true
+  providerOptionsFailed.value = false
   try {
-    await providerOptionsRequest
+    const rows = await getProviderOptions({ isCurrent })
+    if (isCurrent()) providerOptions.value = rows
+  } catch (err: unknown) {
+    if (!isCurrent()) return
+    providerOptionsFailed.value = true
+    showError(parseApiError(err, t('ui.failedToLoadProviders')), t('ui.error'))
   } finally {
-    providerOptionsRequest = null
+    if (isCurrent()) loadingProviderOptions.value = false
   }
+}
+
+function retryLoading() {
+  if (providerOptionsFailed.value) void loadProviderOptions()
+  if (props.mappingsFailed) emit('retryMappings')
 }
 
 // 处理批量添加 Provider 对话框关闭事件
@@ -353,18 +375,19 @@ function handleBatchAddProvidersDialogUpdate(value: boolean) {
 // 关闭批量添加对话框
 function closeBatchAddProvidersDialog() {
   emit('update:open', false)
+}
+
+watch([() => props.open, () => props.model?.id], ([open, modelId]) => {
+  revision++
   batchProviderSearchQuery.value = ''
   selectedBatchProviderIds.value = new Set()
   initialBatchProviderIds.value = new Set()
   submittingBatchProviders.value = false
-}
+  providerOptions.value = []
+  if (!open || !modelId) return
+  syncBatchProviderSelection()
+  void loadProviderOptions()
+}, { immediate: true })
 
-watch(() => props.open, (open) => {
-  if (!open) return
-  batchProviderSearchQuery.value = ''
-  void ensureProviderOptions().then(() => {
-    syncBatchProviderSelection()
-  })
-})
-
+watch([() => props.linkedProviders, () => props.loadingMappings, () => props.mappingsFailed], syncBatchProviderSelection)
 </script>

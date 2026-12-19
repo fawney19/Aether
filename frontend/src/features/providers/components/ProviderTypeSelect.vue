@@ -92,6 +92,7 @@
 import { computed, ref, watch } from 'vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label } from '@/components/ui'
 import { useI18n } from '@/i18n'
+import { useConsolePage } from '@/composables/useConsolePage'
 import type { ProviderType } from '@/api/endpoints/types'
 import { listProviderPlugins, type InstalledPluginVersion, type ProviderPlugin } from '@/api/providerPlugins'
 import { pluginProviderType } from '../utils/pluginCompatibility'
@@ -101,6 +102,7 @@ const props = defineProps<{ fixedType?: ProviderType }>()
 const providerType = defineModel<ProviderType>('providerType', { required: true })
 const pluginId = defineModel<string>('pluginId', { required: true })
 const { t } = useI18n()
+const { pluginsConfigured } = useConsolePage()
 const plugins = ref<ProviderPlugin[]>([])
 const loading = ref(false)
 const loadError = ref('')
@@ -163,7 +165,7 @@ function selectType(value: string) {
 }
 
 async function loadPlugins() {
-  if (loading.value) return
+  if (loading.value || (!pluginId.value && pluginsConfigured.value === false)) return
   loading.value = true
   try {
     plugins.value = await listProviderPlugins()

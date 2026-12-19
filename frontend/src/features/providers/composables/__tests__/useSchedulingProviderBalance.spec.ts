@@ -50,7 +50,7 @@ describe('shared scheduling provider balances', () => {
     const { balance } = mountBalance()
     api.batchQueryBalance
       .mockResolvedValueOnce({ a: result('pending') })
-      .mockResolvedValueOnce({ a: result('pending'), b: result('success', 20) })
+      .mockResolvedValueOnce({ b: result('success', 20) })
       .mockResolvedValueOnce({ a: result('success', 10) })
     balance.register(provider('a'))
     await vi.advanceTimersByTimeAsync(80)
@@ -58,7 +58,7 @@ describe('shared scheduling provider balances', () => {
     balance.register(provider('b'))
     await vi.advanceTimersByTimeAsync(80)
     await vi.advanceTimersByTimeAsync(12_000)
-    expect(api.batchQueryBalance.mock.calls).toEqual([[['a']], [['a', 'b']], [['a']]])
+    expect(api.batchQueryBalance.mock.calls).toEqual([[['a']], [['b']], [['a'], { refreshCached: false }]])
     expect(balance.getProviderBalance('a')).toEqual({ available: 10, currency: 'USD' })
     expect(balance.getProviderBalance('b')).toEqual({ available: 20, currency: 'USD' })
   })

@@ -99,11 +99,11 @@ export function skinStyles(skin: Skin, tone: Tone, density: Density) {
       : {}),
   }
   return {
-    '--ease': 'cubic-bezier(' + (skin.curve ?? defaultCurve).join(',') + ')',
+    '--ease': `cubic-bezier(${(skin.curve ?? defaultCurve).join(',')})`,
     ...Object.fromEntries(
       Object.entries(all)
         .filter(([, val]) => val != null)
-        .map(([key, val]) => ['--' + key, val]),
+        .map(([key, val]) => [`--${key}`, val]),
     ),
   }
 }
@@ -114,9 +114,9 @@ export function catalog(list: Skin[]) {
   for (const skin of list) {
     if (!skin || !/^[a-z][a-z0-9-]*$/.test(skin.id) || !skin.title?.trim())
       throw new Error('Invalid skin id or title')
-    if (keys.has(skin.id)) throw new Error('Duplicate skin id ' + skin.id)
+    if (keys.has(skin.id)) throw new Error(`Duplicate skin id ${skin.id}`)
     if (!Number.isFinite(skin.order) || !Number.isFinite(skin.timeScale ?? 1) || (skin.timeScale ?? 1) <= 0)
-      throw new Error('Invalid skin order or speed for ' + skin.id)
+      throw new Error(`Invalid skin order or speed for ${skin.id}`)
     keys.add(skin.id)
   }
   const skins = [...list].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))

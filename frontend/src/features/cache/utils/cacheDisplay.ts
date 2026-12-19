@@ -1,8 +1,29 @@
 import { translate } from '@/i18n'
-import type { TTLAnalysisUser, UserAffinity } from '@/api/cache'
+import type { CacheConfig, CacheStats, TTLAnalysisUser, UserAffinity } from '@/api/cache'
 import { formatNumber } from '@/utils/format'
 
 // 缓存监控页的展示文案：亲和性条目、TTL 与未映射状态
+
+function percent(value?: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 100) : null
+}
+
+export function reservationDisplay(config: CacheConfig | null, stats: CacheStats | null) {
+  const dynamic = config?.dynamic_reservation?.enabled ? config.dynamic_reservation.config : undefined
+  const min = percent(dynamic?.stable_min_reservation)
+  const max = percent(dynamic?.stable_max_reservation)
+  const fixed = percent(config?.cache_reservation_ratio)
+  const current = percent(stats?.cache_reservation_ratio)
+  const value = current ?? percent(dynamic?.probe_reservation)
+  let range = '—'
+  if (dynamic && min !== null && max !== null) range = `${min}–${max}%`
+  if (!dynamic && fixed !== null) range = `${fixed}%`
+  return {
+    range,
+    label: current === null && dynamic ? 'ui.probe' as const : 'ui.current' as const,
+    value: value === null ? '—' : `${value}%`,
+  }
+}
 
 export function truncateMiddle(value: string, head = 8, tail = 6): string {
   const normalized = value.trim()

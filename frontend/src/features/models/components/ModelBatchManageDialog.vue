@@ -223,6 +223,8 @@ import {
   updateGlobalModel,
   type GlobalModelResponse,
 } from '@/api/globalModels'
+import apiClient from '@/api/client'
+import { useConsolePage } from '@/composables/useConsolePage'
 import { getModelsDevList, type ModelsDevModelItem } from '@/api/modelsDev'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
@@ -264,6 +266,7 @@ const emit = defineEmits<{
 const { success, error: showError } = useToast()
 const { t, locale } = useI18n()
 const { confirm, confirmDanger } = useConfirm()
+const { canManage } = useConsolePage()
 const {
   getSource: getModelsDevPricingSource,
   setSource: setModelsDevPricingSource,
@@ -286,7 +289,6 @@ const batchManageOnlineModels = ref<ModelsDevModelItem[]>([])
 
 const batchManageOnlineLoading = ref(false)
 
-const GLOBAL_MODELS_BATCH_FETCH_PAGE_SIZE = 1000
 
 let batchManageModelsRequestId = 0
 
@@ -308,31 +310,10 @@ async function loadBatchManageModels() {
   const requestId = ++batchManageModelsRequestId
   batchManageLoading.value = true
   try {
-    const allModels: GlobalModelResponse[] = []
-    let skip = 0
-    let expectedTotal: number | null = null
-
-    while (true) {
-      const response = await listGlobalModels({
-        skip,
-        limit: GLOBAL_MODELS_BATCH_FETCH_PAGE_SIZE,
-      })
-      if (expectedTotal === null && typeof response.total === 'number') {
-        expectedTotal = response.total
-      }
-      const pageModels = response.models || []
-      allModels.push(...pageModels)
-
-      if (expectedTotal !== null && allModels.length >= expectedTotal) {
-        break
-      }
-      if (pageModels.length < GLOBAL_MODELS_BATCH_FETCH_PAGE_SIZE) {
-        break
-      }
-
-      skip += pageModels.length
-    }
-
+    const { models: allModels } = await listGlobalModels({}, {
+      all: true,
+      isCurrent: () => requestId === batchManageModelsRequestId,
+    })
     if (requestId !== batchManageModelsRequestId) return
     batchManageModels.value = allModels
     const validModelIds = new Set(allModels.map(model => model.id))
@@ -708,20 +689,28 @@ async function confirmBatchSyncPrices() {
 
 // 确认批量删除模型
 async function confirmBatchDeleteModels() {
-  const count = selectedBatchManageModelIds.value.size
-  if (count === 0) return
+  const ids = Array.from(selectedBatchManageModelIds.value)
+  const count = ids.length
+  if (!count || submittingBatchManage.value || !canManage.value) return
+  const isCurrentSession = apiClient.captureSession()
 
   const confirmed = await confirmDanger(
     t('ui.deleteTheSelectedValueModelsThisCannotBeUndone', { count }),
     t('ui.deleteModelsInBulk')
   )
-  if (!confirmed) return
+  if (!confirmed || !props.open || !canManage.value || !isCurrentSession() || submittingBatchManage.value) return
 
   submittingBatchManage.value = true
   batchManageAction.value = 'delete'
+  let changed = false
   try {
-    const ids = Array.from(selectedBatchManageModelIds.value)
-    const result = await batchDeleteGlobalModels(ids)
+    const result = await batchDeleteGlobalModels(ids, deleted => {
+      changed = true
+      const remaining = new Set(selectedBatchManageModelIds.value)
+      for (const id of deleted) remaining.delete(id)
+      selectedBatchManageModelIds.value = remaining
+      emit('modelsDeleted', deleted)
+    })
 
     if (result.success_count > 0) {
       success(t('ui.deletedValueModels', { count: result.success_count }))
@@ -729,14 +718,13 @@ async function confirmBatchDeleteModels() {
     if (result.failed.length > 0) {
       showError(t('ui.failedToDeleteValueModels', { count: result.failed.length }), t('ui.someOperationsFailed'))
     }
-
-    emit('modelsDeleted', ids)
-    selectedBatchManageModelIds.value = new Set()
-    emit('changed')
-    await loadBatchManageModels()
   } catch (err: unknown) {
-    showError(parseApiError(err, t('ui.bulkDeletionFailed')), t('ui.error'))
+    if (isCurrentSession()) showError(parseApiError(err, t('ui.bulkDeletionFailed')), t('ui.error'))
   } finally {
+    if (changed && isCurrentSession()) {
+      emit('changed')
+      if (props.open) await loadBatchManageModels()
+    }
     batchManageAction.value = null
     submittingBatchManage.value = false
   }

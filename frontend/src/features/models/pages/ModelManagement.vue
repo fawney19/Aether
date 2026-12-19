@@ -24,7 +24,10 @@
             <!-- 右侧：操作区 -->
             <div class="flex flex-wrap items-center gap-2">
               <!-- 搜索框 -->
-              <div v-if="!emptyCatalog" class="relative">
+              <div
+                v-if="!emptyCatalog"
+                class="relative"
+              >
                 <Search class="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70 z-10 pointer-events-none" />
                 <Input
                   id="model-search"
@@ -80,11 +83,19 @@
           class="flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground"
         >
           {{ t('ui.noMatchingModelsFound') }}
-          <Button v-if="searchQuery" size="sm" variant="outline" @click="searchQuery = ''">
+          <Button
+            v-if="searchQuery"
+            size="sm"
+            variant="outline"
+            @click="searchQuery = ''"
+          >
             {{ locale === 'zh-CN' ? '清除搜索' : 'Clear search' }}
           </Button>
         </div>
-        <Table v-else class="hidden xl:table">
+        <Table
+          v-else
+          class="hidden xl:table"
+        >
           <TableHeader>
             <TableRow>
               <TableHead class="w-[250px]">
@@ -402,6 +413,9 @@
       :open="batchAddProvidersDialogOpen"
       :model="selectedModel"
       :linked-providers="selectedModelProviders"
+      :loading-mappings="loadingModelProviders"
+      :mappings-failed="modelProvidersFailed"
+      @retry-mappings="selectedModel && loadModelProviders(selectedModel.id)"
       @update:open="batchAddProvidersDialogOpen = $event"
       @saved="handleBatchProvidersSaved"
     />
@@ -548,6 +562,7 @@ const catalogPageSize = ref(20)
 // 选中模型的详细数据
 const selectedModelProviders = ref<ModelProviderDisplay[]>([])
 const loadingModelProviders = ref(false)
+const modelProvidersFailed = ref(false)
 
 // 批量添加关联提供商
 const batchAddProvidersDialogOpen = ref(false)
@@ -753,6 +768,7 @@ async function refreshSelectedModel() {
 async function loadModelProviders(_globalModelId: string) {
   const requestId = ++modelProvidersRequestId
   loadingModelProviders.value = true
+  modelProvidersFailed.value = false
   try {
     // 使用新的 API 获取所有关联提供商（包括非活跃的）
     const response = await getGlobalModelProviders(_globalModelId)
@@ -783,6 +799,7 @@ async function loadModelProviders(_globalModelId: string) {
     }))
   } catch (err: unknown) {
     if (requestId !== modelProvidersRequestId) return
+    modelProvidersFailed.value = true
     log.error('加载关联提供商失败:', err)
     showError(parseApiError(err, t('ui.failedToLoadLinkedProviders')), t('ui.error'))
     selectedModelProviders.value = []

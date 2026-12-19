@@ -1,3 +1,5 @@
+import { readCatalogPages } from '../catalogPages'
+import { completedBatch, deleteInBatches, idBatches, validateAssignment, type DeletionResult } from '../batches'
 import client from '../client'
 import type {
   Model,
@@ -6,6 +8,7 @@ import type {
   ModelCatalogResponse,
   ProviderAvailableSourceModelsResponse,
   ImportFromUpstreamResponse,
+  AssignModelsToProviderResult,
 } from './types'
 
 /**
@@ -19,8 +22,20 @@ export async function getProviderModels(
     limit?: number
   }
 ): Promise<Model[]> {
-  const response = await client.get<Model[]>(`/api/admin/providers/${providerId}/models`, { params })
-  return response.data
+  const fetchPage = async (skip?: number, limit?: number) => {
+    const response = await client.get<Model[]>(`/api/admin/providers/${providerId}/models`, {
+      params: { ...params, skip, limit },
+    })
+    return response.data
+  }
+  if (params?.skip != null || params?.limit != null) return fetchPage(params.skip, params.limit)
+  // A larger limit silently falls back to 100 on the gateway.
+  const rows = await readCatalogPages(500, async (skip, limit) => ({ items: await fetchPage(skip, limit) }))
+  if (rows.length > 500) {
+    rows.sort((a, b) => a.provider_model_name < b.provider_model_name ? -1
+      : a.provider_model_name > b.provider_model_name ? 1 : a.id.localeCompare(b.id))
+  }
+  return rows
 }
 
 /**
@@ -103,32 +118,46 @@ export async function getProviderAvailableSourceModels(
 export async function batchAssignModelsToProvider(
   providerId: string,
   globalModelIds: string[]
-): Promise<{
-  success: Array<{
-    global_model_id: string
-    global_model_name: string
-    model_id: string
-  }>
-  errors: Array<{
-    global_model_id: string
-    error: string
-  }>
-}> {
-  const response = await client.post<{
-  success: Array<{
-    global_model_id: string
-    global_model_name: string
-    model_id: string
-  }>
-  errors: Array<{
-    global_model_id: string
-    error: string
-  }>
-}>(
-    `/api/admin/providers/${providerId}/assign-global-models`,
-    { global_model_ids: globalModelIds }
-  )
-  return response.data
+): Promise<AssignModelsToProviderResult> {
+  const success: AssignModelsToProviderResult['success'] = []
+  const errors: AssignModelsToProviderResult['errors'] = []
+  for (const ids of idBatches(globalModelIds)) {
+    const response = await client.post<AssignModelsToProviderResult>(
+      `/api/admin/providers/${providerId}/assign-global-models`,
+      { global_model_ids: ids }
+    )
+    validateAssignment(ids, 'global_model_id', response.data)
+    success.push(...response.data.success)
+    errors.push(...response.data.errors)
+  }
+  return { success, errors, batch: completedBatch(globalModelIds.length, success.length, errors.length) }
+}
+
+export interface ProviderModelMappingId {
+  provider_id: string
+  model_id: string
+}
+
+export async function deleteProviderModelMappings(
+  items: ProviderModelMappingId[],
+  onDeleted?: (ids: string[]) => void,
+) {
+  const owners = new Map<string, string>()
+  const ids = items.map(({ provider_id, model_id }) => {
+    const id = model_id.trim()
+    const owner = provider_id.trim()
+    if (!id || !owner || (owners.has(id) && owners.get(id) !== owner)) {
+      throw new Error('Invalid provider model mapping')
+    }
+    owners.set(id, owner)
+    return id
+  })
+  return deleteInBatches(ids, async chunk => {
+    const response = await client.post<DeletionResult>('/api/admin/provider-models/batch-delete', {
+      items: chunk.map(id => ({ provider_id: owners.get(id), model_id: id })),
+    })
+    return response.data
+  }, onDeleted)
 }
 
 /**

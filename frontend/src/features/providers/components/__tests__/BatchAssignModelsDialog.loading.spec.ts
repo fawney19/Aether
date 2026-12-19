@@ -4,14 +4,14 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import BatchAssignModelsDialog from '../BatchAssignModelsDialog.vue'
 
 const globalModelMocks = vi.hoisted(() => ({
-  getGlobalModels: vi.fn(),
+  getGlobalModelOptions: vi.fn(),
 }))
 
 const endpointMocks = vi.hoisted(() => ({
   getProviderModels: vi.fn(),
   getProviderKeys: vi.fn(),
   batchAssignModelsToProvider: vi.fn(),
-  deleteModel: vi.fn(),
+  deleteProviderModelMappings: vi.fn(),
 }))
 
 vi.mock('@/api/endpoints/globalModels', () => globalModelMocks)
@@ -93,14 +93,14 @@ async function settle() {
 }
 
 beforeEach(() => {
-  globalModelMocks.getGlobalModels.mockReset()
-  globalModelMocks.getGlobalModels.mockResolvedValue({ models: [], total: 0 })
+  globalModelMocks.getGlobalModelOptions.mockReset()
+  globalModelMocks.getGlobalModelOptions.mockResolvedValue([])
   endpointMocks.getProviderModels.mockReset()
   endpointMocks.getProviderModels.mockResolvedValue([])
   endpointMocks.getProviderKeys.mockReset()
   endpointMocks.getProviderKeys.mockResolvedValue([])
   endpointMocks.batchAssignModelsToProvider.mockReset()
-  endpointMocks.deleteModel.mockReset()
+  endpointMocks.deleteProviderModelMappings.mockReset()
 })
 
 afterEach(() => {
@@ -158,21 +158,18 @@ describe('BatchAssignModelsDialog loading', () => {
 
     await settle()
 
-    expect(globalModelMocks.getGlobalModels).toHaveBeenCalledOnce()
-    expect(globalModelMocks.getGlobalModels).toHaveBeenCalledWith({ limit: 1000 })
+    expect(globalModelMocks.getGlobalModelOptions).toHaveBeenCalledOnce()
+    expect(globalModelMocks.getGlobalModelOptions).toHaveBeenCalledWith({ isCurrent: expect.any(Function) })
     expect(endpointMocks.getProviderModels).toHaveBeenCalledWith('provider-1')
     expect(endpointMocks.getProviderKeys).toHaveBeenCalledWith('provider-1')
   })
 
   it('pins already associated models to the top of the list', async () => {
-    globalModelMocks.getGlobalModels.mockResolvedValue({
-      models: [
-        createGlobalModel('gm-zeta', 'zeta-model', 'Zeta'),
-        createGlobalModel('gm-alpha', 'alpha-model', 'Alpha'),
-        createGlobalModel('gm-mu', 'mu-model', 'Mu'),
-      ],
-      total: 3,
-    })
+    globalModelMocks.getGlobalModelOptions.mockResolvedValue([
+      createGlobalModel('gm-zeta', 'zeta-model', 'Zeta'),
+      createGlobalModel('gm-alpha', 'alpha-model', 'Alpha'),
+      createGlobalModel('gm-mu', 'mu-model', 'Mu'),
+    ])
     endpointMocks.getProviderModels.mockResolvedValue([
       createProviderModel('pm-mu', 'gm-mu'),
     ])
@@ -195,14 +192,11 @@ describe('BatchAssignModelsDialog loading', () => {
   })
 
   it('keeps selected matches pinned above other search results', async () => {
-    globalModelMocks.getGlobalModels.mockResolvedValue({
-      models: [
-        createGlobalModel('gm-beta', 'beta-flash', 'Beta Flash'),
-        createGlobalModel('gm-alpha', 'alpha-flash', 'Alpha Flash'),
-        createGlobalModel('gm-other', 'other-model', 'Other'),
-      ],
-      total: 3,
-    })
+    globalModelMocks.getGlobalModelOptions.mockResolvedValue([
+      createGlobalModel('gm-beta', 'beta-flash', 'Beta Flash'),
+      createGlobalModel('gm-alpha', 'alpha-flash', 'Alpha Flash'),
+      createGlobalModel('gm-other', 'other-model', 'Other'),
+    ])
     endpointMocks.getProviderModels.mockResolvedValue([
       createProviderModel('pm-beta', 'gm-beta'),
     ])
@@ -232,14 +226,11 @@ describe('BatchAssignModelsDialog loading', () => {
 
 describe('BatchAssignModelsDialog selection ordering', () => {
   async function mountDialog() {
-    globalModelMocks.getGlobalModels.mockResolvedValue({
-      models: [
-        createGlobalModel('gm-zeta', 'zeta-model', 'Zeta'),
-        createGlobalModel('gm-alpha', 'alpha-model', 'Alpha'),
-        createGlobalModel('gm-mu', 'mu-model', 'Mu'),
-      ],
-      total: 3,
-    })
+    globalModelMocks.getGlobalModelOptions.mockResolvedValue([
+      createGlobalModel('gm-zeta', 'zeta-model', 'Zeta'),
+      createGlobalModel('gm-alpha', 'alpha-model', 'Alpha'),
+      createGlobalModel('gm-mu', 'mu-model', 'Mu'),
+    ])
     endpointMocks.getProviderModels.mockResolvedValue([
       createProviderModel('pm-mu', 'gm-mu'),
     ])
@@ -265,6 +256,35 @@ describe('BatchAssignModelsDialog selection ordering', () => {
   function modelRow(root: HTMLElement, id: string): HTMLElement {
     return root.querySelector(`[data-testid="batch-assign-model-${id}"]`) as HTMLElement
   }
+
+  it('preserves edits when the optional keys finish loading after the models', async () => {
+    let release!: () => void
+    endpointMocks.getProviderKeys.mockImplementationOnce(() => new Promise(resolve => {
+      release = () => resolve([])
+    }))
+    const { root } = await mountDialog()
+    modelRow(root, 'gm-alpha').click()
+    await settle()
+    release()
+    await settle()
+    const saveButton = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === '保存')!
+    expect(saveButton.disabled).toBe(false)
+    endpointMocks.batchAssignModelsToProvider.mockResolvedValueOnce({ success: [{}], errors: [] })
+    saveButton.click()
+    await settle()
+    expect(endpointMocks.batchAssignModelsToProvider).toHaveBeenCalledWith('provider-1', ['gm-alpha'])
+  })
+
+  it('hides the selection until linked models can be loaded, then retries in place', async () => {
+    endpointMocks.getProviderModels.mockRejectedValueOnce(new Error('temporary outage'))
+    const { root } = await mountDialog()
+    expect(visibleModelIds(root)).toEqual([])
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click()
+    await settle()
+    expect(visibleModelIds(root)[0]).toBe('gm-mu')
+    expect(endpointMocks.getProviderModels).toHaveBeenCalledTimes(2)
+    expect(globalModelMocks.getGlobalModelOptions).toHaveBeenCalledTimes(1)
+  })
 
   it('returns a saved model to name order immediately when unchecked', async () => {
     const { root } = await mountDialog()
@@ -306,9 +326,35 @@ describe('BatchAssignModelsDialog selection ordering', () => {
     expect(visibleModelIds(root)).toEqual(['gm-mu', 'gm-alpha', 'gm-zeta'])
   })
 
+  it('removes links in one batch and keeps only failed changes pending for retry', async () => {
+    const original = [createProviderModel('pm-mu', 'gm-mu'), createProviderModel('pm-zeta', 'gm-zeta')]
+    endpointMocks.getProviderModels.mockResolvedValueOnce(original).mockResolvedValueOnce([original[1]])
+    endpointMocks.deleteProviderModelMappings.mockResolvedValueOnce({
+      success_count: 1, failed: [{ id: 'pm-zeta', error: 'not found' }],
+    }).mockResolvedValueOnce({ success_count: 1, failed: [] })
+    const { root, open } = await mountDialog()
+    modelRow(root, 'gm-mu').click()
+    modelRow(root, 'gm-zeta').click()
+    await settle()
+    const save = () => Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === '保存')!.click()
+    save()
+    await settle()
+    expect(open.value).toBe(true)
+    expect(endpointMocks.deleteProviderModelMappings).toHaveBeenCalledWith([
+      { provider_id: 'provider-1', model_id: 'pm-mu' },
+      { provider_id: 'provider-1', model_id: 'pm-zeta' },
+    ])
+    save()
+    await settle()
+    expect(endpointMocks.deleteProviderModelMappings).toHaveBeenLastCalledWith([
+      { provider_id: 'provider-1', model_id: 'pm-zeta' },
+    ])
+    expect(open.value).toBe(false)
+  })
+
   it('pins a newly associated model when reopened after saving', async () => {
     endpointMocks.batchAssignModelsToProvider.mockResolvedValue({
-      success: [{ global_model_id: 'gm-zeta', global_model_name: 'zeta-model', model_id: 'pm-zeta' }],
+      success: [{ global_model_id: 'gm-zeta', global_model_name: 'zeta-model', provider_model_id: 'pm-zeta' }],
       errors: [],
     })
     const { root, open } = await mountDialog()
@@ -367,18 +413,12 @@ describe('BatchAssignModelsDialog create model entry', () => {
   })
 
   it('refreshes the global model list after a model is created', async () => {
-    globalModelMocks.getGlobalModels
-      .mockResolvedValueOnce({
-        models: [createGlobalModel('gm-old', 'old-model', 'Old Model')],
-        total: 1,
-      })
-      .mockResolvedValueOnce({
-        models: [
-          createGlobalModel('gm-old', 'old-model', 'Old Model'),
-          createGlobalModel('gm-new', 'new-model', 'New Model'),
-        ],
-        total: 2,
-      })
+    globalModelMocks.getGlobalModelOptions
+      .mockResolvedValueOnce([createGlobalModel('gm-old', 'old-model', 'Old Model')])
+      .mockResolvedValueOnce([
+        createGlobalModel('gm-old', 'old-model', 'Old Model'),
+        createGlobalModel('gm-new', 'new-model', 'New Model'),
+      ])
 
     const root = await mountDialog()
     expect(visibleModelIds(root)).toEqual(['gm-old'])
@@ -392,7 +432,7 @@ describe('BatchAssignModelsDialog create model entry', () => {
     successButton.click()
     await settle()
 
-    expect(globalModelMocks.getGlobalModels).toHaveBeenCalledTimes(2)
+    expect(globalModelMocks.getGlobalModelOptions).toHaveBeenCalledTimes(2)
     expect(visibleModelIds(root)).toEqual(['gm-new', 'gm-old'])
   })
 })

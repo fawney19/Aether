@@ -21,7 +21,7 @@ export function Today({ data, landscape }: { data: TodayReport; landscape: boole
   const observed = c && c.coverage !== 'unavailable'
   const interval =
     observed && c.observed_from && c.observed_through
-      ? stamp(c.observed_from, data.timezone) + ' – ' + stamp(c.observed_through, data.timezone)
+      ? `${stamp(c.observed_from, data.timezone)} – ${stamp(c.observed_through, data.timezone)}`
       : null
   const since = new Intl.DateTimeFormat(locale, { timeZone: data.timezone, dateStyle: 'medium' }).format(
     new Date(data.stats_since),
@@ -92,7 +92,7 @@ export function Today({ data, landscape }: { data: TodayReport; landscape: boole
             {percentOf(hitRate, locale)}
             {landscape && hitRate != null && hitRate >= 0 && hitRate <= 1 && (
               <span className="cache-meter" aria-hidden>
-                <i style={{ width: hitRate * 100 + '%' }} />
+                <i style={{ width: `${hitRate * 100}%` }} />
               </span>
             )}
           </strong>
@@ -109,7 +109,7 @@ export function Today({ data, landscape }: { data: TodayReport; landscape: boole
           </h3>
           <strong>
             {observed
-              ? tr('平均 ', 'Avg ') + count(c.avg) + ' · ' + tr('峰值 ', 'Peak ') + count(c.peak)
+              ? `${tr('平均 ', 'Avg ') + count(c.avg)} · ${tr('峰值 ', 'Peak ')}${count(c.peak)}`
               : '—'}
           </strong>
           <small>

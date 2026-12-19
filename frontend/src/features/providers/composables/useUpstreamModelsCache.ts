@@ -6,7 +6,7 @@ import { translate as t } from '@/i18n'
  * 缓存已移至后端（Redis），前端只保留并发请求去重，避免同时发多个相同请求。
  */
 import { ref } from 'vue'
-import { isAxiosError } from 'axios'
+import { getErrorMessage } from '@/types/apiError'
 import { adminApi, type ProviderModelsQueryResponse } from '@/api/admin'
 import { parseUpstreamModelError } from '@/utils/errorParser'
 import type { UpstreamModel } from '@/api/endpoints/types'
@@ -67,10 +67,8 @@ function fetchProviderModels(
     try {
       return providerModelsFetchResult(await request())
     } catch (err: unknown) {
-      const rawError = isAxiosError(err)
-        ? (err.response?.data?.detail ?? err.message)
-        : (err instanceof Error ? err.message : String(err))
-      return { models: [], error: parseUpstreamModelError(rawError || t('ui.failedToFetchUpstreamModels')) }
+      const message = getErrorMessage(err, t('ui.failedToFetchUpstreamModels'))
+      return { models: [], error: parseUpstreamModelError(message) }
     } finally {
       if (activeRequestIds.get(requestKey) === requestId) {
         loadingMap.value.set(requestKey, false)

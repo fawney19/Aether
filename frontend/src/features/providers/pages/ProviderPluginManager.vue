@@ -38,7 +38,10 @@
             :class="{ 'animate-spin': refreshing }"
           />
         </Button>
-        <DropdownMenu :modal="false">
+        <DropdownMenu
+          v-if="auth.canOperateAdmin && !hostMissing"
+          :modal="false"
+        >
           <DropdownMenuTrigger as-child>
             <Button
               size="sm"
@@ -142,6 +145,7 @@
         aria-labelledby="tab-discover"
       >
         <ProviderPluginCatalog
+          v-if="!hostMissing"
           v-model:scope="catalogScope"
           :catalog="catalog"
           :releases-by-id="releasesById"
@@ -274,6 +278,7 @@
       </section>
     </div>
     <ProviderPluginRepositories
+      v-if="auth.canOperateAdmin && !hostMissing"
       ref="repoDialog"
       @registered="showAddedRepository"
     />
@@ -293,6 +298,7 @@
     />
 
     <Dialog
+      v-if="auth.canOperateAdmin && !hostMissing"
       v-model="installOpen"
       :title="t('plugins.installStaged')"
       size="md"
@@ -362,6 +368,7 @@ import ProviderPluginDetails from '../components/ProviderPluginDetails.vue'
 import ProviderPluginRepositories from '../components/ProviderPluginRepositories.vue'
 import { Button, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input } from '@/components/ui'
 import { useI18n } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePluginInventory } from '../composables/usePluginInventory'
 import { usePluginCatalog } from '../composables/usePluginCatalog'
@@ -370,6 +377,9 @@ import { installedCard, pluginDetails, type PluginSelection } from '../utils/plu
 import { activateProviderPlugin, getPluginImpact, installProviderPlugin, uninstallProviderPlugin, uninstallProviderPluginVersion, type CatalogRelease, type ProviderPlugin } from '@/api/providerPlugins'
 
 const { t } = useI18n()
+const auth = useAuthStore()
+// A retry is explicit and can discover a host enabled after login.
+const hostMissing = ref(auth.user?.provider_plugins_configured === false)
 const { confirm, confirmDanger } = useConfirm()
 const tabs = ['discover', 'mine'] as const
 const tab = ref<(typeof tabs)[number]>('discover')
@@ -385,6 +395,7 @@ const submissionUrl = computed(() => catalog.value.official_status === 'not_foun
 const refreshing = computed(() => busy.value || (catalogLoading.value && !listError.value))
 const error = computed(() => actionError.value || listError.value)
 const pageErrors = computed(() => {
+  if (hostMissing.value) return [t('plugins.hostNotConfigured')]
   const messages = [error.value, tab.value === 'discover' && catalogError.value]
   return [...new Set(messages.filter((message): message is string => !!message))]
 })
@@ -426,6 +437,7 @@ function navigateTabs(event: KeyboardEvent) {
 
 function refreshPage() {
   if (refreshing.value) return
+  hostMissing.value = false
   void refreshInstalled()
   if (!catalogLoading.value) void refreshCatalog()
 }
@@ -493,5 +505,7 @@ watch(releasesById, index => {
 watch(plugins, () => {
   if (!selection.value?.release && !selectedPlugin.value) selection.value = undefined
 })
-onMounted(refreshPage)
+onMounted(() => {
+  if (!hostMissing.value) refreshPage()
+})
 </script>

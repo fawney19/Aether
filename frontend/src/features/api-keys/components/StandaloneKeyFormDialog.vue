@@ -362,8 +362,8 @@ import {
 import { ChevronDown, Plus, SquarePen, X } from 'lucide-vue-next'
 import { useFormDialog } from '@/composables/useFormDialog'
 import { MultiSelect } from '@/components/common'
-import { getProvidersSummary } from '@/api/endpoints/providers'
-import { getGlobalModels } from '@/api/globalModels'
+import { getProviderOptions, type ProviderOption } from '@/api/endpoints/providers'
+import { getGlobalModelOptions, type GlobalModelOption } from '@/api/globalModels'
 import { adminApi } from '@/api/admin'
 import { log } from '@/utils/logger'
 import { parseNumberInput } from '@/utils/form'
@@ -371,7 +371,6 @@ import {
   mergeChatPiiRedactionFeatureSettings,
   readChatPiiRedactionFeatureSettings,
 } from '@/utils/featureSettings'
-import type { ProviderWithEndpointsSummary, GlobalModelResponse } from '@/api/endpoints/types'
 
 export interface StandaloneKeyFormData {
   id?: string
@@ -430,8 +429,8 @@ const saving = ref(false)
 const accessRestrictionsExpanded = ref(false)
 
 // 选项数据
-const providers = ref<ProviderWithEndpointsSummary[]>([])
-const globalModels = ref<GlobalModelResponse[]>([])
+const providers = ref<ProviderOption[]>([])
+const globalModels = ref<GlobalModelOption[]>([])
 const allApiFormats = ref<string[]>([])
 
 const providerOptions = computed(() =>
@@ -566,12 +565,12 @@ const { isEditMode, handleDialogUpdate, handleCancel } = useFormDialog({
 async function loadAccessRestrictionOptions() {
   try {
     const [providersResponse, modelsData, formatsData] = await Promise.all([
-      getProvidersSummary({ page_size: 9999 }),
-      getGlobalModels({ limit: 1000, is_active: true }),
+      getProviderOptions(),
+      getGlobalModelOptions({ activeOnly: true }),
       adminApi.getApiFormats()
     ])
-    providers.value = providersResponse.items
-    globalModels.value = modelsData.models || []
+    providers.value = providersResponse
+    globalModels.value = modelsData
     allApiFormats.value = formatsData.formats?.map((f: { value: string }) => f.value) || []
   } catch (err) {
     log.error('加载访问限制选项失败:', err)

@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from './client'
 import type { ModelTestCapabilities } from './endpoints/types'
 import axios, { type AxiosRequestConfig } from 'axios'
@@ -18,6 +19,18 @@ export interface AdminSystemConfigItem {
   value: unknown
   description?: string
   is_set?: boolean
+}
+
+export interface SmtpSettings {
+  smtp_host: string
+  smtp_port: number
+  smtp_user: string | null
+  smtp_password?: string
+  clear_password?: boolean
+  smtp_use_tls: boolean
+  smtp_use_ssl: boolean
+  smtp_from_email: string
+  smtp_from_name: string
 }
 
 export interface SystemDataImportOptions {
@@ -694,7 +707,7 @@ export interface CreateStandaloneApiKeyRequest {
   feature_settings?: Record<string, unknown> | null
 }
 
-export interface AdminApiKeysResponse {
+export interface AdminApiKeysResponse extends PaginatedResponse {
   api_keys: AdminApiKey[]
   total: number
   limit: number
@@ -1127,6 +1140,17 @@ export const adminApi = {
       '/api/admin/provider-query/models',
       { provider_id: providerId, api_key_ids: apiKeyIds, force_refresh: forceRefresh }
     )
+    return response.data
+  },
+
+  async saveSmtpSettings(settings: SmtpSettings) {
+    const response = await apiClient.put<{ email_configured: boolean; password_is_set: boolean }>(
+      '/api/admin/system/smtp', settings,
+    )
+    cache.delete(ALL_SYSTEM_CONFIGS_CACHE_KEY)
+    for (const key of new Set([...Object.keys(settings), 'smtp_password'])) {
+      if (key.startsWith('smtp_')) cache.delete(buildCacheKey('admin:system:config', { key }))
+    }
     return response.data
   },
 

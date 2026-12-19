@@ -9,7 +9,7 @@
         <Button
           variant="outline"
           :disabled="loading || saving"
-          @click="loadConfig"
+          @click="loadConfig()"
         >
           <RefreshCw
             class="mr-2 h-4 w-4"
@@ -336,12 +336,12 @@ function sanitizeRules(): ChatPiiRedactionRule[] | null {
   return rules
 }
 
-async function loadConfig() {
+async function loadConfig(reuseRecent = false) {
   loading.value = true
   try {
     const [config] = await Promise.all([
       modulesApi.getChatPiiRedactionConfig(),
-      moduleStore.fetchModules(),
+      moduleStore.fetchModules({ reuseRecent }),
     ])
     redactionConfig.value = cloneConfig(config)
     originalConfig.value = cloneConfig(config)
@@ -370,7 +370,7 @@ async function saveConfig() {
     })
     redactionConfig.value = cloneConfig(saved)
     originalConfig.value = cloneConfig(saved)
-    await moduleStore.fetchModules()
+    await moduleStore.refreshAfterChange()
     success(t('ui.sensitiveDataProtectionSettingsSavedfef37f7'))
   } catch (err) {
     error(parseApiError(err, t('ui.failedToSaveSensitiveDataProtectionSettings')))
@@ -380,6 +380,6 @@ async function saveConfig() {
   }
 }
 
-onMounted(loadConfig)
+onMounted(() => loadConfig(true))
 
 </script>

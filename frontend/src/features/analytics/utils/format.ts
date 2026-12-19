@@ -1,4 +1,5 @@
 import type { Amount, Channel, Contribution, DailyReport, Dimension, Totals } from '@/api/dailyInsights'
+import { getErrorMessage } from '@/types/apiError'
 import { zonedInput } from '@/utils/dateRange'
 
 export interface ReportColumn<Row> {
@@ -77,6 +78,5 @@ export function validateBudget(value: string) {
 }
 
 export function errorText(e: unknown, fallback: string) {
-  const cause = e as { response?: { data?: { detail?: string } } }
-  return cause.response?.data?.detail || fallback
+  return getErrorMessage(e, fallback)
 }

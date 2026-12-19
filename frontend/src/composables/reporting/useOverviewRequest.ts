@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, shallowRef, toValue, watch, type WatchSource } from 'vue'
+import { getErrorMessage } from '@/types/apiError'
 
 export function useOverviewRequest<T>(source: WatchSource, fetcher: (signal: AbortSignal) => Promise<T>, options: { scopeKey?: WatchSource<string> } = {}) {
   const data = shallowRef<T | null>(null)
@@ -18,8 +19,7 @@ export function useOverviewRequest<T>(source: WatchSource, fetcher: (signal: Abo
       if (current === generation) data.value = result
     } catch (cause) {
       if (current !== generation || controller.signal.aborted) return
-      const response = cause as { response?: { data?: { detail?: string; message?: string } }; message?: string }
-      error.value = response.response?.data?.detail || response.response?.data?.message || response.message || 'Request failed'
+      error.value = getErrorMessage(cause, 'Request failed')
     } finally {
       if (current === generation) loading.value = false
     }

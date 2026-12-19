@@ -48,16 +48,29 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     if (statusPromise) return statusPromise
     const version = revision
     const request = (async () => {
-      const [count, required] = await Promise.allSettled([
-        announcementApi.getUnreadCount(),
-        announcementApi.getRequiredUnreadAnnouncements(),
-      ])
-      if (version !== revision) return
-      if (count.status === 'fulfilled') unreadCount.value = count.value.unread_count
-      if (required.status === 'fulfilled') {
-        requiredItems.value = required.value.items.filter(item => item.requires_ack && !item.is_read)
+      let failed = false
+      let count: number | undefined
+      try {
+        const required = await announcementApi.getRequiredUnreadAnnouncements()
+        if (version !== revision) return
+        requiredItems.value = required.items.filter(item => item.requires_ack && !item.is_read)
+        count = required.unread_count
+      } catch {
+        failed = true
       }
-      statusError.value = count.status === 'rejected' || required.status === 'rejected'
+      // Older gateways return just the required queue. Keep a partial
+      // response usable without retrying it in the next account.
+      if (version !== revision) return
+      if (count === undefined) {
+        try {
+          count = (await announcementApi.getUnreadCount()).unread_count
+        } catch {
+          failed = true
+        }
+      }
+      if (version !== revision) return
+      if (count !== undefined) unreadCount.value = count
+      statusError.value = failed
         ? message('公告暂时无法更新', 'Announcements could not be refreshed') : null
     })()
     statusPromise = request

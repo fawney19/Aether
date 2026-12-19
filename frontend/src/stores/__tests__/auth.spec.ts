@@ -25,6 +25,7 @@ vi.mock('@/api/client', () => ({
 }))
 
 import { useAuthStore } from '@/stores/auth'
+import { useModuleStore } from '@/stores/modules'
 
 describe('auth store logout', () => {
   beforeEach(() => {
@@ -318,7 +319,7 @@ describe('auth store logout', () => {
     expect(store.token).toBeNull()
   })
 
-  it('skips the delayed auth check when the router already loaded the user', async () => {
+  it('reuses the user after the router already loaded the session', async () => {
     getTokenMock.mockReturnValue('access-token')
     const store = useAuthStore()
     store.user = {
@@ -349,5 +350,43 @@ describe('auth store logout', () => {
     expect(store.isAuditAdmin).toBe(true)
     expect(store.canAccessAdmin).toBe(true)
     expect(store.canOperateAdmin).toBe(false)
+  })
+
+  it('loads the profile and user modules from the restored session and clears them on logout', async () => {
+    const modules = useModuleStore()
+    const auth = useAuthStore()
+    restoreSessionMock.mockImplementation(async () => {
+      getTokenMock.mockReturnValue('restored')
+      return 'restored'
+    })
+    getCurrentUserMock.mockResolvedValue({
+      id: 'user-1', role: 'user', username: 'alice',
+      user_modules: { referral: { name: 'referral', active: true, enabled: true, available: true } },
+    })
+
+    await expect(auth.checkAuth()).resolves.toBe(true)
+    expect(modules.isUserActive('referral')).toBe(true)
+    expect(auth.user).not.toHaveProperty('user_modules')
+    await auth.checkAuth()
+    expect(getCurrentUserMock).toHaveBeenCalledTimes(1)
+    auth.applyExternalLogout()
+    expect(modules.userLoaded).toBe(false)
+    expect(modules.isUserActive('referral')).toBe(false)
+    expect(auth.isAuthenticated).toBe(false)
+  })
+
+  it('does not grant workspace access while profile lookup is unavailable', async () => {
+    getTokenMock.mockReturnValue('pending')
+    getCurrentUserMock.mockRejectedValue(new Error('unavailable'))
+    const auth = useAuthStore()
+    await expect(auth.checkAuth()).resolves.toBe(false)
+    expect(auth.isAuthenticated).toBe(false)
+    expect(auth.token).toBe('pending')
+    expect(logoutMock).not.toHaveBeenCalled()
+  })
+
+  it('does not grant access when a refresh session cannot be restored', async () => {
+    await expect(useAuthStore().checkAuth()).resolves.toBe(false)
+    expect(getCurrentUserMock).not.toHaveBeenCalled()
   })
 })

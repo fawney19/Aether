@@ -6,14 +6,34 @@
     size="sm"
     @update:model-value="close"
   >
-    <p v-if="failure" role="alert" class="text-sm text-destructive">{{ failure }}</p>
-    <p v-else role="status" class="flex items-center gap-2 text-sm text-muted-foreground">
+    <p
+      v-if="failure"
+      role="alert"
+      class="text-sm text-destructive"
+    >
+      {{ failure }}
+    </p>
+    <p
+      v-else
+      role="status"
+      class="flex items-center gap-2 text-sm text-muted-foreground"
+    >
       <Loader2 class="size-4 animate-spin" />
       {{ t('common.loading') }}
     </p>
     <template #footer>
-      <Button variant="outline" @click="close">{{ t('common.cancel') }}</Button>
-      <Button v-if="failure" @click="prepare">{{ locale === 'zh-CN' ? '重试' : 'Retry' }}</Button>
+      <Button
+        variant="outline"
+        @click="close"
+      >
+        {{ t('common.cancel') }}
+      </Button>
+      <Button
+        v-if="failure"
+        @click="prepare"
+      >
+        {{ locale === 'zh-CN' ? '重试' : 'Retry' }}
+      </Button>
     </template>
   </Dialog>
   <EndpointFormDialog

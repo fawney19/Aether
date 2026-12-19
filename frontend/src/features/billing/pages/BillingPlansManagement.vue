@@ -4,7 +4,10 @@
       :title="t('nav.billingManagement')"
       :description="t('ui.configureCreditUsageLimitsMembershipBenefitsAndBundledPlans')"
     >
-      <template v-if="canEdit" #actions>
+      <template
+        v-if="canEdit"
+        #actions
+      >
         <Button
           size="sm"
           @click="openCreateDialog"
@@ -62,7 +65,10 @@
                 <TableHead class="w-[7%] whitespace-nowrap text-center">
                   {{ t('ui.status6320b4a') }}
                 </TableHead>
-                <TableHead v-if="canEdit" class="w-[15%] whitespace-nowrap text-right">
+                <TableHead
+                  v-if="canEdit"
+                  class="w-[15%] whitespace-nowrap text-right"
+                >
                   {{ t('ui.actionsed31fbb') }}
                 </TableHead>
               </TableRow>
@@ -120,7 +126,10 @@
                     {{ plan.enabled ? t('ui.enableddfb8022') : t('ui.disableda8c3698') }}
                   </span>
                 </TableCell>
-                <TableCell v-if="canEdit" class="whitespace-nowrap text-right">
+                <TableCell
+                  v-if="canEdit"
+                  class="whitespace-nowrap text-right"
+                >
                   <div class="inline-flex items-center">
                     <Button
                       variant="ghost"

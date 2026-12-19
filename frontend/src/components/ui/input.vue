@@ -66,14 +66,12 @@ import { computed, useAttrs, ref } from 'vue'
 import { Eye, EyeOff } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 
-// Forward field attributes only to the input, including in masked mode.
-defineOptions({ inheritAttrs: false })
 const props = defineProps<Props>()
-
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
-
+// Forward field attributes only to the input, including in masked mode.
+defineOptions({ inheritAttrs: false })
 const { t } = useI18n()
 
 interface Props {

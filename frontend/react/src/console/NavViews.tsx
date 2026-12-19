@@ -177,7 +177,7 @@ export function NavItems({
             className="nav-mark"
             transition={glide}
             initial={false}
-            layoutId={reduce || scope === 'flyout' ? undefined : scope + '-active'}
+            layoutId={reduce || scope === 'flyout' ? undefined : `${scope}-active`}
           />
         )}
         <it.icon size={scope === 'rail' || scope === 'mobile' ? 17 : 16} />
@@ -298,7 +298,7 @@ export function GroupBar({ groups, dock = false }: { groups: Group[]; dock?: boo
             key={g.key}
             label={g.title}
             triggerClass="group-trigger"
-            className={'nav-flyout' + (g.items.length > 6 ? ' wide' : '')}
+            className={`nav-flyout${g.items.length > 6 ? ' wide' : ''}`}
             current={current}
             trigger={
               <>

@@ -9,7 +9,14 @@ vi.mock('@/api/providerPlugins', () => ({
   listProviderPlugins: vi.fn(),
 }))
 
-beforeEach(() => { vi.resetAllMocks() })
+const auth = vi.hoisted(() => ({ user: { id: 'first' }, canOperateAdmin: true }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  auth.user.id = 'first'
+  auth.canOperateAdmin = true
+})
 
 function pending<T>() {
   let resolve!: (value: T) => void
@@ -53,6 +60,21 @@ describe('plugin snapshots', () => {
     expect(state.catalogError.value).toBeTruthy()
     expect(state.catalogLoading.value).toBe(false)
     expect(state.catalog.value.plugins).toEqual([])
+  })
+
+  it.each(['account', 'permission'])('drops pending edits after a change in %s', async kind => {
+    const state = createApp({}).runWithContext(usePluginInventory)
+    const decision = pending<boolean>()
+    const action = vi.fn(async () => {})
+    vi.mocked(listProviderPlugins).mockResolvedValueOnce([])
+    await state.refreshInstalled()
+    const change = state.change(action, () => decision.promise)
+    if (kind === 'account') auth.user.id = 'second'
+    else auth.canOperateAdmin = false
+    decision.resolve(true)
+    await change
+    expect(action).not.toHaveBeenCalled()
+    expect(state.busy.value).toBe(false)
   })
 
   it('serializes changes across confirmation and reload', async () => {

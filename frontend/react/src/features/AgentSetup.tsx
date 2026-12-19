@@ -66,7 +66,7 @@ export function AgentSetup() {
     : models?.length === 1
       ? models[0]
       : undefined
-  const endpoint = base && (family.id === 'openai' ? base + '/v1' : base)
+  const endpoint = base && (family.id === 'openai' ? `${base}/v1` : base)
   const setup = useMemo(
     () => (base && model ? useCliSetup(ref(family.cli), base, model) : null),
     [family.cli, base, model],
@@ -79,7 +79,7 @@ export function AgentSetup() {
     if (values.api || query.has('api')) params.set('api', values.api ?? family.id)
     const name = values.model ?? model
     if (name) params.set('model', name)
-    navigate('/lab/gateway?' + params)
+    navigate(`/lab/gateway?${params}`)
   }
   const missing = [
     !base && tr('网关地址', 'endpoint'),
@@ -169,7 +169,7 @@ export function AgentSetup() {
           <div className="between">
             <span>
               {keys
-                ? tr('可用个人密钥', 'Active personal keys') + ' · ' + keys
+                ? `${tr('可用个人密钥', 'Active personal keys')} · ${keys}`
                 : tr('当前没有启用的个人密钥。', 'No personal API key is active.')}
             </span>
             <ViewLink path="/dashboard/api-keys">
@@ -190,14 +190,14 @@ export function AgentSetup() {
             <div key={file.path} className="setup-code">
               <div className="between">
                 <code>{file.path}</code>
-                <Copy value={file.content} label={tr('复制配置', 'Copy config') + ' ' + file.path} />
+                <Copy value={file.content} label={`${tr('复制配置', 'Copy config')} ${file.path}`} />
               </div>
               <pre>{file.content}</pre>
             </div>
           ))}
         </Card>
       )}
-      {agent && setup && !showTemplate && (
+      {agent && setup && endpoint && !showTemplate && (
         <Card title={agent.name + tr(' 接入参数', ' settings')}>
           <p className="secondary">
             {tr(
@@ -206,7 +206,7 @@ export function AgentSetup() {
             )}
           </p>
           {[
-            ['Base URL', endpoint!],
+            ['Base URL', endpoint],
             ['Model', model],
             ['API', family.method],
           ].map(([name, value]) => (

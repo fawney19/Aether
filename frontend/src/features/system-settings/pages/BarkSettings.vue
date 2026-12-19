@@ -142,7 +142,7 @@ import { RouterLink } from 'vue-router'
 import { Button, Input, Label, Switch, Textarea } from '@/components/ui'
 import { PageHeader, PageContainer, CardSection } from '@/components/layout'
 import { adminApi } from '@/api/admin'
-import { modulesApi } from '@/api/modules'
+import { useModuleStore } from '@/stores/modules'
 import { useToast } from '@/composables/useToast'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
@@ -157,6 +157,7 @@ const CONFIG_KEYS = {
 
 const DEFAULT_SERVER_URL = 'https://api.day.app'
 
+const moduleStore = useModuleStore()
 const { success, error } = useToast()
 
 const saving = ref(false)
@@ -176,8 +177,8 @@ onMounted(() => {
 
 async function loadConfig() {
   try {
-    const [moduleStatus, configs] = await Promise.all([
-      modulesApi.getStatus('bark_push'),
+    const [statuses, configs] = await Promise.all([
+      moduleStore.fetchModules({ reuseRecent: true }),
       adminApi.getAllSystemConfigs({ cacheTtlMs: 30_000 }),
     ])
     const configsByKey = new Map(configs.map(config => [config.key, config]))
@@ -185,7 +186,7 @@ async function loadConfig() {
     const serverUrl = configsByKey.get(CONFIG_KEYS.server_url)
     const template = configsByKey.get(CONFIG_KEYS.template)
 
-    enabled.value = moduleStatus.enabled === true
+    enabled.value = statuses.bark_push.enabled === true
     deviceKeyIsSet.value = deviceKey?.is_set === true
     deviceKeyInput.value = ''
     serverUrlInput.value = typeof serverUrl?.value === 'string' && serverUrl.value.trim()
@@ -225,7 +226,7 @@ async function saveConfig() {
     if (!canEnable.value) {
       enabled.value = false
     }
-    await modulesApi.setEnabled('bark_push', enabled.value)
+    await moduleStore.setEnabled('bark_push', enabled.value)
     success(t('ui.barkSettingsSaved'))
   } catch (err) {
     error(parseApiError(err, t('ui.failedToSaveBarkSettings')))

@@ -68,7 +68,7 @@ vi.mock('@/features/providers/components/ProviderSetupDialog.vue', () => ({
   default: {
     props: ['step', 'provider'],
     render(this: { step: string; provider: { id: string } }) {
-      return h('span', { 'data-provider-setup': this.provider.id + '/' + this.step })
+      return h('span', { 'data-provider-setup': `${this.provider.id}/${this.step}` })
     },
   },
 }))
@@ -325,12 +325,12 @@ describe('dashboard setup links', () => {
     expect(mountedRouter?.currentRoute.value.query).toEqual({ group: 'group-b' })
   })
   it.each(['credentials', 'models', 'endpoints'])('opens the requested %s step without changing the provider', async stage => {
-    const root = await mountView('/admin/providers?provider=provider-1&stage=' + stage, 'manage')
-    await vi.waitFor(() => expect(root.querySelector('[data-provider-setup]')?.getAttribute('data-provider-setup')).toBe('provider-1/' + stage))
+    const root = await mountView(`/admin/providers?provider=provider-1&stage=${stage}`, 'manage')
+    await vi.waitFor(() => expect(root.querySelector('[data-provider-setup]')?.getAttribute('data-provider-setup')).toBe(`provider-1/${stage}`))
     expect(mountedRouter?.currentRoute.value.query).toEqual({ provider: 'provider-1' })
   })
   it.each(['?setup=create', '?provider=provider-1&stage=credentials'])('does not open forms for read-only accounts at %s', async query => {
-    const root = await mountView('/admin/providers' + query, 'audit')
+    const root = await mountView(`/admin/providers${query}`, 'audit')
     expect(root.querySelector('[data-save-edited-provider], [data-provider-setup]')).toBeNull()
   })
 })
@@ -409,9 +409,11 @@ describe('ProviderManagement provider directory', () => {
     expect(findButton(root, '刷新').disabled).toBe(false)
     expect(root.querySelector('#provider-search')).toBeNull()
     const add = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === '新增提供商')
+    // The directory has a capture listener. Vue ignores a synthetic click
+    // stamped in the same millisecond as the newly mounted button's listener.
+    await new Promise(resolve => setTimeout(resolve, 0))
     add!.click()
-    await settle()
-    expect(root.querySelector('[data-routing-group-id="group-a"]')).not.toBeNull()
+    await vi.waitFor(() => expect(root.querySelector('[data-routing-group-id="group-a"]')).not.toBeNull())
   })
 
   it('clears a search with no matches without reloading the directory', async () => {

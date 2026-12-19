@@ -14,444 +14,453 @@
       }"
     />
     <template v-else>
-    <!-- 统计卡片 -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <Card
-        variant="default"
-        class="p-4"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Zap class="w-5 h-5 text-primary" />
+      <!-- 统计卡片 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card
+          variant="default"
+          class="p-4"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Zap class="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p class="text-2xl font-bold">
+                {{ stats?.total ?? '-' }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ t('ui.totalTasks') }}
+              </p>
+            </div>
           </div>
-          <div>
-            <p class="text-2xl font-bold">
-              {{ stats?.total ?? '-' }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t('ui.totalTasks') }}
-            </p>
-          </div>
-        </div>
-      </Card>
-      <Card
-        variant="default"
-        class="p-4"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-            <Loader2
-              class="w-5 h-5 text-blue-500"
-              :class="{ 'animate-spin': runningCount > 0 }"
-            />
-          </div>
-          <div>
-            <p class="text-2xl font-bold">
-              {{ runningCount || '-' }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t('ui.processing694b71b') }}
-            </p>
-          </div>
-        </div>
-      </Card>
-      <Card
-        variant="default"
-        class="p-4"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center">
-            <CheckCircle class="w-5 h-5 text-green-500" />
-          </div>
-          <div>
-            <p class="text-2xl font-bold">
-              {{ stats?.by_status?.succeeded ?? '-' }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t('site.home.status.completed') }}
-            </p>
-          </div>
-        </div>
-      </Card>
-      <Card
-        variant="default"
-        class="p-4"
-      >
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
-            <Calendar class="w-5 h-5 text-amber-500" />
-          </div>
-          <div>
-            <p class="text-2xl font-bold">
-              {{ stats?.registered_tasks ?? '-' }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-              {{ t('ui.registered') }}
-            </p>
-          </div>
-        </div>
-      </Card>
-    </div>
-
-    <!-- 任务表格 -->
-    <Card
-      variant="default"
-      class="overflow-hidden"
-    >
-      <!-- 标题和筛选器 -->
-      <div class="px-4 sm:px-6 py-3.5 border-b border-border/60">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 class="text-base font-semibold">
-            {{ t('nav.asyncTasks') }}
-          </h3>
-          <div class="flex items-center gap-2">
-            <!-- 状态筛选 -->
-            <Select
-              v-model="filterStatus"
-            >
-              <SelectTrigger class="w-28 h-8 text-xs border-border/60">
-                <SelectValue :placeholder="t('ui.status6320b4a')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  {{ t('ui.allStatuses') }}
-                </SelectItem>
-                <SelectItem value="queued">
-                  {{ t('ui.queuedd6f766f') }}
-                </SelectItem>
-                <SelectItem value="running">
-                  {{ t('ui.running1f0eb99') }}
-                </SelectItem>
-                <SelectItem value="retrying">
-                  {{ t('ui.retrying') }}
-                </SelectItem>
-                <SelectItem value="succeeded">
-                  {{ t('ui.success') }}
-                </SelectItem>
-                <SelectItem value="failed">
-                  {{ t('ui.failed28384d7') }}
-                </SelectItem>
-                <SelectItem value="cancelled">
-                  {{ t('ui.canceled') }}
-                </SelectItem>
-                <SelectItem value="skipped">
-                  {{ t('ui.skipped71e95b2') }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <!-- 模型筛选 -->
-            <Input
-              v-model="filterModel"
-              type="text"
-              :placeholder="t('ui.taskKey')"
-              class="w-32 h-8 text-xs"
-            />
-            <!-- 刷新按钮 -->
-            <Button
-              variant="ghost"
-              size="icon"
-              class="h-8 w-8"
-              :disabled="loading"
-              @click="fetchTasks"
-            >
-              <RefreshCw
-                class="w-3.5 h-3.5"
-                :class="{ 'animate-spin': loading }"
+        </Card>
+        <Card
+          variant="default"
+          class="p-4"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+              <Loader2
+                class="w-5 h-5 text-blue-500"
+                :class="{ 'animate-spin': runningCount > 0 }"
               />
-            </Button>
+            </div>
+            <div>
+              <p class="text-2xl font-bold">
+                {{ runningCount || '-' }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ t('ui.processing694b71b') }}
+              </p>
+            </div>
+          </div>
+        </Card>
+        <Card
+          variant="default"
+          class="p-4"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center">
+              <CheckCircle class="w-5 h-5 text-green-500" />
+            </div>
+            <div>
+              <p class="text-2xl font-bold">
+                {{ stats?.by_status?.succeeded ?? '-' }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ t('site.home.status.completed') }}
+              </p>
+            </div>
+          </div>
+        </Card>
+        <Card
+          variant="default"
+          class="p-4"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
+              <Calendar class="w-5 h-5 text-amber-500" />
+            </div>
+            <div>
+              <p class="text-2xl font-bold">
+                {{ stats?.registered_tasks ?? '-' }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ t('ui.registered') }}
+              </p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <!-- 任务表格 -->
+      <Card
+        variant="default"
+        class="overflow-hidden"
+      >
+        <!-- 标题和筛选器 -->
+        <div class="px-4 sm:px-6 py-3.5 border-b border-border/60">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h3 class="text-base font-semibold">
+              {{ t('nav.asyncTasks') }}
+            </h3>
+            <div class="flex items-center gap-2">
+              <!-- 状态筛选 -->
+              <Select
+                v-model="filterStatus"
+              >
+                <SelectTrigger class="w-28 h-8 text-xs border-border/60">
+                  <SelectValue :placeholder="t('ui.status6320b4a')" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {{ t('ui.allStatuses') }}
+                  </SelectItem>
+                  <SelectItem value="queued">
+                    {{ t('ui.queuedd6f766f') }}
+                  </SelectItem>
+                  <SelectItem value="running">
+                    {{ t('ui.running1f0eb99') }}
+                  </SelectItem>
+                  <SelectItem value="retrying">
+                    {{ t('ui.retrying') }}
+                  </SelectItem>
+                  <SelectItem value="succeeded">
+                    {{ t('ui.success') }}
+                  </SelectItem>
+                  <SelectItem value="failed">
+                    {{ t('ui.failed28384d7') }}
+                  </SelectItem>
+                  <SelectItem value="cancelled">
+                    {{ t('ui.canceled') }}
+                  </SelectItem>
+                  <SelectItem value="skipped">
+                    {{ t('ui.skipped71e95b2') }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <!-- 模型筛选 -->
+              <Input
+                v-model="filterModel"
+                type="text"
+                :placeholder="t('ui.taskKey')"
+                class="w-32 h-8 text-xs"
+              />
+              <!-- 刷新按钮 -->
+              <Button
+                variant="ghost"
+                size="icon"
+                class="h-8 w-8"
+                :disabled="loading"
+                @click="refreshOverview"
+              >
+                <RefreshCw
+                  class="w-3.5 h-3.5"
+                  :class="{ 'animate-spin': loading }"
+                />
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 加载状态 -->
-      <div
-        v-if="loading && !tasks.length"
-        class="p-8 text-center"
-      >
-        <Loader2 class="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
-        <p class="mt-2 text-sm text-muted-foreground">
-          {{ t('common.loading') }}
-        </p>
-      </div>
+        <!-- 加载状态 -->
+        <div
+          v-if="loading && !tasks.length"
+          class="p-8 text-center"
+        >
+          <Loader2 class="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
+          <p class="mt-2 text-sm text-muted-foreground">
+            {{ t('common.loading') }}
+          </p>
+        </div>
 
-      <!-- 空状态 -->
-      <div
-        v-else-if="!tasks.length"
-        class="p-8 text-center"
-      >
-        <Zap class="w-12 h-12 mx-auto text-muted-foreground/50" />
-        <p class="mt-2 text-sm text-muted-foreground">
-          {{ t('ui.noAsynchronousTasks') }}
-        </p>
-      </div>
+        <!-- 空状态 -->
+        <div
+          v-else-if="!tasks.length"
+          class="p-8 text-center"
+        >
+          <Zap class="w-12 h-12 mx-auto text-muted-foreground/50" />
+          <p class="mt-2 text-sm text-muted-foreground">
+            {{ t('ui.noAsynchronousTasks') }}
+          </p>
+        </div>
 
-      <!-- 桌面端表格 -->
-      <Table
-        v-else
-        class="hidden md:table"
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead class="w-[25%]">
-              {{ t('ui.task') }}
-            </TableHead>
-            <TableHead class="w-[15%]">
-              {{ isAdmin ? t('ui.userProvider') : 'Provider' }}
-            </TableHead>
-            <TableHead class="w-[12%]">
-              {{ t('ui.status6320b4a') }}
-            </TableHead>
-            <TableHead class="w-[10%]">
-              {{ t('ui.parameters') }}
-            </TableHead>
-            <TableHead class="w-[15%]">
-              {{ t('ui.time') }}
-            </TableHead>
-            <TableHead class="w-[8%] text-center">
-              {{ t('ui.actionsed31fbb') }}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow
-            v-for="task in tasks"
-            :key="task.id"
-            class="cursor-pointer hover:bg-muted/50"
-            @click="openTaskDetail(task)"
-          >
-            <!-- 任务信息 -->
-            <TableCell>
-              <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                  <Video
-                    v-if="isVideoTask(task)"
-                    class="w-4 h-4 text-muted-foreground shrink-0"
-                  />
-                  <span class="font-medium text-sm truncate">{{ displayTaskName(task) }}</span>
-                </div>
-                <p
-                  class="text-xs text-muted-foreground truncate max-w-[280px]"
-                  :title="displayTaskDescription(task)"
-                >
-                  {{ displayTaskDescription(task) }}
-                </p>
-              </div>
-            </TableCell>
-            <!-- 用户/Provider -->
-            <TableCell>
-              <div class="space-y-0.5 text-sm">
-                <div
-                  v-if="isAdmin"
-                  class="flex items-center gap-1.5"
-                >
-                  <User class="w-3 h-3 text-muted-foreground" />
-                  <span class="truncate max-w-[100px]">{{ task.username }}</span>
-                </div>
-                <div class="flex items-center gap-1.5 text-muted-foreground">
-                  <Server class="w-3 h-3" />
-                  <span class="truncate max-w-[100px]">{{ displayTaskSource(task) }}</span>
-                </div>
-              </div>
-            </TableCell>
-            <!-- 状态 -->
-            <TableCell>
-              <div class="flex flex-col items-start gap-1">
-                <Badge
-                  :variant="getStatusVariant(task.status)"
-                  class="text-xs"
-                >
-                  {{ getStatusLabel(task.status) }}
-                </Badge>
-                <div
-                  v-if="task.progress_percent > 0 && isRunningStatus(task.status)"
-                  class="w-full"
-                >
+        <!-- 桌面端表格 -->
+        <Table
+          v-else
+          class="hidden md:table"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead class="w-[25%]">
+                {{ t('ui.task') }}
+              </TableHead>
+              <TableHead class="w-[15%]">
+                {{ isAdmin ? t('ui.userProvider') : 'Provider' }}
+              </TableHead>
+              <TableHead class="w-[12%]">
+                {{ t('ui.status6320b4a') }}
+              </TableHead>
+              <TableHead class="w-[10%]">
+                {{ t('ui.parameters') }}
+              </TableHead>
+              <TableHead class="w-[15%]">
+                {{ t('ui.time') }}
+              </TableHead>
+              <TableHead
+                v-if="authStore.canOperateAdmin"
+                class="w-[8%] text-center"
+              >
+                {{ t('ui.actionsed31fbb') }}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow
+              v-for="task in tasks"
+              :key="task.id"
+              :class="{ 'cursor-pointer hover:bg-muted/50': authStore.canOperateAdmin }"
+              @click="openTaskDetail(task)"
+            >
+              <!-- 任务信息 -->
+              <TableCell>
+                <div class="space-y-1">
                   <div class="flex items-center gap-2">
-                    <div class="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                      <div
-                        class="h-full bg-primary transition-all"
-                        :style="{ width: `${task.progress_percent}%` }"
-                      />
-                    </div>
-                    <span class="text-xs text-muted-foreground">{{ task.progress_percent }}%</span>
+                    <Video
+                      v-if="isVideoTask(task)"
+                      class="w-4 h-4 text-muted-foreground shrink-0"
+                    />
+                    <span class="font-medium text-sm truncate">{{ displayTaskName(task) }}</span>
+                  </div>
+                  <p
+                    class="text-xs text-muted-foreground truncate max-w-[280px]"
+                    :title="displayTaskDescription(task)"
+                  >
+                    {{ displayTaskDescription(task) }}
+                  </p>
+                </div>
+              </TableCell>
+              <!-- 用户/Provider -->
+              <TableCell>
+                <div class="space-y-0.5 text-sm">
+                  <div
+                    v-if="isAdmin"
+                    class="flex items-center gap-1.5"
+                  >
+                    <User class="w-3 h-3 text-muted-foreground" />
+                    <span class="truncate max-w-[100px]">{{ task.username }}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <Server class="w-3 h-3" />
+                    <span class="truncate max-w-[100px]">{{ displayTaskSource(task) }}</span>
                   </div>
                 </div>
-              </div>
-            </TableCell>
-            <!-- 参数 -->
-            <TableCell>
-              <div class="text-xs space-y-0.5 text-muted-foreground">
-                <div
-                  v-if="task.duration_seconds || task.attempt"
-                  class="flex items-center gap-1"
-                >
-                  <Timer class="w-3 h-3" />
-                  <span>{{ task.duration_seconds ? `${task.duration_seconds}s` : `${task.attempt}/${task.max_attempts ?? 1}` }}</span>
+              </TableCell>
+              <!-- 状态 -->
+              <TableCell>
+                <div class="flex flex-col items-start gap-1">
+                  <Badge
+                    :variant="getStatusVariant(task.status)"
+                    class="text-xs"
+                  >
+                    {{ getStatusLabel(task.status) }}
+                  </Badge>
+                  <div
+                    v-if="task.progress_percent > 0 && isRunningStatus(task.status)"
+                    class="w-full"
+                  >
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          class="h-full bg-primary transition-all"
+                          :style="{ width: `${task.progress_percent}%` }"
+                        />
+                      </div>
+                      <span class="text-xs text-muted-foreground">{{ task.progress_percent }}%</span>
+                    </div>
+                  </div>
                 </div>
-                <div v-if="task.resolution">
-                  {{ task.resolution }}
+              </TableCell>
+              <!-- 参数 -->
+              <TableCell>
+                <div class="text-xs space-y-0.5 text-muted-foreground">
+                  <div
+                    v-if="task.duration_seconds || task.attempt"
+                    class="flex items-center gap-1"
+                  >
+                    <Timer class="w-3 h-3" />
+                    <span>{{ task.duration_seconds ? `${task.duration_seconds}s` : `${task.attempt}/${task.max_attempts ?? 1}` }}</span>
+                  </div>
+                  <div v-if="task.resolution">
+                    {{ task.resolution }}
+                  </div>
+                  <div v-if="task.aspect_ratio">
+                    {{ task.aspect_ratio }}
+                  </div>
                 </div>
-                <div v-if="task.aspect_ratio">
-                  {{ task.aspect_ratio }}
+              </TableCell>
+              <!-- 时间 -->
+              <TableCell>
+                <div class="text-xs space-y-0.5">
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <Clock class="w-3 h-3" />
+                    <span>{{ formatDateTimeCompact(task.created_at) }}</span>
+                  </div>
+                  <div
+                    v-if="finishTime(task)"
+                    class="flex items-center gap-1.5 text-green-600 dark:text-green-400"
+                  >
+                    <CheckCircle class="w-3 h-3" />
+                    <span>{{ formatDateTimeCompact(finishTime(task)) }}</span>
+                  </div>
                 </div>
-              </div>
-            </TableCell>
-            <!-- 时间 -->
-            <TableCell>
-              <div class="text-xs space-y-0.5">
-                <div class="flex items-center gap-1.5 text-muted-foreground">
-                  <Clock class="w-3 h-3" />
-                  <span>{{ formatDateTimeCompact(task.created_at) }}</span>
+              </TableCell>
+              <!-- 操作 -->
+              <TableCell
+                v-if="authStore.canOperateAdmin"
+                class="text-center"
+              >
+                <div class="flex items-center justify-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="h-7 w-7"
+                    :title="t('ui.taskDetails')"
+                    @click.stop="openTaskDetail(task)"
+                  >
+                    <Eye class="w-4 h-4" />
+                  </Button>
+                  <Button
+                    v-if="isVideoTask(task)"
+                    variant="ghost"
+                    size="icon"
+                    class="h-7 w-7"
+                    :title="t('nav.usageRecords')"
+                    @click.stop="openUsageRecord(task)"
+                  >
+                    <ExternalLink class="w-4 h-4" />
+                  </Button>
                 </div>
-                <div
-                  v-if="finishTime(task)"
-                  class="flex items-center gap-1.5 text-green-600 dark:text-green-400"
-                >
-                  <CheckCircle class="w-3 h-3" />
-                  <span>{{ formatDateTimeCompact(finishTime(task)) }}</span>
-                </div>
-              </div>
-            </TableCell>
-            <!-- 操作 -->
-            <TableCell class="text-center">
-              <div class="flex items-center justify-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7"
-                  :title="t('ui.taskDetails')"
-                  @click.stop="openTaskDetail(task)"
-                >
-                  <Eye class="w-4 h-4" />
-                </Button>
-                <Button
-                  v-if="isVideoTask(task)"
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7"
-                  :title="t('nav.usageRecords')"
-                  @click.stop="openUsageRecord(task)"
-                >
-                  <ExternalLink class="w-4 h-4" />
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
 
-      <!-- 移动端卡片列表 -->
-      <div
-        v-if="tasks.length"
-        class="md:hidden divide-y divide-border/60"
-      >
+        <!-- 移动端卡片列表 -->
         <div
-          v-for="task in tasks"
-          :key="`m-${task.id}`"
-          class="p-4 space-y-3 hover:bg-muted/30 cursor-pointer active:bg-muted/50 transition-colors"
-          @click="openTaskDetail(task)"
+          v-if="tasks.length"
+          class="md:hidden divide-y divide-border/60"
         >
-          <!-- 顶部：模型和状态 -->
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <Video
-                v-if="isVideoTask(task)"
-                class="w-4 h-4 text-muted-foreground shrink-0"
-              />
-              <span class="font-medium text-sm truncate">{{ displayTaskName(task) }}</span>
-            </div>
-            <Badge
-              :variant="getStatusVariant(task.status)"
-              class="text-xs shrink-0"
-            >
-              {{ getStatusLabel(task.status) }}
-            </Badge>
-          </div>
-
-          <!-- 进度条（如果有） -->
           <div
-            v-if="task.progress_percent > 0 && isRunningStatus(task.status)"
-            class="space-y-1"
+            v-for="task in tasks"
+            :key="`m-${task.id}`"
+            class="p-4 space-y-3 transition-colors"
+            :class="{ 'hover:bg-muted/30 cursor-pointer active:bg-muted/50': authStore.canOperateAdmin }"
+            @click="openTaskDetail(task)"
           >
-            <div class="h-1.5 bg-muted rounded-full overflow-hidden">
-              <div
-                class="h-full bg-primary transition-all"
-                :style="{ width: `${task.progress_percent}%` }"
-              />
+            <!-- 顶部：模型和状态 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <Video
+                  v-if="isVideoTask(task)"
+                  class="w-4 h-4 text-muted-foreground shrink-0"
+                />
+                <span class="font-medium text-sm truncate">{{ displayTaskName(task) }}</span>
+              </div>
+              <Badge
+                :variant="getStatusVariant(task.status)"
+                class="text-xs shrink-0"
+              >
+                {{ getStatusLabel(task.status) }}
+              </Badge>
             </div>
-            <p class="text-xs text-muted-foreground text-right">
-              {{ task.progress_percent }}%
+
+            <!-- 进度条（如果有） -->
+            <div
+              v-if="task.progress_percent > 0 && isRunningStatus(task.status)"
+              class="space-y-1"
+            >
+              <div class="h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  class="h-full bg-primary transition-all"
+                  :style="{ width: `${task.progress_percent}%` }"
+                />
+              </div>
+              <p class="text-xs text-muted-foreground text-right">
+                {{ task.progress_percent }}%
+              </p>
+            </div>
+
+            <!-- Prompt -->
+            <p class="text-sm text-muted-foreground line-clamp-2">
+              {{ displayTaskDescription(task) }}
             </p>
-          </div>
 
-          <!-- Prompt -->
-          <p class="text-sm text-muted-foreground line-clamp-2">
-            {{ displayTaskDescription(task) }}
-          </p>
+            <!-- 信息网格 -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div
+                v-if="isAdmin"
+                class="flex items-center gap-1.5 text-muted-foreground"
+              >
+                <User class="w-3 h-3" />
+                <span class="truncate">{{ task.username }}</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-muted-foreground">
+                <Server class="w-3 h-3" />
+                <span class="truncate">{{ displayTaskSource(task) }}</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-muted-foreground">
+                <Clock class="w-3 h-3" />
+                <span>{{ formatDateTimeCompact(task.created_at) }}</span>
+              </div>
+              <div
+                v-if="task.duration_seconds || task.attempt"
+                class="flex items-center gap-1.5 text-muted-foreground"
+              >
+                <Timer class="w-3 h-3" />
+                <span>{{ task.duration_seconds ? `${task.duration_seconds}s` : `${task.attempt}/${task.max_attempts ?? 1}` }}</span>
+              </div>
+            </div>
 
-          <!-- 信息网格 -->
-          <div class="grid grid-cols-2 gap-2 text-xs">
+            <!-- 操作按钮 -->
             <div
-              v-if="isAdmin"
-              class="flex items-center gap-1.5 text-muted-foreground"
+              v-if="authStore.canOperateAdmin"
+              class="flex justify-end gap-2"
             >
-              <User class="w-3 h-3" />
-              <span class="truncate">{{ task.username }}</span>
+              <Button
+                v-if="isVideoTask(task)"
+                variant="outline"
+                size="sm"
+                class="h-7 text-xs"
+                @click.stop="openUsageRecord(task)"
+              >
+                <ExternalLink class="w-3.5 h-3.5 mr-1" /> {{ t('nav.usageRecords') }}
+              </Button>
+              <Button
+                v-if="!task.cancel_requested && canCancel(task.status)"
+                :disabled="cancelling.has(task.id)"
+                variant="outline"
+                size="sm"
+                class="h-7 text-xs text-red-500 border-red-200 hover:bg-red-50"
+                @click.stop="cancelTask(task)"
+              >
+                <XCircle class="w-3.5 h-3.5 mr-1" /> {{ t('common.cancel') }}
+              </Button>
             </div>
-            <div class="flex items-center gap-1.5 text-muted-foreground">
-              <Server class="w-3 h-3" />
-              <span class="truncate">{{ displayTaskSource(task) }}</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-muted-foreground">
-              <Clock class="w-3 h-3" />
-              <span>{{ formatDateTimeCompact(task.created_at) }}</span>
-            </div>
-            <div
-              v-if="task.duration_seconds || task.attempt"
-              class="flex items-center gap-1.5 text-muted-foreground"
-            >
-              <Timer class="w-3 h-3" />
-              <span>{{ task.duration_seconds ? `${task.duration_seconds}s` : `${task.attempt}/${task.max_attempts ?? 1}` }}</span>
-            </div>
-          </div>
-
-          <!-- 操作按钮 -->
-          <div class="flex justify-end gap-2">
-            <Button
-              v-if="isVideoTask(task)"
-              variant="outline"
-              size="sm"
-              class="h-7 text-xs"
-              @click.stop="openUsageRecord(task)"
-            >
-              <ExternalLink class="w-3.5 h-3.5 mr-1" /> {{ t('nav.usageRecords') }}
-            </Button>
-            <Button
-              v-if="authStore.canOperateAdmin && !task.cancel_requested && canCancel(task.status)"
-              :disabled="cancelling.has(task.id)"
-              variant="outline"
-              size="sm"
-              class="h-7 text-xs text-red-500 border-red-200 hover:bg-red-50"
-              @click.stop="cancelTask(task)"
-            >
-              <XCircle class="w-3.5 h-3.5 mr-1" /> {{ t('common.cancel') }}
-            </Button>
           </div>
         </div>
-      </div>
 
-      <!-- 分页 -->
-      <Pagination
-        v-if="total > 0"
-        :current="currentPage"
-        :total="total"
-        :page-size="pageSize"
-        cache-key="async-tasks-page-size"
-        @update:current="goToPage"
-        @update:page-size="handlePageSizeChange"
-      />
-    </Card>
-
+        <!-- 分页 -->
+        <Pagination
+          v-if="total > 0"
+          :current="currentPage"
+          :total="total"
+          :page-size="pageSize"
+          cache-key="async-tasks-page-size"
+          @update:current="goToPage"
+          @update:page-size="handlePageSizeChange"
+        />
+      </Card>
     </template>
 
     <!-- 任务详情抽屉 -->
@@ -808,6 +817,12 @@
             </div>
           </div>
 
+          <TaskEvents
+            v-if="authStore.canOperateAdmin"
+            :key="selectedTask.id"
+            :task-id="selectedTask.id"
+          />
+
           <!-- 响应数据 -->
           <div
             v-if="selectedTask.request_metadata?.poll_raw_response"
@@ -851,6 +866,7 @@
 
     <!-- 使用记录详情抽屉 -->
     <RequestDetailDrawer
+      :can-replay="authStore.isAdmin"
       :is-open="usageDetailOpen"
       :request-id="usageRequestId"
       @close="usageDetailOpen = false"
@@ -859,8 +875,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, inject, type Component } from 'vue'
-import { asyncTasksApi, type AsyncTaskItem, type AsyncTaskDetail, type AsyncTaskStatsResponse, type AsyncTaskStatus } from '@/api/asyncTasks'
+import { ref, computed, inject, type Component } from 'vue'
+import { asyncTasksApi, type AsyncTaskItem, type AsyncTaskDetail } from '@/api/asyncTasks'
 import { useToast } from '@/composables/useToast'
 import { useClipboard } from '@/composables/useClipboard'
 import { useI18n } from '@/i18n'
@@ -902,7 +918,9 @@ import {
   Copy,
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
-import { log } from '@/utils/logger'
+import { isRunningStatus, useTaskOverview } from '../composables/useTaskOverview'
+import TaskEvents from '../components/TaskEvents.vue'
+import { useTaskDetail } from '../composables/useTaskDetail'
 import { formatDateTimeCompact, formatDateTimeFull } from '@/utils/format'
 
 const TasksView = inject<Component | null>('aether:tasks', null)
@@ -912,27 +930,15 @@ const { toast } = useToast()
 const { t, locale } = useI18n()
 const { copyToClipboard } = useClipboard()
 
-// 状态
-const loading = ref(false)
-const tasks = ref<AsyncTaskItem[]>([])
-const stats = ref<AsyncTaskStatsResponse | null>(null)
-const total = ref(0)
-const currentPage = ref(1)
-const pageSize = ref(20)
-const filterStatus = ref('all')
-const filterModel = ref('')
-const showDetail = ref(false)
-const selectedTask = ref<AsyncTaskDetail | null>(null)
-const detailAutoRefresh = ref(false)
-let detailRefreshInterval: ReturnType<typeof setInterval> | null = null
-const authenticatedVideoUrls = ref<Record<string, string>>({})
-let authenticatedVideoLoadGeneration = 0
-const isPageVisible = ref(typeof document === 'undefined' ? true : !document.hidden)
-let overviewRefreshInFlight = false
-
-// 使用记录详情抽屉状态
-const usageDetailOpen = ref(false)
-const usageRequestId = ref<string | null>(null)
+const {
+  loading, tasks, stats, total, currentPage, pageSize, filterStatus, filterModel,
+  listFailed, statsFailed, goToPage, handlePageSizeChange, applyFilter, refreshOverview,
+} = useTaskOverview()
+const {
+  selectedTask, showDetail, detailAutoRefresh, openTaskDetail, closeDetail,
+  toggleDetailAutoRefresh, getVideoUrl, usageDetailOpen, usageRequestId, openUsageRecord,
+} = useTaskDetail(() => authStore.canOperateAdmin)
+const cancelling = ref(new Set<string>())
 const runningCount = computed(() => {
   return stats.value?.running_count
     ?? stats.value?.processing_count
@@ -968,179 +974,8 @@ function finishTime(task: AsyncTaskItem | AsyncTaskDetail): string | null {
   return task.finished_at || task.completed_at || null
 }
 
-function isRunningStatus(status: string): boolean {
-  return ['running', 'retrying', 'processing', 'submitted', 'pending', 'queued'].includes(status)
-}
-
 function isSucceededStatus(status: string): boolean {
   return status === 'succeeded' || status === 'completed'
-}
-
-// 获取任务列表
-const cancelling = ref(new Set<string>())
-const listFailed = ref(false)
-const statsFailed = ref(false)
-const lastResult = ref('')
-let listRevision = 0
-function applyFilter(status: string, query: string) {
-  filterStatus.value = status
-  filterModel.value = query
-}
-
-async function fetchTasks() {
-  clearTimeout(filterTimeout)
-  const revision = ++listRevision
-  const scope = JSON.stringify([filterStatus.value, filterModel.value.trim(), currentPage.value, pageSize.value])
-  if (TasksView && scope !== lastResult.value) {
-    tasks.value = []
-    total.value = 0
-  }
-  loading.value = true
-  listFailed.value = false
-  try {
-    const response = await asyncTasksApi.list({
-      status: filterStatus.value !== 'all' ? filterStatus.value as AsyncTaskStatus : undefined,
-      task_key: filterModel.value.trim() || undefined,
-      page: currentPage.value,
-      page_size: pageSize.value,
-    })
-    if (revision !== listRevision) return
-    lastResult.value = scope
-    tasks.value = response.items
-    total.value = response.total
-  } catch (error: unknown) {
-    if (revision !== listRevision) return
-    listFailed.value = true
-    toast({
-      get title() { return t('ui.failedToLoadTaskList') },
-      description: error instanceof Error ? error.message : String(error),
-      variant: 'destructive',
-    })
-  } finally {
-    if (revision === listRevision) loading.value = false
-  }
-}
-
-// 获取统计数据
-async function fetchStats() {
-  try {
-    stats.value = await asyncTasksApi.getStats()
-    statsFailed.value = false
-  } catch (error) {
-    statsFailed.value = true
-    log.error('Failed to fetch stats', error)
-  }
-}
-
-async function refreshOverview() {
-  if (overviewRefreshInFlight) return
-  overviewRefreshInFlight = true
-  try {
-    await Promise.all([fetchTasks(), fetchStats()])
-  } finally {
-    overviewRefreshInFlight = false
-  }
-}
-
-// 打开任务详情
-async function openTaskDetail(task: AsyncTaskItem) {
-  try {
-    const detail = await asyncTasksApi.getDetail(task.id)
-    selectedTask.value = detail
-    showDetail.value = true
-    await loadAuthenticatedVideo(detail)
-  } catch (error: unknown) {
-    toast({
-      get title() { return t('ui.failedToLoadTaskDetails') },
-      description: error instanceof Error ? error.message : String(error),
-      variant: 'destructive',
-    })
-  }
-}
-
-// 刷新任务详情
-async function refreshTaskDetail() {
-  if (!selectedTask.value) return
-  try {
-    const detail = await asyncTasksApi.getDetail(selectedTask.value.id)
-    selectedTask.value = detail
-    await loadAuthenticatedVideo(detail)
-  } catch (error: unknown) {
-    toast({
-      get title() { return t('ui.refreshFailed') },
-      description: error instanceof Error ? error.message : String(error),
-      variant: 'destructive',
-    })
-  }
-}
-
-// 切换详情自动刷新
-function toggleDetailAutoRefresh() {
-  detailAutoRefresh.value = !detailAutoRefresh.value
-  if (detailAutoRefresh.value) {
-    startDetailAutoRefresh()
-  } else {
-    stopDetailAutoRefresh()
-  }
-}
-
-// 开始详情自动刷新
-function startDetailAutoRefresh() {
-  if (!isPageVisible.value) return
-  if (detailRefreshInterval) return
-  // 立即刷新一次
-  refreshTaskDetail()
-  detailRefreshInterval = setInterval(() => {
-    if (isPageVisible.value && selectedTask.value && showDetail.value) {
-      refreshTaskDetail()
-    }
-  }, 5000)
-}
-
-function pauseDetailAutoRefresh() {
-  if (detailRefreshInterval) {
-    clearInterval(detailRefreshInterval)
-    detailRefreshInterval = null
-  }
-}
-
-// 停止详情自动刷新
-function stopDetailAutoRefresh() {
-  pauseDetailAutoRefresh()
-  detailAutoRefresh.value = false
-}
-
-// 关闭详情抽屉
-function closeDetail() {
-  stopDetailAutoRefresh()
-  clearAuthenticatedVideoUrls()
-  showDetail.value = false
-  selectedTask.value = null
-}
-
-// 打开使用记录详情抽屉
-async function openUsageRecord(task: AsyncTaskItem) {
-  try {
-    // 获取任务详情以获得 request_id
-    const detail = await asyncTasksApi.getDetail(task.id)
-    const requestId = detail.request_metadata?.request_id
-    if (requestId) {
-      usageRequestId.value = requestId
-      usageDetailOpen.value = true
-    } else {
-      toast({
-        get title() { return t('ui.unableToOpenUsageRecord') },
-        get description() { return t('ui.thisTaskHasNoLinkedRequestId') },
-        variant: 'destructive',
-      })
-    }
-  } catch (error: unknown) {
-    toast({
-      get title() { return t('ui.failedToLoadTaskInformation') },
-      description: error instanceof Error ? error.message : String(error),
-      variant: 'destructive',
-    })
-  }
 }
 
 // 取消任务
@@ -1236,56 +1071,6 @@ function formatFileSize(bytes: number | null): string {
   return `${size.toFixed(unitIndex > 0 ? 2 : 0)} ${units[unitIndex]}`
 }
 
-function authenticatedVideoKey(taskId: string, originalUrl: string): string {
-  return `${taskId}\n${originalUrl}`
-}
-
-function requiresAuthenticatedVideoProxy(originalUrl: string): boolean {
-  try {
-    return new URL(originalUrl).hostname === 'generativelanguage.googleapis.com'
-  } catch {
-    return false
-  }
-}
-
-function clearAuthenticatedVideoUrls() {
-  authenticatedVideoLoadGeneration += 1
-  for (const objectUrl of Object.values(authenticatedVideoUrls.value)) {
-    URL.revokeObjectURL(objectUrl)
-  }
-  authenticatedVideoUrls.value = {}
-}
-
-async function loadAuthenticatedVideo(task: AsyncTaskDetail) {
-  const candidates = [task.video_url, ...(task.video_urls || [])]
-    .filter((value): value is string => Boolean(value && requiresAuthenticatedVideoProxy(value)))
-  if (candidates.length === 0) return
-
-  const generation = ++authenticatedVideoLoadGeneration
-  try {
-    const blob = await asyncTasksApi.getVideoBlob(task.id)
-    if (generation !== authenticatedVideoLoadGeneration || selectedTask.value?.id !== task.id) {
-      return
-    }
-    const objectUrl = URL.createObjectURL(blob)
-    const next = { ...authenticatedVideoUrls.value }
-    for (const originalUrl of candidates) {
-      next[authenticatedVideoKey(task.id, originalUrl)] = objectUrl
-    }
-    authenticatedVideoUrls.value = next
-  } catch (error) {
-    log.error('Failed to load authenticated video preview', error)
-  }
-}
-
-// 获取视频 URL（需要认证的 Google URL 使用 Bearer 请求后的临时 Blob URL）
-function getVideoUrl(taskId: string, originalUrl: string): string {
-  if (requiresAuthenticatedVideoProxy(originalUrl)) {
-    return authenticatedVideoUrls.value[authenticatedVideoKey(taskId, originalUrl)] || ''
-  }
-  return originalUrl
-}
-
 // 计算时间差
 function calcDuration(startStr: string, endStr: string): string {
   const start = new Date(startStr).getTime()
@@ -1308,104 +1093,6 @@ function formatJson(obj: unknown): string {
   }
 }
 
-// 分页
-function goToPage(page: number) {
-  currentPage.value = page
-  fetchTasks()
-}
-
-function handlePageSizeChange(size: number) {
-  pageSize.value = size
-  currentPage.value = 1
-  fetchTasks()
-}
-
-// 监听筛选条件变化
-let filterTimeout: number
-watch([filterStatus, filterModel], ([status, key], [previousStatus]) => {
-  clearTimeout(filterTimeout)
-  currentPage.value = 1
-  if (status !== previousStatus || !key) {
-    void fetchTasks()
-    return
-  }
-  // Prevent an old result appearing under the newly typed task key.
-  if (TasksView) {
-    listRevision++
-    loading.value = true
-    tasks.value = []
-    total.value = 0
-    lastResult.value = ''
-    listFailed.value = false
-  }
-  filterTimeout = window.setTimeout(() => { void fetchTasks() }, 400)
-})
-
-// 检查是否有进行中的任务
-const hasProcessingTasks = computed(() => {
-  return tasks.value.some(t =>
-    ['pending', 'submitted', 'queued', 'processing', 'running', 'retrying'].includes(t.status)
-  )
-})
-
-// 自动刷新逻辑
-let autoRefreshInterval: ReturnType<typeof setInterval> | null = null
-const AUTO_REFRESH_INTERVAL = 5000 // 5秒
-
-function startAutoRefresh() {
-  if (!isPageVisible.value) return
-  if (autoRefreshInterval) return
-  autoRefreshInterval = setInterval(() => {
-    if (isPageVisible.value && hasProcessingTasks.value && !loading.value) {
-      refreshOverview()
-    }
-  }, AUTO_REFRESH_INTERVAL)
-}
-
-function stopAutoRefresh() {
-  if (autoRefreshInterval) {
-    clearInterval(autoRefreshInterval)
-    autoRefreshInterval = null
-  }
-}
-
-// 监听是否有进行中的任务，动态启停自动刷新
-watch(hasProcessingTasks, (has) => {
-  if (has && isPageVisible.value) {
-    startAutoRefresh()
-  } else {
-    stopAutoRefresh()
-  }
-}, { immediate: true })
-
-function handleVisibilityChange() {
-  isPageVisible.value = !document.hidden
-  if (!isPageVisible.value) {
-    stopAutoRefresh()
-    pauseDetailAutoRefresh()
-    return
-  }
-  if (hasProcessingTasks.value) {
-    startAutoRefresh()
-  }
-  if (detailAutoRefresh.value && selectedTask.value && showDetail.value) {
-    startDetailAutoRefresh()
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', handleVisibilityChange)
-  refreshOverview()
-})
-
-onUnmounted(() => {
-  listRevision++
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-  stopAutoRefresh()
-  stopDetailAutoRefresh()
-  clearAuthenticatedVideoUrls()
-  clearTimeout(filterTimeout)
-})
 </script>
 
 <style scoped>

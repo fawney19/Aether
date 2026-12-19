@@ -17,7 +17,7 @@ APP_PORT=8084 npm run dev:react
 
 - [管理控制台](http://127.0.0.1:5187/admin/dashboard) 和 [个人控制台](http://127.0.0.1:5187/dashboard) 使用现有账号登录。旧样板的 `/#/admin/dashboard` 链接会自动转换。
 - 开发代理优先读取进程的 `APP_PORT`，其次读取仓库根目录的环境配置，默认使用本机 8084。客户端沿用原项目的 `VITE_API_URL` 和 `VITE_DEMO_MODE`。本地联调请确认 API 地址和演示模式设置。**连接真实网关后，保存、删除等操作会直接修改该网关的数据。**
-- 模块是否可见取决于账号权限和服务端配置。普通用户旧的 `/dashboard/async-tasks` 入口会打开 `/dashboard/usage`，异步任务管理接口需要管理员权限。插件中心与 VS Codex 远程功能还依赖网关配置的配套服务。
+- 模块是否可见取决于账号权限和服务端配置。个人账号在 `/dashboard/async-tasks` 查看自己的视频任务，管理端的系统任务和操作仍由管理接口授权。插件中心与 VS Codex 远程功能还依赖网关配置的配套服务。
 
 ## 核对业务数据
 
@@ -70,6 +70,7 @@ APP_PORT=8084 npm run dev:react
 | `npm run build:react` | 生成 `frontend/react/dist/` |
 | `npm --prefix react run preview` | 在本机 4187 预览新版构建产物 |
 | `npm run type-check` | 检查原前端类型 |
+| `npm run check:api-compatibility` | 与本地 `origin/main` 比对 API 方法和路径。完整的[网关路由和隔离数据库验收](../../docs/api/console-session.md#验证入口)从仓库根目录运行 |
 | `npm run test:run -- --maxWorkers=4 src/` | 回归原前端功能和共享组件 |
 | `npm run dev` / `npm run build` | 启动原版开发服务或生成 `frontend/dist/` |
 

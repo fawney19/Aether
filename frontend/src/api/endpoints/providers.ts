@@ -1,3 +1,5 @@
+import { readCatalogPages } from '../catalogPages'
+import type { PaginatedResponse } from '../pagination'
 import client from '../client'
 import { buildCacheKey, cache, cachedRequest, dedupedRequest } from '@/utils/cache'
 import type {
@@ -36,7 +38,7 @@ export interface ProviderSummaryQuery {
   model_id?: string
 }
 
-export interface ProviderSummaryPageResponse {
+export interface ProviderSummaryPageResponse extends PaginatedResponse {
   total: number
   page: number
   page_size: number
@@ -44,6 +46,26 @@ export interface ProviderSummaryPageResponse {
 }
 
 type ProviderSummaryResponse = ProviderSummaryPageResponse | ProviderWithEndpointsSummary[]
+
+export type ProviderOption = Pick<ProviderWithEndpointsSummary, 'id' | 'name' | 'is_active'>
+
+/** Pickers have no need for endpoints, health, configuration or key summaries. */
+export function getProviderOptions(
+  options: { routableOnly?: boolean; isCurrent?: () => boolean } = {},
+): Promise<ProviderOption[]> {
+  return readCatalogPages<ProviderOption>(1000, async (skip, limit) => {
+    const params = {
+      view: 'options',
+      page: Math.floor(skip / limit) + 1,
+      page_size: limit,
+      ...(options.routableOnly ? { status: 'active', has_active_endpoint: true } : {}),
+    }
+    const { data } = await client.get<{ items: ProviderOption[]; total: number }>(
+      '/api/admin/providers/summary', { params },
+    )
+    return data
+  }, options.isCurrent)
+}
 
 function normalizeProviderSummary(
   provider: ProviderWithEndpointsSummary,

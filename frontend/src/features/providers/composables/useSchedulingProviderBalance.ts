@@ -12,28 +12,23 @@ const schedulingBalanceKey: InjectionKey<SchedulingBalance> = Symbol('scheduling
 /** Share one balance request/cache across the model configurations in this workspace. */
 export function provideSchedulingProviderBalance(revision?: () => number) {
   const balance = useProviderBalance()
-  const providers = new Map<string, BalanceProvider>()
+  const providers = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  let refreshRequested = false
+  const queued = new Set<string>()
   let loading = false
   let disposed = false
 
   async function flush() {
     timer = undefined
-    if (loading || disposed || !refreshRequested) return
-    refreshRequested = false
+    if (loading || disposed || !queued.size) return
+    const batch = [...queued].map(id => ({ id, ops_configured: true }))
+    queued.clear()
     loading = true
     try {
-      // loadBalances invalidates older retries on each call. Include every registered
-      // provider so a newly mounted model panel cannot strand an older pending balance.
-      await balance.loadBalances([...providers.values()], false)
+      await balance.loadBalances(batch, false)
     } finally {
       loading = false
-      // A provider can lose its ops configuration while its request is in flight.
-      for (const id of Object.keys(balance.balanceCache.value)) {
-        if (!providers.has(id)) delete balance.balanceCache.value[id]
-      }
-      if (!disposed && refreshRequested) schedule()
+      if (!disposed && queued.size) schedule()
     }
   }
 
@@ -45,19 +40,21 @@ export function provideSchedulingProviderBalance(revision?: () => number) {
     if (disposed) return
     if (!provider.ops_configured) {
       if (!providers.delete(provider.id)) return
-      delete balance.balanceCache.value[provider.id]
-    } else {
-      if (providers.has(provider.id)) return
-      providers.set(provider.id, { id: provider.id, ops_configured: true })
+      queued.delete(provider.id)
+      balance.removeBalance(provider.id)
+      return
     }
-    refreshRequested = true
+    if (providers.has(provider.id)) return
+    providers.add(provider.id)
+    queued.add(provider.id)
     schedule()
   }
 
   if (revision) {
     watch(revision, () => {
       if (providers.size === 0) return
-      refreshRequested = true
+      queued.clear()
+      for (const id of providers) queued.add(id)
       schedule()
     })
   }
@@ -65,6 +62,7 @@ export function provideSchedulingProviderBalance(revision?: () => number) {
     disposed = true
     if (timer !== undefined) clearTimeout(timer)
     providers.clear()
+    queued.clear()
   })
   provide(schedulingBalanceKey, { ...balance, register })
 }

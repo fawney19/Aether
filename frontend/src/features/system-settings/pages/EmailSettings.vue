@@ -12,25 +12,32 @@
         :description="t('ui.configureSmtpServiceForVerificationCodeEmails')"
       >
         <template #actions>
-          <div class="flex gap-2">
+          <div
+            v-if="canEdit"
+            class="flex gap-2"
+          >
             <Button
               size="sm"
               variant="outline"
-              :disabled="testSmtpLoading"
+              :disabled="!configReady || smtpSaveLoading || testSmtpLoading || clearPassword"
               @click="handleTestSmtp"
             >
               {{ testSmtpLoading ? t('ui.testing7b6187c') : t('ui.testConnection') }}
             </Button>
             <Button
               size="sm"
-              :disabled="smtpSaveLoading"
+              :disabled="!configReady || smtpSaveLoading || testSmtpLoading"
               @click="saveSmtpConfig"
             >
               {{ smtpSaveLoading ? t('ui.saving') : t('ui.save') }}
             </Button>
           </div>
         </template>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <fieldset
+          :key="auth.user?.id"
+          class="grid grid-cols-1 md:grid-cols-2 gap-6"
+          :disabled="!canEdit || !configReady || smtpSaveLoading"
+        >
           <div>
             <Label
               for="smtp-host"
@@ -73,6 +80,7 @@
             <Input
               id="smtp-user"
               v-model="emailConfig.smtp_user"
+              :disabled="clearPassword"
               type="text"
               placeholder="your-email@example.com"
               class="mt-1"
@@ -95,6 +103,7 @@
               <Input
                 id="smtp-password"
                 v-model="emailConfig.smtp_password"
+                :disabled="clearPassword"
                 masked
                 :placeholder="smtpPasswordIsSet ? t('ui.setLeaveEmptyToKeepUnchanged') : t('ui.enterPassword')"
               />
@@ -102,6 +111,16 @@
             <p class="mt-1 text-xs text-muted-foreground">
               {{ t('ui.emailPasswordOrAppSpecificPassword') }}
             </p>
+            <label
+              v-if="smtpPasswordIsSet && canEdit"
+              class="mt-2 flex items-center gap-2 text-sm"
+            >
+              <input
+                v-model="clearPassword"
+                type="checkbox"
+              >
+              {{ t('ui.smtpClearSavedLogin') }}
+            </label>
           </div>
 
           <div>
@@ -145,6 +164,7 @@
             > {{ t('ui.encryptionMethod') }} </Label>
             <Select
               v-model="smtpEncryption"
+              :disabled="!canEdit || !configReady || smtpSaveLoading"
             >
               <SelectTrigger
                 id="smtp-encryption"
@@ -168,7 +188,7 @@
               {{ t('ui.sslIsRecommendedForGmailAndSimilarServices') }}
             </p>
           </div>
-        </div>
+        </fieldset>
       </CardSection>
 
       <!-- 注册邮箱验证 -->
@@ -178,8 +198,9 @@
       >
         <template #actions>
           <Button
+            v-if="canEdit"
             size="sm"
-            :disabled="emailVerificationSaveLoading"
+            :disabled="!configReady || emailVerificationSaveLoading"
             @click="saveEmailVerificationConfig"
           >
             {{ emailVerificationSaveLoading ? t('ui.saving') : t('ui.save') }}
@@ -208,7 +229,7 @@
               <Switch
                 id="require-email-verification"
                 v-model="requireEmailVerification"
-                :disabled="!smtpConfigured"
+                :disabled="!canEdit || !smtpConfigured"
               />
             </div>
 
@@ -220,12 +241,12 @@
               > {{ t('ui.suffixRestrictionMode') }} </Label>
               <Select
                 v-model="emailConfig.email_suffix_mode"
-                :disabled="!requireEmailVerification"
+                :disabled="!canEdit || !requireEmailVerification"
               >
                 <SelectTrigger
                   id="email-suffix-mode"
                   class="mt-1"
-                  :disabled="!requireEmailVerification"
+                  :disabled="!canEdit || !requireEmailVerification"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -281,8 +302,9 @@
       >
         <template #actions>
           <Button
+            v-if="canEdit"
             size="sm"
-            :disabled="templateSaveLoading"
+            :disabled="!configReady || templateSaveLoading"
             @click="handleSaveTemplate"
           >
             {{ templateSaveLoading ? t('ui.saving') : t('ui.save') }}
@@ -370,7 +392,7 @@
             <Button
               variant="outline"
               size="sm"
-              :disabled="!currentTemplate.is_custom"
+              :disabled="!canEdit || !configReady || !currentTemplate.is_custom"
               @click="handleResetTemplate"
             >
               {{ t('ui.resetToDefault') }}
@@ -449,7 +471,7 @@
 import { useI18n } from '@/i18n'
 const { t } = useI18n()
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import Button from '@/components/ui/button.vue'
 import Input from '@/components/ui/input.vue'
 import Label from '@/components/ui/label.vue'
@@ -463,11 +485,16 @@ import Dialog from '@/components/ui/dialog/Dialog.vue'
 import { PageHeader, PageContainer, CardSection } from '@/components/layout'
 import { useToast } from '@/composables/useToast'
 import { adminApi, type EmailTemplateInfo } from '@/api/admin'
-import { authApi } from '@/api/auth'
+import apiClient from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 import { parseApiError } from '@/utils/errorParser'
 import { log } from '@/utils/logger'
 
 const { success, error } = useToast()
+const auth = useAuthStore()
+const canEdit = computed(() => auth.canOperateAdmin)
+const configReady = ref(false)
+const clearPassword = ref(false)
 
 interface EmailConfig {
   // SMTP 邮件配置
@@ -532,20 +559,24 @@ function adjustIframeHeight() {
   }
 }
 
-const emailConfig = ref<EmailConfig>({
-  // SMTP 邮件配置
-  smtp_host: null,
-  smtp_port: 587,
-  smtp_user: null,
-  smtp_password: null,
-  smtp_use_tls: true,
-  smtp_use_ssl: false,
-  smtp_from_email: null,
-  smtp_from_name: 'Aether',
-  // 注册邮箱限制
-  email_suffix_mode: 'none',
-  email_suffix_list: [],
-})
+function emptyEmailConfig(): EmailConfig {
+  return {
+    // SMTP 邮件配置
+    smtp_host: null,
+    smtp_port: 587,
+    smtp_user: null,
+    smtp_password: null,
+    smtp_use_tls: true,
+    smtp_use_ssl: false,
+    smtp_from_email: null,
+    smtp_from_name: 'Aether',
+    // 注册邮箱限制
+    email_suffix_mode: 'none',
+    email_suffix_list: [],
+  }
+}
+
+const emailConfig = ref<EmailConfig>(emptyEmailConfig())
 
 // 计算属性：邮箱后缀列表数组和字符串之间的转换
 const emailSuffixListStr = computed({
@@ -575,22 +606,21 @@ onMounted(async () => {
   await Promise.all([
     loadEmailConfig(),
     loadEmailTemplates(),
-    loadRequireEmailVerification(),
   ])
 })
 
-async function loadRequireEmailVerification() {
-  try {
-    const settings = await authApi.getRegistrationSettings()
-    requireEmailVerification.value = !!settings.require_email_verification
-    smtpConfigured.value = !!settings.email_configured
-  } catch {
-    requireEmailVerification.value = false
-    smtpConfigured.value = false
-  }
-}
+watch(() => auth.user?.id, () => {
+  // A form loaded for the previous identity cannot be submitted by its successor.
+  configReady.value = false
+  emailConfig.value = emptyEmailConfig()
+  smtpPasswordIsSet.value = false
+  smtpConfigured.value = false
+  requireEmailVerification.value = false
+  clearPassword.value = false
+})
 
 async function saveEmailVerificationConfig() {
+  if (!canEdit.value || !configReady.value || emailVerificationSaveLoading.value) return
   emailVerificationSaveLoading.value = true
   try {
     const configItems = [
@@ -656,6 +686,7 @@ function handleTemplateTypeChange(type: string) {
 }
 
 async function handleSaveTemplate() {
+  if (!canEdit.value || !configReady.value || templateSaveLoading.value) return
   templateSaveLoading.value = true
   try {
     await adminApi.updateEmailTemplate(activeTemplateType.value, {
@@ -697,6 +728,7 @@ async function handlePreviewTemplate() {
 }
 
 async function handleResetTemplate() {
+  if (!canEdit.value || !configReady.value) return
   try {
     const response = await adminApi.resetEmailTemplate(activeTemplateType.value)
 
@@ -719,6 +751,7 @@ async function handleResetTemplate() {
 }
 
 async function loadEmailConfig() {
+  const current = apiClient.captureSession()
   try {
     const configKeys = [
       // SMTP 邮件配置
@@ -735,7 +768,11 @@ async function loadEmailConfig() {
       'email_suffix_list',
     ]
     const configs = await adminApi.getAllSystemConfigs({ cacheTtlMs: 30_000 })
+    if (!current()) return
     const configsByKey = new Map(configs.map(config => [config.key, config]))
+    const required = configsByKey.get('require_email_verification')?.value
+    requireEmailVerification.value = typeof required === 'number' ? required !== 0
+      : ['true', '1', 'yes', 'on'].includes(String(required).trim().toLowerCase())
 
     for (const key of configKeys) {
       const response = configsByKey.get(key)
@@ -748,7 +785,10 @@ async function loadEmailConfig() {
         (emailConfig.value as Record<string, unknown>)[key] = response.value
       }
     }
+    smtpConfigured.value = !!emailConfig.value.smtp_host?.trim() && !!emailConfig.value.smtp_from_email?.trim()
+    configReady.value = true
   } catch (err) {
+    if (!current()) return
     error(t('ui.failedToLoadEmailConfiguration'))
     log.error('加载邮件配置失败:', err)
   }
@@ -756,69 +796,31 @@ async function loadEmailConfig() {
 
 // 保存 SMTP 配置
 async function saveSmtpConfig() {
+  if (!canEdit.value || !configReady.value || smtpSaveLoading.value || testSmtpLoading.value) return
+  const current = apiClient.captureSession()
+  const form = emailConfig.value
   smtpSaveLoading.value = true
   try {
-    const configItems = [
-      {
-        key: 'smtp_host',
-        value: emailConfig.value.smtp_host,
-        description: 'SMTP 服务器地址'
-      },
-      {
-        key: 'smtp_port',
-        value: emailConfig.value.smtp_port,
-        description: 'SMTP 端口'
-      },
-      {
-        key: 'smtp_user',
-        value: emailConfig.value.smtp_user,
-        description: 'SMTP 用户名'
-      },
-      // 只有输入了新密码才提交（空值表示保持原密码）
-      ...(emailConfig.value.smtp_password
-        ? [{
-            key: 'smtp_password',
-            value: emailConfig.value.smtp_password,
-            description: 'SMTP 密码'
-          }]
-        : []),
-      {
-        key: 'smtp_use_tls',
-        value: emailConfig.value.smtp_use_tls,
-        description: '是否使用 TLS 加密'
-      },
-      {
-        key: 'smtp_use_ssl',
-        value: emailConfig.value.smtp_use_ssl,
-        description: '是否使用 SSL 加密'
-      },
-      {
-        key: 'smtp_from_email',
-        value: emailConfig.value.smtp_from_email,
-        description: '发件人邮箱'
-      },
-      {
-        key: 'smtp_from_name',
-        value: emailConfig.value.smtp_from_name,
-        description: '发件人名称'
-      },
-    ]
-
-    await Promise.all(
-      configItems.map(item =>
-        adminApi.updateSystemConfig(item.key, item.value, item.description)
-      )
-    )
+    const result = await adminApi.saveSmtpSettings({
+      smtp_host: form.smtp_host?.trim() || '',
+      smtp_port: form.smtp_port,
+      smtp_user: clearPassword.value ? null : form.smtp_user?.trim() || null,
+      smtp_use_tls: form.smtp_use_tls,
+      smtp_use_ssl: form.smtp_use_ssl,
+      smtp_from_email: form.smtp_from_email?.trim() || '',
+      smtp_from_name: form.smtp_from_name,
+      ...(clearPassword.value ? { clear_password: true }
+        : form.smtp_password ? { smtp_password: form.smtp_password } : {}),
+    })
+    if (!current() || !canEdit.value) return
+    smtpPasswordIsSet.value = result.password_is_set
+    smtpConfigured.value = result.email_configured
+    if (clearPassword.value) form.smtp_user = null
+    clearPassword.value = false
+    form.smtp_password = null
     success(t('ui.smtpConfigurationSaved'))
-
-    // 更新状态
-    if (emailConfig.value.smtp_password) {
-      smtpPasswordIsSet.value = true
-    }
-    emailConfig.value.smtp_password = null
   } catch (err) {
-    error(t('ui.failedToSaveConfiguration'))
-    log.error('保存 SMTP 配置失败:', err)
+    if (current()) error(parseApiError(err, t('ui.failedToSaveConfiguration')))
   } finally {
     smtpSaveLoading.value = false
   }
@@ -826,6 +828,8 @@ async function saveSmtpConfig() {
 
 // 测试 SMTP 连接
 async function handleTestSmtp() {
+  if (!canEdit.value || !configReady.value || smtpSaveLoading.value || testSmtpLoading.value || clearPassword.value) return
+  const current = apiClient.captureSession()
   testSmtpLoading.value = true
 
   try {
@@ -840,13 +844,14 @@ async function handleTestSmtp() {
       smtp_from_email: emailConfig.value.smtp_from_email,
       smtp_from_name: emailConfig.value.smtp_from_name
     })
+    if (!current()) return
     if (result.success) {
       success(t('ui.smtpConnectionTestSucceeded'))
     } else {
       error(result.message || t('ui.unknownError'), t('ui.smtpConnectionTestFailed'))
     }
   } catch (err: unknown) {
-    log.error('SMTP 连接测试失败:', err)
+    if (!current()) return
     error(parseApiError(err, t('ui.unknownError')), t('ui.smtpConnectionTestFailed'))
   } finally {
     testSmtpLoading.value = false

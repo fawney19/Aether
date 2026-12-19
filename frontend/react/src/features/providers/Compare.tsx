@@ -9,7 +9,7 @@ import type { DirectoryModel, ProviderEntry } from './types'
 
 function count(active: number, total: number) {
   if (!Number.isInteger(active) || !Number.isInteger(total) || active < 0 || total < active) return '—'
-  return active + ' / ' + total
+  return `${active} / ${total}`
 }
 
 export function Compare({ m, choose }: { m: DirectoryModel; choose: (id: string) => void }) {
@@ -24,7 +24,7 @@ export function Compare({ m, choose }: { m: DirectoryModel; choose: (id: string)
     if (p.billing_type === 'monthly_quota' && p.monthly_quota_usd != null && p.monthly_used_usd != null)
       return (
         <span>
-          {'$' + p.monthly_used_usd.toFixed(2) + ' / $' + p.monthly_quota_usd.toFixed(2)}
+          {`$${p.monthly_used_usd.toFixed(2)} / $${p.monthly_quota_usd.toFixed(2)}`}
           <small>{tr('本月已用 / 额度', 'Monthly used / quota')}</small>
         </span>
       )

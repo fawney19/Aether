@@ -22,12 +22,6 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(createI18n())
 app.provide('aether:console-frame', markRaw(defineAsyncComponent(() => import('./bridge/ConsoleFrame.vue'))))
-router.beforeEach(to => {
-  if (to.path === '/admin' || to.path === '/admin/') return { path: '/admin/dashboard', replace: true }
-  // Personal accounts have access to their usage records. Jobs are an admin API.
-  if (to.name === 'UserAsyncTasks') return { path: '/dashboard/usage', replace: true }
-  return true
-})
 router.addRoute({ path: '/home', redirect: '/' })
 // These screens are rendered directly inside the React shell.
 const ReactScreen = defineComponent({ render: () => null })
@@ -37,7 +31,7 @@ router.addRoute({
   meta: { requiresAuth: true },
   children: [
     { path: '', redirect: '/lab/skins' },
-    ...labPages.map(tab => ({ path: tab.id, name: 'lab-' + tab.id, component: ReactScreen })),
+    ...labPages.map(tab => ({ path: tab.id, name: `lab-${tab.id}`, component: ReactScreen })),
   ],
 })
 window.addEventListener('hashchange', () => {

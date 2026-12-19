@@ -8,8 +8,12 @@ export function Personal({ data, timezone }: { data: PersonalReport; timezone: s
   const { count, compact, locale } = useNumbers()
   const { balance, detail } = personalBalances(data, locale)
   const today = data.today
-  const monthRequests = data.period ? count(data.period.requests) : data.stats.find(s => s.name === '本月请求')?.value
-  const monthTokens = data.period ? count(data.period.tokens) : data.stats.find(s => s.name === '本月 Token')?.value
+  const monthRequests = data.period
+    ? count(data.period.requests)
+    : data.stats.find(s => s.name === '本月请求')?.value
+  const monthTokens = data.period
+    ? count(data.period.tokens)
+    : data.stats.find(s => s.name === '本月 Token')?.value
   const keys = data.api_keys
   const cache = data.cache_stats
   return (
@@ -33,11 +37,11 @@ export function Personal({ data, timezone }: { data: PersonalReport; timezone: s
           [
             tr('今日请求', 'Requests today'),
             <CountLink
-              path={'/dashboard/usage?' + new URLSearchParams({ preset: 'today', timezone, record_scope: 'dashboard' })}
+              path={`/dashboard/usage?${new URLSearchParams({ preset: 'today', timezone, record_scope: 'dashboard' })}`}
               name={tr('今日请求明细', 'Requests today')}
               label={count(today?.requests)}
             />,
-            compact(today?.tokens) + ' Token',
+            `${compact(today?.tokens)} Token`,
           ],
           [
             tr('今日费用', 'Cost today'),

@@ -27,19 +27,15 @@ export function applySkin(p: Appearance, tone: Tone) {
     document.head.appendChild(target)
   }
   const vars = skinStyles(skin, tone, p.density)
-  target.textContent =
-    'html:root[data-skin][data-tone]{' +
-    Object.entries(vars)
-      .map(([k, v]) => k + ':' + v)
-      .join(';') +
-    '}' +
-    (styles['./catalog/' + skin.id + '.css'] ?? '')
+  target.textContent = `html:root[data-skin][data-tone]{${Object.entries(vars)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(';')}}${styles[`./catalog/${skin.id}.css`] ?? ''}`
   // Existing heatmaps interpolate alpha via rgba(var(--color-primary-rgb), opacity).
   const accent = getComputedStyle(root).getPropertyValue('--active').trim()
   const hex = /^#([\da-f]{6})$/i.exec(accent)?.[1]
   if (hex) {
     const rgb = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16))
-    target.textContent += 'html[data-console] body{--color-primary-rgb:' + rgb.join(',') + '}'
+    target.textContent += `html[data-console] body{--color-primary-rgb:${rgb.join(',')}}`
   }
   return skin
 }

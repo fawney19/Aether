@@ -16,6 +16,11 @@ const api = vi.hoisted(() => ({
   listPluginRepositories: vi.fn(),
 }))
 vi.mock('@/api/providerPlugins', () => api)
+const auth = vi.hoisted(() => ({
+  canOperateAdmin: true,
+  user: { id: 'admin', provider_plugins_configured: undefined as boolean | undefined },
+}))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 const { confirm, confirmDanger } = vi.hoisted(() => ({ confirm: vi.fn(), confirmDanger: vi.fn() }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => ({ confirm, confirmDanger }) }))
 
@@ -130,6 +135,8 @@ async function search(value: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  auth.canOperateAdmin = true
+  auth.user.provider_plugins_configured = undefined
   api.getPluginImpact.mockResolvedValue([])
   api.listProviderPlugins.mockResolvedValue([installed])
   api.getPluginCatalog.mockResolvedValue({ plugins: [] })
@@ -142,6 +149,33 @@ afterEach(() => {
 })
 
 describe('provider plugin manager page', () => {
+  it('skips automatic host requests when unconfigured and retries on demand', async () => {
+    auth.user.provider_plugins_configured = false
+    await mountPage()
+    expect(api.listProviderPlugins).not.toHaveBeenCalled()
+    expect(api.getPluginCatalog).not.toHaveBeenCalled()
+    expect(root.textContent).toContain(translate('plugins.hostNotConfigured'))
+    button(translate('plugins.refresh')).click()
+    await settle()
+    expect(api.listProviderPlugins).toHaveBeenCalledTimes(1)
+    expect(api.getPluginCatalog).toHaveBeenCalledTimes(1)
+    expect(root.textContent).not.toContain(translate('plugins.hostNotConfigured'))
+  })
+
+  it('keeps plugin details available to an auditor without allowing changes', async () => {
+    auth.canOperateAdmin = false
+    await mountPage()
+    expect(Array.from(root.querySelectorAll('button')).some(item =>
+      item.textContent?.trim() === translate('ui.add'))).toBe(false)
+    await openMine()
+    await manageVersions()
+    const activate = button('切换到此版本', versionRow('1.1.0-preview'))
+    expect(activate.disabled).toBe(true)
+    activate.click()
+    await settle()
+    expect(api.activateProviderPlugin).not.toHaveBeenCalled()
+  })
+
   it('loads installed versions on mount and activates a release in its own row', async () => {
     await mountPage()
     await openMine()

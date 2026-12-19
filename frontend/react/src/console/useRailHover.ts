@@ -25,7 +25,7 @@ export function useRailHover() {
     if (e.relatedTarget instanceof Node && link.contains(e.relatedTarget)) return
     const bounds = e.currentTarget.getBoundingClientRect()
     const item = link.getBoundingClientRect()
-    const transform = 'translateY(' + (item.top - bounds.top + e.currentTarget.scrollTop) + 'px)'
+    const transform = `translateY(${item.top - bounds.top + e.currentTarget.scrollTop}px)`
     if (reduce || !mark.hasAttribute('data-visible')) {
       mark.style.transitionProperty = 'opacity'
       mark.style.transform = transform
@@ -35,7 +35,7 @@ export function useRailHover() {
     } else {
       mark.style.transform = transform
     }
-    mark.style.height = item.height + 'px'
+    mark.style.height = `${item.height}px`
     mark.dataset.visible = ''
   }
   return {

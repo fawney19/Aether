@@ -42,7 +42,7 @@
           </option>
         </select>
         <button
-          v-if="isAdmin"
+          v-if="allowPublication"
           type="button"
           class="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm hover:bg-muted"
           @click="openPublication"
@@ -364,6 +364,7 @@
       </div>
     </Dialog>
     <Dialog
+      v-if="allowPublication"
       v-model:open="publicationOpen"
       :title="t('ui.statusPagePublishingStatus')"
       max-width="3xl"
@@ -493,18 +494,20 @@
 
 <script setup lang="ts">
 import { useI18n } from '@/i18n'
-const props = withDefaults(defineProps<{ isAdmin?: boolean; publicPage?: boolean }>(), { isAdmin: false, publicPage: false })
+import { getErrorMessage } from '@/types/apiError'
+const props = defineProps<{ isAdmin?: boolean; publicPage?: boolean; canPublish?: boolean }>()
 
 const { t, locale } = useI18n()
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, Globe, LoaderCircle, Plus, RefreshCw, Save, Trash2 } from 'lucide-vue-next'
 import Dialog from '@/components/ui/dialog/Dialog.vue'
+import { createHealthSnapshotReader } from '@/api/endpoints/healthSnapshot'
 import {
-  getAdminHealthObject, getAdminHealthObjects, getAdminHealthSummary, getHealthPublication,
-  getPublicHealthObject, getPublicHealthObjects, getPublicHealthSummaryV2, saveHealthPublication,
-  getUserHealthObject, getUserHealthObjects, getUserHealthSummary,
+  getAdminHealthObject, getHealthPublication,
+  getPublicHealthObject, saveHealthPublication,
+  getUserHealthObject,
   type AdminHealthObject, type HealthMeta, type HealthObjectKind, type HealthObjectsPage,
   type HealthPublication, type HealthQuery, type HealthSummaryV2, type HealthWindow,
   type PublicHealthObject, type PublicHealthQuery, type ServiceHealthStatus,
@@ -535,7 +538,16 @@ let controller: AbortController | null = null
 let detailController: AbortController | null = null
 let loadVersion = 0
 let detailVersion = 0
+const readSnapshot = createHealthSnapshotReader()
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
+let nextRefreshAt = 0
+
+function scheduleRefresh() {
+  clearTimeout(refreshTimer)
+  if (document.hidden || loading.value || !nextRefreshAt) return
+  refreshTimer = setTimeout(load, Math.max(0, nextRefreshAt - Date.now()))
+}
+
 const query = computed<HealthQuery>(() => ({ kind: kind.value, window: window.value, limit: 25, offset: offset.value }))
 function setQuery(patch: Record<string, string | undefined>, push = false) { void router[push ? 'push' : 'replace']({ query: { ...route.query, ...patch } }) }
 function changeWindow(event: Event) { setQuery({ window: (event.target as HTMLSelectElement).value, offset: undefined, object: undefined }) }
@@ -553,20 +565,33 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [nextSummary, nextPage] = props.isAdmin
-      ? await Promise.all([getAdminHealthSummary(query.value, controller.signal), getAdminHealthObjects(query.value, controller.signal)])
-      : props.publicPage
-        ? await Promise.all([getPublicHealthSummaryV2(query.value as PublicHealthQuery, controller.signal), getPublicHealthObjects(query.value as PublicHealthQuery, controller.signal)])
-        : await Promise.all([getUserHealthSummary(query.value as PublicHealthQuery, controller.signal), getUserHealthObjects(query.value as PublicHealthQuery, controller.signal)])
+    const scope = props.isAdmin ? 'admin' : props.publicPage ? 'public' : 'user'
+    const next = await readSnapshot(scope, query.value, controller.signal)
     if (version !== loadVersion) return
-    summary.value = nextSummary.data
-    page.value = nextPage.data
-    meta.value = nextSummary.meta
+    summary.value = next.summary
+    page.value = next.page
+    meta.value = next.meta
   } catch (cause) {
     if (version !== loadVersion || controller.signal.aborted) return
-    const status = (cause as { response?: { status?: number } }).response?.status
-    error.value = status === 404 && props.publicPage ? t('health.publicDisabled') : t('health.dataUnavailable')
-  } finally { if (version === loadVersion) { loading.value = false; refreshTimer = setTimeout(load, 60_000) } }
+    const status = (cause as { response?: { status?: number } } | null)?.response?.status
+    const unpublished = status === 404 && props.publicPage
+    if (unpublished || status === 401 || status === 403) {
+      summary.value = null
+      page.value = null
+      meta.value = null
+      ++detailVersion
+      detailController?.abort()
+      detail.value = null
+      if (selectedId.value) closeDetail(false)
+    }
+    error.value = unpublished ? t('health.publicDisabled') : t('health.dataUnavailable')
+  } finally {
+    if (version === loadVersion) {
+      loading.value = false
+      nextRefreshAt = Date.now() + 60_000
+      scheduleRefresh()
+    }
+  }
 }
 async function loadDetail() {
   const version = ++detailVersion
@@ -590,27 +615,72 @@ const usageLink = computed(() => ({ path: '/admin/usage', query: {
   from: meta.value?.range.from, to: meta.value?.range.to, timezone: 'UTC',
   [kind.value === 'model' ? 'model' : kind.value === 'provider' ? 'provider_id' : 'api_format']: adminDetail.value?.source_value,
 } }))
+const allowPublication = computed(() => props.isAdmin && props.canPublish && !props.publicPage)
 const publicationOpen = ref(false)
 const publicationLoading = ref(false)
 const publication = ref<HealthPublication | null>(null)
 const publicationError = ref('')
 const savingPublication = ref(false)
+let publicationVersion = 0
+
+function resetPublication() {
+  ++publicationVersion
+  publication.value = null
+  publicationError.value = ''
+  publicationLoading.value = false
+  savingPublication.value = false
+}
+watch(allowPublication, allowed => { if (!allowed) publicationOpen.value = false })
+watch(publicationOpen, open => { if (!open) resetPublication() })
+
 async function openPublication() {
-  publicationOpen.value = true; publicationLoading.value = true; publicationError.value = ''
-  try { publication.value = await getHealthPublication() }
-  catch { publicationError.value = t('health.publicationUnavailable') }
-  finally { publicationLoading.value = false }
+  if (!allowPublication.value || savingPublication.value) return
+  resetPublication()
+  const version = publicationVersion
+  publicationOpen.value = true
+  publicationLoading.value = true
+  try {
+    const config = await getHealthPublication()
+    if (version === publicationVersion) publication.value = config
+  } catch {
+    if (version === publicationVersion) publicationError.value = t('health.publicationUnavailable')
+  } finally {
+    if (version === publicationVersion) publicationLoading.value = false
+  }
 }
+
 async function savePublication() {
-  if (!publication.value) return
-  savingPublication.value = true; publicationError.value = ''
-  try { publication.value = await saveHealthPublication(publication.value); publicationOpen.value = false }
-  catch (cause) { publicationError.value = (cause as { response?: { data?: { detail?: string } } }).response?.data?.detail || t('health.saveFailed') }
-  finally { savingPublication.value = false }
+  if (!allowPublication.value || !publication.value || savingPublication.value) return
+  const version = publicationVersion
+  savingPublication.value = true
+  publicationError.value = ''
+  try {
+    await saveHealthPublication(publication.value)
+    if (version === publicationVersion) publicationOpen.value = false
+  } catch (cause) {
+    if (version !== publicationVersion) return
+    publicationError.value = getErrorMessage(cause, t('health.saveFailed'))
+  } finally {
+    if (version === publicationVersion) savingPublication.value = false
+  }
 }
-watch([kind, window, offset, () => props.isAdmin, () => props.publicPage], () => { summary.value = null; page.value = null; void load() }, { immediate: true })
-watch([selectedId, kind, window], loadDetail, { immediate: true })
-onBeforeUnmount(() => { ++loadVersion; ++detailVersion; controller?.abort(); detailController?.abort(); clearTimeout(refreshTimer) })
+watch([kind, window, offset, () => props.isAdmin, () => props.publicPage], () => {
+  summary.value = null
+  page.value = null
+  meta.value = null
+  void load()
+}, { immediate: true })
+watch([selectedId, kind, window, () => props.isAdmin, () => props.publicPage], loadDetail, { immediate: true })
+onMounted(() => document.addEventListener('visibilitychange', scheduleRefresh))
+onBeforeUnmount(() => {
+  ++loadVersion
+  ++detailVersion
+  ++publicationVersion
+  controller?.abort()
+  detailController?.abort()
+  clearTimeout(refreshTimer)
+  document.removeEventListener('visibilitychange', scheduleRefresh)
+})
 
 </script>
 

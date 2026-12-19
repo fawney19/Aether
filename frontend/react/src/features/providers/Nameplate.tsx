@@ -94,16 +94,13 @@ export function stageDetail(p: Provider, key: SetupStep, state: ResourceState, t
   const step = stageLabels(p, tr)[key]
   if (state === 'unknown') return tr('数据不完整，请检查配置。', 'Incomplete data. Review the configuration.')
   if (state === 'inactive')
-    return tr(
-      '已配置 ' + step.total + ' 个，全部停用。',
-      'All ' + step.total + ' configured entries are disabled.',
-    )
+    return tr(`已配置 ${step.total} 个，全部停用。`, `All ${step.total} configured entries are disabled.`)
   if (state === 'unmatched')
     return isKeyManagedProviderType(p.provider_type)
       ? tr('已启用的端点都没有匹配的密钥。', 'No enabled endpoint has a matching key.')
       : tr('已启用的端点都没有匹配的账号。', 'No enabled endpoint has a matching account.')
   if (state === 'present')
-    return tr(step.active + ' 个已启用，共 ' + step.total + ' 个', step.active + ' enabled of ' + step.total)
+    return tr(`${step.active} 个已启用，共 ${step.total} 个`, `${step.active} enabled of ${step.total}`)
   return step.missing
 }
 
@@ -133,7 +130,7 @@ export function setupLabel(p: Provider, tr: Copy) {
     case 'unknown':
       return tr('待核实', 'Check setup')
     default:
-      return tr(item.label + '均已停用', item.label + ' disabled')
+      return tr(`${item.label}均已停用`, `${item.label} disabled`)
   }
 }
 
@@ -149,7 +146,7 @@ export function Nameplate({ p, m }: { p: Provider; m: DirectoryModel }) {
   const [busy, setBusy] = useState(false)
   const website = safeExternalWebUrl(p.website)
   const note = p.description?.trim()
-  const name = tr('更多操作', 'More actions') + ' · ' + p.name
+  const name = `${tr('更多操作', 'More actions')} · ${p.name}`
   const openNote = () => {
     setDraft(note ?? '')
     edit(true)
@@ -192,7 +189,7 @@ export function Nameplate({ p, m }: { p: Provider; m: DirectoryModel }) {
         <div className="provider-actions">
           <Button
             kind="text"
-            onPress={() => navigate('/admin/usage?provider_id=' + encodeURIComponent(p.id))}
+            onPress={() => navigate(`/admin/usage?provider_id=${encodeURIComponent(p.id)}`)}
           >
             {tr('使用记录', 'Usage')}
             <ArrowUpRight size={14} />

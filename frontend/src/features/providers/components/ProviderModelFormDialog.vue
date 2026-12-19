@@ -889,7 +889,7 @@ async function loadAvailableGlobalModels() {
   loadingGlobalModels.value = true
   try {
     const [globalModelsResponse, existingModels] = await Promise.all([
-      listGlobalModels({ limit: 1000, is_active: true }),
+      listGlobalModels({ is_active: true }, { all: true }),
       getProviderModels(props.providerId)
     ])
     const allGlobalModels = globalModelsResponse.models || []

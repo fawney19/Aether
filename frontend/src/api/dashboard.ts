@@ -368,7 +368,30 @@ export interface ReplayRequest {
   body_override?: Record<string, unknown>
 }
 
-export interface ReplayResponse {
+/** Rust returns a plan. Deployed gateways can still return the older response shape. */
+export type ReplayResponse = ReplayPlan | ReplayExecution
+
+export interface ReplayPlan {
+  dry_run: true
+  usage_id: string
+  request_id: string
+  mode: string
+  target_provider_id: string
+  target_provider_name: string
+  target_endpoint_id: string
+  target_api_key_id: string | null
+  target_api_format: string
+  resolved_model: string
+  mapping_source: string
+  method: string
+  url: string
+  request_headers: Record<string, string>
+  request_body: unknown
+  request_body_available: boolean
+}
+
+export interface ReplayExecution {
+  dry_run?: false
   url: string
   provider: string
   status_code: number
@@ -543,10 +566,10 @@ export const dashboardApi = {
     return response.data
   },
 
-  // 回放请求到提供商
+  // 当前网关只返回回放预览。
   async replayRequest(requestId: string, params?: ReplayRequest): Promise<ReplayResponse> {
     const response = await apiClient.post<ReplayResponse>(
-      `/api/admin/usage/${requestId}/replay`,
+      `/api/admin/usage/${encodeURIComponent(requestId)}/replay`,
       params || {}
     )
     return response.data

@@ -78,6 +78,7 @@
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <Button
+            v-if="canReplay"
             variant="ghost"
             size="icon"
             class="h-8 w-8"
@@ -468,7 +469,8 @@
 
   <!-- 请求回放对话框 -->
   <ReplayDialog
-    :is-open="replayDialogOpen"
+    v-if="canReplay"
+    :is-open="isOpen && replayDialogOpen"
     :request-id="requestId"
     :detail="detail"
     @close="replayDialogOpen = false"
@@ -548,6 +550,7 @@ import UsageModelDisplay from './UsageModelDisplay.vue'
 const props = defineProps<{
   isOpen: boolean
   requestId: string | null
+  canReplay?: boolean
   summaryRecord?: UsageRecord | null
 }>()
 
@@ -1400,6 +1403,7 @@ const visibleTabs = computed(() => {
 })
 
 watch([() => props.isOpen, () => props.requestId], async ([isOpen, requestId]) => {
+  replayDialogOpen.value = false
   if (isOpen && requestId) {
     if (!detailMatchesRequestId(detail.value, requestId)) {
       detail.value = null

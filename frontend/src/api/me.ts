@@ -1,6 +1,7 @@
 import apiClient from './client'
 import type { ImageProgress } from './requestTrace'
 import type { ActivityHeatmap } from '@/types/activity'
+import type { ConsolePagination } from './pagination'
 import type { PublicGlobalModelListResponse } from './publicModels'
 import { cachedRequest, buildCacheKey } from '@/utils/cache'
 import type { BillingSummary } from './auth'
@@ -185,13 +186,9 @@ export interface UsageResponse {
   summary_by_model: ModelSummary[]
   summary_by_provider?: ProviderSummary[]
   summary_by_api_format?: ApiFormatSummary[]
-  pagination?: {
+  pagination?: ConsolePagination & {
     filters_applied?: boolean
     record_scope?: 'dashboard' | 'all'
-    total: number
-    limit: number
-    offset: number
-    has_more: boolean
   }
   records: UsageRecordDetail[]
   activity_heatmap?: ActivityHeatmap | null

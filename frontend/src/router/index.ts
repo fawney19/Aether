@@ -3,10 +3,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useModuleStore } from '@/stores/modules'
 import { log } from '@/utils/logger'
 import {
-  ensureUserLoaded,
+  needsSession,
   resolveHomeRedirect,
-  checkAdminAccess,
-  checkModuleAccess
+  requiresLogin,
+  workspaceRedirect
 } from './guards'
 import { routes } from './routes'
 
@@ -16,12 +16,14 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to, from, next) => {
-  const requiresAuth = to.matched.some(record => record.meta.requiresAuth !== false)
+  const requiresAuth = requiresLogin(to)
+
+  if (!needsSession(to)) return next()
 
   try {
     const authStore = useAuthStore()
     const moduleStore = useModuleStore()
-    const isAuthenticated = await ensureUserLoaded(authStore)
+    const isAuthenticated = await authStore.checkAuth()
 
     // 首页重定向
     const homeRedirect = resolveHomeRedirect(to, from, authStore)
@@ -34,19 +36,8 @@ router.beforeEach(async (to, from, next) => {
       return next('/')
     }
 
-    // 管理端检查
-    const requiresAdmin = to.matched.some(record => record.meta.requiresAdmin)
-    if (requiresAdmin) {
-      const adminRedirect = await checkAdminAccess(to, authStore, moduleStore)
-      if (adminRedirect) return next(adminRedirect)
-    }
-
-    // 非管理端的模块检查
-    if (!requiresAdmin) {
-      const moduleRedirect = await checkModuleAccess(to, moduleStore)
-      if (moduleRedirect) return next(moduleRedirect)
-    }
-
+    const redirect = await workspaceRedirect(to, authStore, moduleStore)
+    if (redirect) return next(redirect)
     next()
   } catch (error) {
     log.error('Router guard error', error)

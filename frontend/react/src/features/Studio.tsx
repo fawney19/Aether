@@ -44,9 +44,9 @@ function Skins() {
           <div className="swatch-grid">
             {swatches.map(token => (
               <div className="swatch" key={token}>
-                <i style={{ background: 'var(--' + token + ')' }} />
+                <i style={{ background: `var(--${token})` }} />
                 <code>{token}</code>
-                <Copy value={'var(--' + token + ')'} label={tr('复制变量', 'Copy token') + ' ' + token} />
+                <Copy value={`var(--${token})`} label={`${tr('复制变量', 'Copy token')} ${token}`} />
               </div>
             ))}
           </div>
@@ -64,9 +64,9 @@ function Components() {
   const [selected, setSelected] = useState<Family>('openai')
   const [enabled, setEnabled] = useState(true)
   const [opened, setOpened] = useState(false)
-  const index = skies.findIndex(s => s.id === selected)
+  const index = Math.max(0, skies.findIndex(s => s.id === selected))
   const sky = skies[index]
-  const agent = agents.find(a => a.family === selected)!
+  const agent = agents.find(a => a.family === sky.id) ?? agents[0]
   const reset = () => {
     setValue('')
     setSelected('openai')
@@ -196,7 +196,7 @@ function Components() {
 
 export default function Studio() {
   const { info, tr, navigate } = useConsole()
-  const current = labPages.find(tab => info.name === 'lab-' + tab.id) ?? labPages[0]
+  const current = labPages.find(tab => info.name === `lab-${tab.id}`) ?? labPages[0]
   if (current.id === 'gateway')
     return (
       <div className="react-view screen stack studio">
@@ -212,7 +212,7 @@ export default function Studio() {
           options={labPages
             .filter(tab => tab.id !== 'gateway')
             .map(tab => ({ id: tab.id, label: tr(tab.zh, tab.en) }))}
-          onChange={id => navigate('/lab/' + id)}
+          onChange={id => navigate(`/lab/${id}`)}
         />
       </PageTitle>
       {current.id === 'skins' ? <Skins /> : current.id === 'components' ? <Components /> : <MotionStudio />}

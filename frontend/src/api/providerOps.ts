@@ -3,8 +3,8 @@
  *
  * 提供 Provider 扩展操作相关的 API：
  * - 架构管理
- * - 连接管理
- * - 操作执行（余额查询、签到等）
+ * - 操作配置与认证校验
+ * - 批量余额查询
  */
 
 import client from './client'
@@ -39,9 +39,6 @@ export type ActionStatus =
   | 'already_done'
   | 'unknown_error'
 
-/** 连接状态 */
-export type ConnectorStatus = 'disconnected' | 'connecting' | 'connected' | 'expired' | 'error'
-
 /** 架构信息 */
 export interface ArchitectureInfo {
   architecture_id: string
@@ -60,24 +57,6 @@ export interface ArchitectureInfo {
     config_schema: Record<string, unknown>
   }>
   default_connector: string | null
-}
-
-/** 连接状态响应 */
-export interface ConnectionStatusResponse {
-  status: ConnectorStatus
-  auth_type: ConnectorAuthType
-  connected_at: string | null
-  expires_at: string | null
-  last_error: string | null
-}
-
-/** Provider 操作状态响应 */
-export interface ProviderOpsStatusResponse {
-  provider_id: string
-  is_configured: boolean
-  architecture_id: string | null
-  connection_status: ConnectionStatusResponse
-  enabled_actions: string[]
 }
 
 /** 余额信息 */
@@ -143,16 +122,6 @@ export interface SaveConfigRequest {
   quota_alert?: QuotaAlertConfig
 }
 
-/** 连接请求 */
-export interface ConnectRequest {
-  credentials?: Record<string, unknown>
-}
-
-/** 执行操作请求 */
-export interface ExecuteActionRequest {
-  config?: Record<string, unknown>
-}
-
 // ==================== API Functions ====================
 
 const BASE_URL = '/api/admin/provider-ops'
@@ -162,28 +131,6 @@ const BASE_URL = '/api/admin/provider-ops'
  */
 export async function getArchitectures(): Promise<ArchitectureInfo[]> {
   const response = await client.get<ArchitectureInfo[]>(`${BASE_URL}/architectures`)
-  return response.data
-}
-
-/**
- * 获取指定架构的详情
- */
-export async function getArchitecture(architectureId: string): Promise<ArchitectureInfo> {
-  const response = await client.get<ArchitectureInfo>(
-    `${BASE_URL}/architectures/${architectureId}`
-  )
-  return response.data
-}
-
-/**
- * 获取 Provider 的操作状态
- */
-export async function getProviderOpsStatus(
-  providerId: string
-): Promise<ProviderOpsStatusResponse> {
-  const response = await client.get<ProviderOpsStatusResponse>(
-    `${BASE_URL}/providers/${providerId}/status`
-  )
   return response.data
 }
 
@@ -240,91 +187,16 @@ export async function deleteProviderOpsConfig(
 }
 
 /**
- * 建立与 Provider 的连接
- */
-export async function connectProvider(
-  providerId: string,
-  request?: ConnectRequest
-): Promise<{ success: boolean; message: string }> {
-  const response = await client.post<{ success: boolean; message: string }>(
-    `${BASE_URL}/providers/${providerId}/connect`,
-    request || {}
-  )
-  return response.data
-}
-
-/**
- * 断开与 Provider 的连接
- */
-export async function disconnectProvider(
-  providerId: string
-): Promise<{ success: boolean; message: string }> {
-  const response = await client.post<{ success: boolean; message: string }>(
-    `${BASE_URL}/providers/${providerId}/disconnect`
-  )
-  return response.data
-}
-
-/**
- * 执行指定操作
- */
-export async function executeAction(
-  providerId: string,
-  actionType: ProviderActionType,
-  request?: ExecuteActionRequest
-): Promise<ActionResultResponse> {
-  const response = await client.post<ActionResultResponse>(
-    `${BASE_URL}/providers/${providerId}/actions/${actionType}`,
-    request || {}
-  )
-  return response.data
-}
-
-/**
- * 获取余额（优先返回缓存，后台异步刷新）
- * @param providerId Provider ID
- * @param refresh 是否触发后台刷新（默认 true）
- */
-export async function getBalance(
-  providerId: string,
-  refresh: boolean = true
-): Promise<ActionResultResponse> {
-  const response = await client.get<ActionResultResponse>(
-    `${BASE_URL}/providers/${providerId}/balance`,
-    { params: { refresh } }
-  )
-  return response.data
-}
-
-/**
- * 立即刷新余额（同步等待结果）
- */
-export async function refreshBalance(providerId: string): Promise<ActionResultResponse> {
-  const response = await client.post<ActionResultResponse>(
-    `${BASE_URL}/providers/${providerId}/balance`
-  )
-  return response.data
-}
-
-/**
- * 签到（快捷方法）
- */
-export async function checkin(providerId: string): Promise<ActionResultResponse> {
-  const response = await client.post<ActionResultResponse>(
-    `${BASE_URL}/providers/${providerId}/checkin`
-  )
-  return response.data
-}
-
-/**
  * 批量查询余额
  */
 export async function batchQueryBalance(
-  providerIds?: string[]
+  providerIds?: string[],
+  options?: { refreshCached: boolean },
 ): Promise<Record<string, ActionResultResponse>> {
   const response = await client.post<Record<string, ActionResultResponse>>(
     `${BASE_URL}/batch/balance`,
-    providerIds
+    providerIds,
+    options ? { params: { refresh_cached: options.refreshCached } } : undefined,
   )
   return response.data
 }

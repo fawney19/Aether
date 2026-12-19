@@ -171,6 +171,7 @@
 
 <script setup lang="ts">
 import { onScopeDispose, ref, watch } from 'vue'
+import { getErrorMessage, readApiErrorMessage } from '@/types/apiError'
 import { Download, Plus } from 'lucide-vue-next'
 import { Button, Card, Dialog } from '@/components/ui'
 import { providerFinanceApi, type ProviderExpense, type ProviderExpenseKind, type ProviderExpenses } from '@/api/providerFinance'
@@ -192,8 +193,7 @@ watch(() => JSON.stringify(props.range), () => { actionError.value = '' })
 function amount(item: ProviderExpense) { return money({ value: item.amount, currency: item.currency, basis: 'provider_expense', status: 'known' }) }
 function kindLabel(kind: ProviderExpenseKind) { return kind === 'subscription' ? t('套餐 / 续费', 'Subscription / renewal') : kind === 'recharge' ? t('余额充值', 'Balance recharge') : t('其他支出', 'Other expense') }
 function message(cause: unknown) {
-  const error = cause as { response?: { data?: { detail?: string; message?: string } }; message?: string }
-  return error.response?.data?.detail || error.response?.data?.message || error.message || t('操作失败，请重试', 'Action failed; try again')
+  return getErrorMessage(cause, t('操作失败，请重试', 'Action failed; try again'))
 }
 async function confirmVoid() {
   if (!voiding.value || saving.value) return
@@ -220,7 +220,7 @@ async function exportReport() {
     if (controller.signal.aborted) return
     const body = (cause as { response?: { data?: Blob } }).response?.data
     if (body instanceof Blob) {
-      try { actionError.value = JSON.parse(await body.text()).detail || message(cause) }
+      try { actionError.value = readApiErrorMessage(JSON.parse(await body.text())) ?? message(cause) }
       catch { actionError.value = message(cause) }
     } else actionError.value = message(cause)
   } finally { exporting.value = false }

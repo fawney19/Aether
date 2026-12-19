@@ -1,3 +1,4 @@
+import type { PaginatedResponse } from './pagination'
 import apiClient from '@/api/client'
 import { buildCacheKey, cachedRequest } from '@/utils/cache'
 import type { RefundRequest, WalletDailyQuotaSummary, WalletSummary, WalletTransaction } from '@/api/wallet'
@@ -15,7 +16,7 @@ export interface AdminWallet extends WalletSummary {
   deduction_order?: string[]
 }
 
-export interface AdminWalletListResponse {
+export interface AdminWalletListResponse extends PaginatedResponse {
   items: AdminWallet[]
   total: number
   limit: number
@@ -26,7 +27,7 @@ export interface AdminWalletDetailResponse extends AdminWallet {
   pending_refund_count: number
 }
 
-export interface AdminWalletTransactionsResponse {
+export interface AdminWalletTransactionsResponse extends PaginatedResponse {
   wallet: AdminWallet
   items: WalletTransaction[]
   total: number
@@ -34,7 +35,7 @@ export interface AdminWalletTransactionsResponse {
   offset: number
 }
 
-export interface AdminWalletRefundsResponse {
+export interface AdminWalletRefundsResponse extends PaginatedResponse {
   wallet: AdminWallet
   items: RefundRequest[]
   total: number
@@ -56,14 +57,14 @@ export interface AdminGlobalRefund extends RefundRequest {
   wallet_status?: string | null
 }
 
-export interface AdminLedgerResponse {
+export interface AdminLedgerResponse extends PaginatedResponse {
   items: AdminLedgerTransaction[]
   total: number
   limit: number
   offset: number
 }
 
-export interface AdminGlobalRefundsListResponse {
+export interface AdminGlobalRefundsListResponse extends PaginatedResponse {
   items: AdminGlobalRefund[]
   total: number
   limit: number

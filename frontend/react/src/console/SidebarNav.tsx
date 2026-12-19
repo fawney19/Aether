@@ -51,7 +51,7 @@ export function SidebarNav({
   function toggle(name: string) {
     setFolded(prev => (prev.includes(name) ? prev.filter(k => k !== name) : [...prev, name]))
   }
-  const style = { '--sidebar-image': 'url("' + posters[options.theme] + '")' } as CSSProperties
+  const style = { '--sidebar-image': `url("${posters[options.theme]}")` } as CSSProperties
   return (
     <nav
       className="rail-nav sidebar-nav"
@@ -74,7 +74,7 @@ export function SidebarNav({
       <span className="rail-hover" ref={ink} aria-hidden />
       {groups.map(g => {
         const open = compact || !folded.includes(g.key)
-        const groupId = id + '-' + g.key
+        const groupId = `${id}-${g.key}`
         return (
           <section
             key={g.key}

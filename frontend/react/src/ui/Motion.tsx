@@ -47,10 +47,10 @@ export function Change({
     if (!delta || reduce || !node.current?.animate) return
     const run = node.current.animate(
       [
-        { opacity: 0.3, transform: 'translateY(' + Math.sign(delta) * 7 + 'px)' },
+        { opacity: 0.3, transform: `translateY(${Math.sign(delta) * 7}px)` },
         { opacity: 1, transform: 'none' },
       ],
-      { duration: timing.panel * rate, easing: 'cubic-bezier(' + ease.join(',') + ')' },
+      { duration: timing.panel * rate, easing: `cubic-bezier(${ease.join(',')})` },
     )
     return () => run.cancel()
   }, [index, reduce, rate, ease])
@@ -73,13 +73,10 @@ function Wheel({ text, place }: { text: string; place: number }) {
     const from = Number(text) > Number(before) ? 1 : -1
     node.dataset.previous = before
     node.style.setProperty('--from', String(from))
-    const run = node.animate(
-      [{ transform: 'translateY(' + from * 100 + '%)' }, { transform: 'translateY(0%)' }],
-      {
-        duration: (timing.panel + Math.min(4, Math.abs(place)) * 24) * rate,
-        easing: 'cubic-bezier(' + ease.join(',') + ')',
-      },
-    )
+    const run = node.animate([{ transform: `translateY(${from * 100}%)` }, { transform: 'translateY(0%)' }], {
+      duration: (timing.panel + Math.min(4, Math.abs(place)) * 24) * rate,
+      easing: `cubic-bezier(${ease.join(',')})`,
+    })
     const clear = () => {
       delete node.dataset.previous
     }

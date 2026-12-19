@@ -1,11 +1,14 @@
 <template>
-  <RouterView />
+  <RouterView
+    v-if="showPage"
+    :key="protectedPage ? authStore.user?.id : undefined"
+  />
   <ToastContainer />
   <ConfirmContainer />
 </template>
 
 <script setup lang="ts">
-import { onMounted, onErrorCaptured, onUnmounted } from 'vue'
+import { computed, onMounted, onErrorCaptured, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import ToastContainer from '@/components/common/ToastContainer.vue'
 import ConfirmContainer from '@/components/common/ConfirmContainer.vue'
@@ -15,11 +18,17 @@ import {
   parseAuthSessionSignal,
   type AuthStateChangeDetail,
 } from '@/api/client'
-import { NETWORK_CONFIG, AUTH_CONFIG } from '@/config/constants'
+import { NETWORK_CONFIG } from '@/config/constants'
 import router from '@/router'
+import { requiresAdmin, requiresLogin, workspaceRedirect } from '@/router/guards'
+import { useModuleStore } from '@/stores/modules'
 import { log } from '@/utils/logger'
 
 const authStore = useAuthStore()
+const protectedPage = computed(() => requiresLogin(router.currentRoute.value))
+const showPage = computed(() => !protectedPage.value || (
+  authStore.isAuthenticated && (!requiresAdmin(router.currentRoute.value) || authStore.canAccessAdmin)
+))
 
 // 全局错误处理器 - 只处理特定错误,避免完全吞掉所有错误
 onErrorCaptured((error: Error) => {
@@ -96,11 +105,14 @@ async function syncExternalAuthState(authenticated: boolean): Promise<void> {
   }
 
   if (!await authStore.applyExternalLogin()) {
+    if (protectedPage.value && !authStore.isAuthenticated) await router.replace('/')
     return
   }
 
-  if (router.currentRoute.value.path.startsWith('/admin') && !authStore.canAccessAdmin) {
-    await router.replace('/dashboard')
+  if (protectedPage.value) {
+    const current = router.currentRoute.value
+    const redirect = await workspaceRedirect(current, authStore, useModuleStore())
+    if (redirect && router.currentRoute.value === current) await router.replace(redirect)
   }
 }
 
@@ -128,21 +140,12 @@ function handleLocalAuthStateChange(event: Event): void {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   if (typeof window !== 'undefined') {
     window.addEventListener('storage', handleAuthStorageChange)
     window.addEventListener(AUTH_STATE_CHANGE_EVENT, handleLocalAuthStateChange as (event: Event) => void)
   }
 
-  // 延迟检查认证状态,让页面先加载
-  setTimeout(async () => {
-    try {
-      await authStore.checkAuth()
-    } catch (error) {
-      // 即使checkAuth失败,也不要做任何会导致退出的操作
-      log.warn('Auth check failed, but keeping session', error)
-    }
-  }, AUTH_CONFIG.TOKEN_REFRESH_INTERVAL)
 })
 
 onUnmounted(() => {

@@ -24,7 +24,7 @@ export function Trend({
   const transition = { duration: (timing.panel * rate) / 1000, ease }
   const [selected, select] = useState<Dimension>('requests')
   const [position, hover] = useState<number>()
-  const id = 'trend' + useId().replace(/[^a-zA-Z0-9]/g, '')
+  const id = `trend${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const options: { id: Dimension; label: string }[] = [
     { id: 'requests', label: tr('请求量', 'Requests') },
     ...(series.some(row => row.failed !== undefined)
@@ -36,7 +36,7 @@ export function Trend({
     { id: 'tokens', label: 'Token' },
     { id: 'response', label: tr('平均响应', 'Avg response') },
   ]
-  const field = options.find(o => o.id === (metric ?? selected))?.id ?? 'requests'
+  const { id: field, label: name } = options.find(o => o.id === (metric ?? selected)) ?? options[0]
   const { points, limit, paths } = useMemo(() => chartSeries(series, field), [series, field])
   const axis = useMemo(() => series.map(row => row.label).join('|'), [series])
   const [count, compact, money] = useMemo(() => {
@@ -63,14 +63,13 @@ export function Trend({
   const index = Math.min(last, position ?? last)
   const row = series[index]
   const point = points[index]
-  const name = options.find(o => o.id === field)!.label
   const ms = field === 'response'
   const showUnit = ms && point.value != null
   const display = point.value == null ? '—' : (field === 'cost' ? money : count).format(point.value)
   const path = detailPath?.(index, field)
   const axisLabel = (n: number) => (field === 'cost' ? money.format(n) : compact.format(n))
-  const aria = row.label + ' · ' + name + ' ' + display + (showUnit ? ' ms' : '')
-  const x = point.x / 10 + '%'
+  const aria = `${row.label} · ${name} ${display}${showUnit ? ' ms' : ''}`
+  const x = `${point.x / 10}%`
   const labelCount = Math.min(7, series.length)
   const ticks = Array.from(
     new Set(Array.from({ length: labelCount }, (_, i) => Math.round((i * last) / (labelCount - 1)))),
@@ -156,7 +155,7 @@ export function Trend({
                   stroke="var(--line)"
                   vectorEffect="non-scaling-stroke"
                   strokeDasharray={y === 100 ? 'none' : '3 5'}
-                  d={'M0 ' + y + 'H1000'}
+                  d={`M0 ${y}H1000`}
                 />
               ))}
               {/* Only morph a continuous run with the same dates. A gap gets new geometry. */}
@@ -164,12 +163,12 @@ export function Trend({
                 {paths.map(
                   ({ d, area, single, from, to }) =>
                     !single && (
-                      <g key={from + '-' + to}>
+                      <g key={`${from}-${to}`}>
                         <motion.path
                           initial={false}
                           animate={{ d: area }}
                           transition={transition}
-                          fill={'url(#' + id + ')'}
+                          fill={`url(#${id})`}
                         />
                         <motion.path
                           initial={false}
@@ -193,18 +192,18 @@ export function Trend({
                   <i
                     key={i}
                     className="trend-dot"
-                    style={{ left: p.x / 10 + '%', top: (p.y + 5) / 1.1 + '%' }}
+                    style={{ left: `${p.x / 10}%`, top: `${(p.y + 5) / 1.1}%` }}
                   />
                 ),
             )}
             <div className="trend-cursor" style={{ left: x }} data-selected={position != null || undefined}>
               {point.y !== null && (
-                <i key={index} className="trend-dot" style={{ top: (point.y + 5) / 1.1 + '%' }} />
+                <i key={index} className="trend-dot" style={{ top: `${(point.y + 5) / 1.1}%` }} />
               )}
             </div>
             <div className="trend-labels" aria-hidden>
               {ticks.map(i => (
-                <span key={i} style={{ left: points[i].x / 10 + '%' }}>
+                <span key={i} style={{ left: `${points[i].x / 10}%` }}>
                   {series[i].label}
                 </span>
               ))}

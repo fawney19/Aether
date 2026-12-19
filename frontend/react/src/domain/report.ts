@@ -141,8 +141,8 @@ export function personalBalances(report: PersonalReport, locale: string) {
 export function percentOf(value: number | null | undefined, locale: string) {
   if (value == null || !Number.isFinite(value) || value < 0 || value > 1) return '—'
   const fmt = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 })
-  if (value > 0 && value < 0.0001) return '<' + fmt.format(0.0001)
-  if (value > 0.9999 && value < 1) return '>' + fmt.format(0.9999)
+  if (value > 0 && value < 0.0001) return `<${fmt.format(0.0001)}`
+  if (value > 0.9999 && value < 1) return `>${fmt.format(0.9999)}`
   return fmt.format(value)
 }
 export function success(row: Pick<OverviewDashboardChartMetrics, 'success_rate'>) {
@@ -287,7 +287,7 @@ export function drillPath(path: Target, range: OverviewRange, filters: Filter = 
     if (path === '/dashboard/usage' && !['model', 'api_key_id'].includes(key)) continue
     query.set(key, String(value))
   }
-  return path + '?' + query
+  return `${path}?${query}`
 }
 export function rowPath(row: ReportRow, failed = false) {
   if (!row.identity && row.dimension !== 'date') return null
@@ -336,7 +336,7 @@ export function personalPath(report: PersonalPeriod, model?: string, day?: strin
     timezone: report.timezone,
   })
   if (model) q.set('model', model)
-  return '/dashboard/usage?' + q
+  return `/dashboard/usage?${q}`
 }
 
 export function personalSummary(report: PersonalPeriod) {
@@ -362,5 +362,5 @@ export function scopeName(range: OverviewRange, locale: string) {
   })
   const start = fmt.format(new Date(range.from))
   const end = fmt.format(new Date(Date.parse(range.to) - 1))
-  return (start === end ? start : start + ' – ' + end) + ' · ' + range.timezone
+  return `${start === end ? start : `${start} – ${end}`} · ${range.timezone}`
 }
