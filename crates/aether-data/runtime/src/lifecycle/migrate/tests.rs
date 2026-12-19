@@ -1612,6 +1612,7 @@ fn pending_migrations_from_applied_skips_versions_already_applied() {
             20261214000300,
             20261214000400,
             20261214000500,
+            20261219000000,
         ]
     );
 }
@@ -3080,6 +3081,11 @@ async fn postgres_migrations_repair_invalid_concurrent_indexes() {
             20261214000500,
             "ix_pool_key_single",
             "public.provider_api_keys",
+        ),
+        (
+            20261219000000,
+            "ix_video_tasks_user_page",
+            "public.video_tasks",
         ),
     ] {
         query(&format!("DROP INDEX CONCURRENTLY public.{index_name}"))

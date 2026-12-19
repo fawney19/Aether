@@ -243,6 +243,7 @@ async fn repair_invalid_concurrent_index(
         20261214000300 => "ix_pool_key_lru",
         20261214000400 => "ix_pool_key_affinity",
         20261214000500 => "ix_pool_key_single",
+        20261219000000 => "ix_video_tasks_user_page",
         _ => return Ok(()),
     };
 
@@ -472,6 +473,7 @@ mod tests {
             20261214000300,
             20261214000400,
             20261214000500,
+            20261219000000,
         ] {
             let migration = POSTGRES_MIGRATOR
                 .iter()
