@@ -37,7 +37,15 @@
 
 ## 本地验收
 
-在 AE 仓库根目录使用 Python 3.11+、Go 和 Rust 工具链运行以下命令。脚本默认使用主仓库内的 `plugins/runtime` 和同级独立仓库 `../aether-plugin-gemini`。可用 `--center` 和 `--plugin` 覆盖这两个路径。
+在 AE 仓库根目录使用 Python 3.11+、Go 和 Rust 工具链验收。只有主仓库时可以先验证网关、宿主和协议转换。
+
+```sh
+python3.11 -I tools/verify_provider_plugins.py --local-fixture
+```
+
+此选项编译[随仓库提供的测试插件](../../plugins/runtime/testdata/gemini-relay/main.go)。插件只会向临时上游的本机端口转发测试模型请求。要验证独立 Gemini 插件自身的实现，使用下面的命令。
+
+脚本默认使用主仓库内的 `plugins/runtime` 和同级独立仓库 `../aether-plugin-gemini`。可用 `--center` 和 `--plugin` 覆盖这两个路径。
 
 ```sh
 python3.11 -I tools/verify_provider_plugins.py

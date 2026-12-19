@@ -13,6 +13,7 @@ Cargo 工作区包含 55 个包。网关直接依赖其中 34 个包，在进程
 | 改动目标 | 主要入口 | 边界 |
 | --- | --- | --- |
 | 浏览器交互、加载和错误状态 | [frontend/src/features](../frontend/src/features)、[frontend/src/api](../frontend/src/api) | 组件负责交互，组合函数管理状态，API 层调用管理接口 |
+| 登录会话与个人任务 | [控制台 API](api/console-session.md)、[会话校验](../apps/aether-gateway/src/identity/session.rs) | 个人和管理端共用会话规则，个人任务按登录账号读取 |
 | 管理路由与权限分类 | [gateway/control](../crates/aether-gateway/control)、[网关控制入口](../apps/aether-gateway/src/api/control) | 一个路由定义同时供分类和处理使用，按方法、路径和动作匹配 |
 | 提供商和模型能力 | [provider/catalog](../crates/aether-provider/catalog)、[ai](../crates/aether-ai) | 保持规则可独立测试，格式转换与提供商绑定分别维护 |
 | 管理用例和系统导入 | [api/handlers/admin](../apps/aether-gateway/src/api/handlers/admin)、[aether-admin](../crates/aether-admin) | 管理层协调校验、持久化和审计。可复用的输入处理在领域库中实现 |

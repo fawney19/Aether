@@ -675,13 +675,15 @@ jobs:
           AETHER_TEST_POSTGRES_URL: postgres://aether:aether@127.0.0.1:5432/aether_test
         run: cargo test -p aether-data-runtime --all-features postgres_provider_upstream_metadata_migration_preserves_json_when_url_is_set --lib -- --nocapture
 
-      - name: Check provider transactions, routing, usage counts and settlement
+      - name: Check console reads, provider transactions, routing, usage counts and settlement
         env:
           RUSTC_WRAPPER: sccache
           SCCACHE_GHA_ENABLED: "true"
           AETHER_TEST_DATABASE_URL: postgres://aether:aether@127.0.0.1:5432/aether_test
         run: >-
           cargo test --locked -p aether-data-adapters-postgres --lib -- --ignored --test-threads=1
+          live_auth_session live_group_membership live_active_key_capability live_personal_announcement
+          live_background_task live_video_task_capture
           live_provider_plugin live_pending_batch_and_terminal_upserts_count_each_provider_request_once
           settlement::tests::live_ live_overview_settlement_allocations
 

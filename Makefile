@@ -6,7 +6,7 @@ DEV_RUST_LOG := $(RUST_LOG)
 endif
 export DEV_RUST_LOG
 
-.PHONY: dev dev-backend dev-frontend db-status db-prepare migration backfill
+.PHONY: dev dev-backend dev-frontend verify-console verify-console-api verify-console-services verify-console-full verify-console-routes benchmark-console db-status db-prepare migration backfill
 
 define DEV_BACKEND_SCRIPT
 set -euo pipefail
@@ -568,6 +568,31 @@ dev-backend:
 
 dev-frontend:
 	@cd frontend && npm run dev
+
+verify-console:
+	cargo build --locked -p aether-gateway --bin aether-gateway
+	python3 -I tools/verify_console.py
+
+verify-console-services:
+	cargo build --locked -p aether-gateway --bin aether-gateway
+	python3 -I tools/verify_console_services.py
+
+benchmark-console:
+	cargo build --locked -p aether-gateway --bin aether-gateway
+	python3 -I tools/benchmark_console.py
+
+verify-console-routes:
+	node --test frontend/scripts/api-paths.node.mjs
+	node frontend/scripts/check-api-compatibility.mjs
+	cargo test --locked -p aether-gateway --lib console_api_routes_are_recognized -- --ignored --nocapture
+	cargo build --locked -p aether-gateway --bin aether-gateway
+
+verify-console-api: verify-console-routes
+	python3 -I tools/verify_console.py --api-coverage
+
+verify-console-full: verify-console-routes
+	python3 -I tools/verify_console_bundles.py origin/main
+	python3 -I tools/verify_console_services.py --with-console
 
 db-status:
 	@DB_TASK_COMMAND="db status" DB_TASK_LABEL="数据库状态检查" $(SHELL) -euo pipefail -c "$$DB_TASK_SCRIPT"
