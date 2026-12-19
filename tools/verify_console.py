@@ -210,9 +210,21 @@ def transport(cookies=None):
 
 
 @contextmanager
-def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None):
-    if not GATEWAY.is_file():
-        raise RuntimeError("Run cargo build --locked -p aether-gateway --bin aether-gateway first")
+def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None, release=False):
+    binary = ROOT / "target/release/aether-gateway" if release else GATEWAY
+    if not binary.is_file():
+        flag = " --release" if release else ""
+        raise RuntimeError(f"Run cargo build --locked{flag} -p aether-gateway --bin aether-gateway first")
+    with isolated_environment(track_sql=track_sql, plugin_host=plugin_host, codex_service=codex_service) as setup:
+        work, env, base, pg, redis = setup
+        gateway_port = base.rsplit(":", 1)[1]
+        args = [binary, "--app-port", gateway_port, "--loopback-only", "--listener-shards", "1"]
+        with gateway_process(work, env, base, args):
+            yield base, env["ADMIN_PASSWORD"], pg, redis
+
+
+@contextmanager
+def isolated_environment(*, track_sql=False, plugin_host=None, codex_service=None):
     pg_password = secrets.token_hex(24)
     admin_password = password()
     with ExitStack() as stack:
@@ -263,6 +275,8 @@ def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None):
             "AETHER_RUNTIME_REDIS_URL": redis_url,
             "AETHER_PUBLIC_BASE_URL": base,
             "AETHER_UPDATE_PROXY_URL": update_proxy,
+            # A test process must never manage the developer's installation.
+            "AETHER_UPDATE_STRATEGY": "manual",
             # A cache miss must remain local, even if the source is rejected
             # by the production URL policy before an HTTP request is sent.
             "AETHER_GATEWAY_EXTERNAL_MODELS_URL": "http://127.0.0.1:1/api.json",
@@ -284,37 +298,42 @@ def isolated_gateway(*, track_sql=False, plugin_host=None, codex_service=None):
             url, token = codex_service
             env.update(AETHER_VSCODEX_ENABLED="true", AETHER_VSCODEX_INTERNAL_URL=url,
                        AETHER_VSCODEX_INTERNAL_TOKEN=token)
-        with (work / "gateway.log").open("wb") as log:
-            gateway = subprocess.Popen(
-                [GATEWAY, "--app-port", str(gateway_port), "--loopback-only", "--listener-shards", "1"],
-                env=env,
-                cwd=work,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=log,
-            )
-            try:
-                client = transport()
-                for _ in range(200):
-                    if gateway.poll() is not None:
-                        raise RuntimeError(f"Test gateway exited with status {gateway.returncode}")
-                    try:
-                        with client.open(base + "/_gateway/health", timeout=2) as response:
-                            if response.status == 200:
-                                break
-                    except OSError:
-                        time.sleep(0.25)
-                else:
-                    raise RuntimeError("Test gateway not ready")
-                yield base, admin_password, pg, redis
-            finally:
-                if gateway.poll() is None:
-                    gateway.terminate()
-                    try:
-                        gateway.wait(timeout=35)
-                    except subprocess.TimeoutExpired:
-                        gateway.kill()
-                        gateway.wait()
+        yield work.resolve(), env, base, pg, redis
+
+
+@contextmanager
+def gateway_process(work, env, base, args, *, startup=None):
+    with (work / "gateway.log").open("ab") as log:
+        gateway = subprocess.Popen(
+            args, env=env, cwd=work,
+            stdin=subprocess.PIPE if startup else subprocess.DEVNULL,
+            stdout=log, stderr=log,
+        )
+        try:
+            if startup:
+                with gateway.stdin:
+                    gateway.stdin.write(json.dumps(startup).encode())
+            client = transport()
+            for _ in range(200):
+                if gateway.poll() is not None:
+                    raise RuntimeError(f"Test gateway exited with status {gateway.returncode}")
+                try:
+                    with client.open(base + "/_gateway/health", timeout=2) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.25)
+            else:
+                raise RuntimeError("Test gateway not ready")
+            yield gateway
+        finally:
+            if gateway.poll() is None:
+                gateway.terminate()
+                try:
+                    gateway.wait(timeout=35)
+                except subprocess.TimeoutExpired:
+                    gateway.kill()
+                    gateway.wait()
 
 
 class ApiCoverage:
@@ -336,6 +355,8 @@ class ApiCoverage:
             alternatives = [r"[^/]+".join(map(re.escape, path.split("{param}"))) for path in paths]
             self.patterns.append((key, re.compile(method + " (?:" + "|".join(alternatives) + ")")))
         self.hits = set()
+        self.libtest_hits = set()
+        self.binary_hits = set()
         self.statuses = {}
         self.standard_errors = set()
         self.batches = set()
@@ -455,7 +476,7 @@ class ApiCoverage:
             check(canonical.get("total_is_estimated", False) == legacy["total_is_estimated"], "total_is_estimated")
         return shape
 
-    def record(self, method, path, status=200, payload=None):
+    def record(self, method, path, status=200, payload=None, *, libtest=False):
         key = method + " " + path.partition("?")[0].rstrip("/")
         if key not in self.gateway:
             matches = [name for name, pattern in self.patterns if pattern.fullmatch(key)]
@@ -465,6 +486,7 @@ class ApiCoverage:
         self.statuses.setdefault(key, set()).add(status)
         if 200 <= status < 300:
             self.hits.add(key)
+            (self.libtest_hits if libtest else self.binary_hits).add(key)
             if key in self.BATCH_ROUTES and status != 202:
                 self.check_batch(key, payload)
                 self.batches.add(key)
@@ -489,6 +511,8 @@ class ApiCoverage:
             "current_2xx": len(self.hits & self.current),
             "gateway": len(self.gateway),
             "gateway_2xx": len(self.hits),
+            "gateway_binary_2xx": len(self.binary_hits),
+            "libtest_only_2xx": sorted(self.libtest_hits - self.binary_hits),
             "gateway_tested": len(self.statuses),
             "untested": sorted(self.gateway - self.statuses.keys()),
             "without_2xx": sorted(self.statuses.keys() - self.hits),
@@ -508,8 +532,9 @@ class Client:
 
     coverage = None
 
-    def __init__(self, base):
+    def __init__(self, base, *, libtest=False):
         self.base = base
+        self.libtest = libtest
         self.cookies = CookieJar()
         self.opener = transport(self.cookies)
         self.device = "check-" + str(uuid.uuid4())
@@ -539,12 +564,14 @@ class Client:
                 )
             if not raw:
                 payload = None
+            elif response.headers.get_content_type() == "video/mp4":
+                payload = raw
             elif response.headers.get_content_type() == "text/plain":
                 payload = raw.decode()
             else:
                 payload = json.loads(raw)
             if self.coverage:
-                self.coverage.record(method, path, response.status, payload)
+                self.coverage.record(method, path, response.status, payload, libtest=self.libtest)
             return payload
 
     def get(self, path, expect=200):
@@ -1146,9 +1173,15 @@ class ConsoleChecks(unittest.TestCase):
         self.assertEqual(releases["current_version"], current["current_version"])
         self.assertEqual(releases["releases"], [])
         self.assertTrue(releases["error"])
-        # Authorization only. Do not send an update or rollback as an administrator.
-        for action in ("prepare-update", "apply-update", "rollback", "backups/s3/run"):
+        capability = self.admin.get(path + "update-capability")
+        self.assertEqual(capability["update_strategy"], "manual")
+        self.assertFalse(capability["supported"] or capability["rollback_available"])
+        before = self.admin.get(path + "update-status")
+        for action in ("prepare-update", "apply-update", "rollback"):
             self.audit.post(path + action, {}, 403)
+            self.assertTrue(self.admin.post(path + action, {}, 428)["detail"])
+        self.assertEqual(self.admin.get(path + "update-status"), before)
+        self.audit.post(path + "backups/s3/run", {}, 403)
         self.admin.post(path + "backups/s3/run", {}, 400)
 
     def test_interactive_backup_round_trip(self):
@@ -2598,6 +2631,66 @@ class ConsoleChecks(unittest.TestCase):
         self.audit.post("/api/admin/provider-oauth/keys/absent/refresh", {}, 403)
         self.audit.post("/api/admin/endpoints/keys/absent/codex-reset-credit/consume", {}, 403)
 
+    def test_local_device_grant_waits_for_browser(self):
+        provider = self.local_provider("Device preview", provider_type="windsurf")
+        path = f"/api/admin/provider-oauth/providers/{provider}/"
+        # This flow only builds the sign-in URL. Polling without the callback
+        # must leave the device waiting, with no provider account assigned.
+        grant = self.admin.post(path + "device-authorize", {"auth_type": "browser", "login_option": "github"})
+        self.assertTrue(grant["callback_required"])
+        self.assertEqual(grant["auth_type"], "browser")
+        self.assertIn("no-store", self.admin.last_headers["Cache-Control"])
+        request = {"session_id": grant["session_id"]}
+        self.audit.post(path + "device-poll", request, 403)
+        for _ in range(2):
+            poll = self.admin.post(path + "device-poll", request)
+            self.assertEqual(poll["status"], "pending")
+            self.assertFalse(poll["replaced"])
+        self.assertEqual(self.admin.get(f"/api/admin/endpoints/providers/{provider}/keys"), [])
+
+    def test_local_provider_import_and_export_round_trip(self):
+        # Only ephemeral, non-functional data, no refresh or authorization
+        # exchange. The provider is disabled and has no third-party endpoint.
+        provider = self.local_provider("Offline imports", provider_type="chatgpt_web")
+        path = f"/api/admin/provider-oauth/providers/{provider}/"
+        entries = [{
+            "access_token": "fixture-" + secrets.token_hex(12),
+            "email": f"offline-{n}@example.test", "account_id": f"local-{n}",
+            "expires_at": int(time.time()) + 86400,
+        } for n in range(3)]
+
+        def check_redaction(result):
+            encoded = json.dumps(result)
+            self.assertFalse(any(entry["access_token"] in encoded for entry in entries))
+
+        single = self.admin.post(path + "import-refresh-token", entries[0])
+        check_redaction(single)
+        export = f"/api/admin/endpoints/keys/{single['key_id']}/export"
+        self.audit.get(export, 403)
+        exported = self.admin.get(export)
+        self.assertTrue(exported.get("access_token") == entries[0]["access_token"])
+        self.assertIn("no-store", self.admin.last_headers["Cache-Control"])
+        result = self.admin.post(path + "batch-import", {"credentials": json.dumps(entries[1:2])})
+        check_redaction(result)
+        self.assertEqual((result["total"], result["success"], result["failed"]), (1, 1, 0))
+        tasks = path + "batch-import/tasks"
+        started = self.admin.post(tasks, {"credentials": json.dumps(entries[2:])})
+        check_redaction(started)
+        self.assertEqual(started["status"], "submitted")
+        uri = tasks + "/" + started["task_id"]
+        for _ in range(100):
+            report = self.admin.get(uri)
+            check_redaction(report)
+            if report["status"] in ("completed", "failed"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(report["status"], "completed")
+        self.assertEqual(report["provider_id"], provider)
+        self.assertEqual((report["processed"], report["success"], report["failed"]), (1, 1, 0))
+        keys = self.admin.get(f"/api/admin/endpoints/providers/{provider}/keys")
+        check_redaction(keys)
+        self.assertEqual(len(keys), 3)
+
     def test_missing_provider_import_is_rejected_after_parsing(self):
         # Exercise only routing and body handling. No provider is created
         # and no import job can be started.
@@ -2804,13 +2897,39 @@ class ConsoleChecks(unittest.TestCase):
             self.assertEqual([row["status"] for row in answer["attempts"]], ["failed", "success"])
             self.assertEqual(events.count(("POST", "/chat/completions")), 3)
 
+    def compatibility_counts(self):
+        text = self.admin.get("/_gateway/metrics")
+        family = "console_compatibility_requests_total"
+        rows = [line for line in text.splitlines() if family in line and not line.startswith("#")]
+        for kind in ("HELP", "TYPE"):
+            headers = [line for line in text.splitlines() if line.startswith("# " + kind + " ") and family in line]
+            self.assertEqual(len(headers), int(bool(rows)))
+        counts = {}
+        for row in rows:
+            match = re.fullmatch(r'[a-zA-Z0-9_:]*' + family + r'\{action="([a-z_]+)"\} (\d+)', row)
+            self.assertIsNotNone(match, "Expected one fixed action label without request parameters")
+            action, value = match.groups()
+            self.assertNotIn(action, counts)
+            self.assertGreater(int(value), 0)
+            counts[action] = int(value)
+        return counts
+
+    def check_compatibility_metrics(self):
+        # The joint verifier runs this only after exercising every retained route.
+        coverage = Client.coverage
+        retained = coverage.gateway - coverage.current - {"GET /_gateway/metrics"}
+        self.assertEqual(len(self.compatibility_counts()), len(retained))
+
     def test_provider_operations_with_local_upstream(self):
         provider = self.local_provider("Loopback operations")
         base = "/api/admin/provider-ops"
         prefix = base + "/providers/" + provider
         batch = base + "/batch/balance"
         followup = batch + "?refresh_cached=false"
+
+        before_calls = self.compatibility_counts()
         self.audit.post(prefix + "/connect", {}, 403)
+        self.assertEqual(self.compatibility_counts(), before_calls)
         self.assertIn("verify", self.admin.post(prefix + "/connect", {}, 400)["detail"])
         self.admin.post(batch + "?refresh_cached=invalid", [provider], 400)
         self.admin.post(batch, [provider, 12], 400)
@@ -2852,6 +2971,13 @@ class ConsoleChecks(unittest.TestCase):
             # Legacy stateless connector has no persistent session to open.
             self.admin.post(prefix + "/connect", {}, 400)
             self.assertTrue(self.admin.post(prefix + "/disconnect")["success"])
+            after_calls = self.compatibility_counts()
+            for action, delta in {"connect_provider": 2, "disconnect_provider": 1,
+                                  "get_provider_balance": 2, "refresh_provider_balance": 1,
+                                  "provider_checkin": 1, "execute_provider_action": 1}.items():
+                self.assertEqual(after_calls.get(action), before_calls.get(action, 0) + delta, action)
+            self.assertNotIn("verify_provider", after_calls)
+            self.assertNotIn("batch_balance", after_calls)
             self.assertTrue(self.admin.request("DELETE", prefix + "/config")["success"])
             self.assertEqual(self.admin.get(balance)["status"], "not_configured")
 

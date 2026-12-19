@@ -227,6 +227,10 @@ async fn proxy_video_stream(
     filename: &str,
 ) -> Result<axum::response::Response, GatewayError> {
     let target = resolve_public_video_target(url).await?;
+    #[cfg(test)]
+    if let Some(services) = crate::tests::console_services::services() {
+        return video_stream_response(task_id, services.media(url, provider_header), filename);
+    }
     let client = build_pinned_video_client(&target)?;
     let mut request = client.get(url.clone());
     if let Some((name, value)) = provider_header {

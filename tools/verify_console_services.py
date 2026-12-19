@@ -112,6 +112,14 @@ def check_plugins(admin):
     assert admin.get(path + "?summary=true&limit=1")["total"] == 1
     admin.request("DELETE", path + "/gemini", expect=204)
     assert admin.get(path)["plugins"] == []
+    # Only the descriptor download uses a test transport in the Go process.
+    # Registration, URL normalization and duplicate handling use the real host.
+    repositories = path + "/repositories"
+    url = "https://github.com/console-fixture/example"
+    entry = admin.post(repositories, {"url": url + ".git"}, 201)
+    assert entry["id"] == "example" and entry["url"] == url
+    assert admin.post(repositories, {"url": url}) == entry
+    assert admin.get(repositories)["repositories"] == [entry]
 
 
 def main():
@@ -126,6 +134,7 @@ def main():
         checks = console["ConsoleChecks"]
         try:
             suite = unittest.defaultTestLoader.loadTestsFromTestCase(checks)
+            suite.addTest(checks("check_compatibility_metrics"))
             if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
                 raise SystemExit(1)
         finally:
@@ -145,11 +154,19 @@ def main():
             finally:
                 admin.logout()
     if options.with_console:
+        external = runpy.run_path(str(TOOLS / "verify_console_external.py"))
+        external["run"](console)
         missing = coverage.gateway - coverage.statuses.keys()
         unverified_batches = coverage.BATCH_ROUTES - coverage.batches
         if missing or unverified_batches:
             raise AssertionError(f"Missing HTTP assertions: {sorted(missing)}; "
                                  f"missing batch assertions: {sorted(unverified_batches)}")
+        discontinued = "POST /api/admin/provider-ops/providers/{param}/connect"
+        if coverage.gateway - coverage.hits != {discontinued} or coverage.statuses[discontinued] != {400, 403}:
+            raise AssertionError(f"Unexpected routes without success: {sorted(coverage.gateway - coverage.hits)}")
+        unexpected = coverage.libtest_hits - coverage.binary_hits - external["EXTERNAL_ROUTES"]
+        if unexpected:
+            raise AssertionError(f"Missing normal gateway assertions: {sorted(unexpected)}")
     coverage.report()
 
 

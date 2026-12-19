@@ -16,6 +16,7 @@ mod ai_execute;
 mod async_task;
 mod audit;
 mod concurrency;
+pub(crate) mod console_services;
 mod control;
 mod files;
 mod frontdoor;

@@ -282,6 +282,12 @@ pub(crate) async fn resolve_update_target(
 pub(crate) async fn resolve_update_target(
     _version: Option<String>,
 ) -> Result<(String, String, Option<String>), (http::StatusCode, serde_json::Value)> {
+    if let Some(services) = crate::tests::console_services::services() {
+        let target = services.target();
+        if _version.as_deref().is_none_or(|v| v == target.0) {
+            return Ok(target);
+        }
+    }
     Err((
         http::StatusCode::SERVICE_UNAVAILABLE,
         json!({ "detail": "测试环境不支持更新" }),

@@ -1112,6 +1112,10 @@ async fn download_update_bytes(
     label: &str,
 ) -> Result<Vec<u8>, String> {
     validate_update_download_url(url)?;
+    #[cfg(test)]
+    if let Some(services) = crate::tests::console_services::services() {
+        return services.download(url, max_bytes);
+    }
     let idle_timeout = update_download_idle_timeout();
 
     let response = tokio::time::timeout(

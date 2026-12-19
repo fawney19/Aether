@@ -69,7 +69,10 @@ def run(*args, cwd=ROOT, **kwargs):
 def fixture(work: Path, center: Path, plugin: Path | None, *, console_only=False):
     host = work / "host"
     pack = work / "pack"
-    run("go", "build", "-o", host, "./host", cwd=center)
+    if console_only:
+        run("go", "test", "-c", "-o", host, "./host", cwd=center)
+    else:
+        run("go", "build", "-o", host, "./host", cwd=center)
     run("go", "build", "-o", pack, "./cmd/plugin-bundle", cwd=center)
     state, staging = work / "state", work / "staging"
     with ThreadingHTTPServer(("127.0.0.1", 0), GeminiFixture) as upstream:
@@ -104,11 +107,12 @@ def fixture(work: Path, center: Path, plugin: Path | None, *, console_only=False
         env = {"AETHER_PLUGIN_STATE": str(state), "AETHER_PLUGIN_STAGING": str(staging),
                "AETHER_PLUGIN_PUBLIC_KEY": pub, "AETHER_PROVIDER_PLUGIN_TOKEN": "ae-integration-fixture",
                "AETHER_PLUGIN_LISTEN": address}
-        # The local catalog check exercises the offline response. Keep all
-        # external HTTPS requests on the loopback fixture.
+        command = [host]
         if console_only:
+            env["AETHER_TEST_CONSOLE_HOST"] = "1"
             env["HTTPS_PROXY"] = f"http://127.0.0.1:{upstream.server_port}"
-        with subprocess.Popen([host], cwd=work, env=env) as server:
+            command.append("-test.run=^TestConsoleFixtureHost$")
+        with subprocess.Popen(command, cwd=work, env=env, stdout=subprocess.DEVNULL if console_only else None) as server:
             try:
                 for _ in range(100):
                     if server.poll() is not None:

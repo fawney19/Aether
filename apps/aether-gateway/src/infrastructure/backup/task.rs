@@ -644,6 +644,26 @@ async fn run_s3_backup_once(
         ));
     };
     let payload = build_s3_backup_payload_exclusively(app, config.scope).await?;
+    #[cfg(test)]
+    if let Some(services) = crate::tests::console_services::services() {
+        let result = run_backup_with_store(
+            config,
+            &services.backups,
+            payload,
+            Utc::now(),
+            &encryption_secret,
+        )
+        .await
+        .map_err(|_| S3BackupTaskError::internal(S3_BACKUP_INTERNAL_ERROR_DETAIL))?;
+        let stored = services
+            .backups
+            .object_bytes(&result.object_key)
+            .await
+            .unwrap();
+        assert!(!stored.is_empty());
+        assert_eq!(stored.len(), result.bytes);
+        return Ok(result);
+    }
     let store = ObjectStoreS3BackupStore::from_config(config).map_err(|_| {
         warn!(
             error_category = "object_store_initialization_failed",
