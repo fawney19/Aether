@@ -1,12 +1,20 @@
 SHELL := /bin/bash
 
+# Use the workspace CMake wheel if no system CMake is installed. Keep the
+# developer's configured Python, Node and Rust tools first on PATH.
+ifeq ($(shell command -v cmake 2>/dev/null),)
+ifneq ($(wildcard .venv/bin/cmake),)
+export PATH := $(PATH):$(CURDIR)/.venv/bin
+endif
+endif
+
 DEV_RUST_LOG := info,executor::candidate_loop=debug,stream::execution=debug
 ifeq ($(origin RUST_LOG), command line)
 DEV_RUST_LOG := $(RUST_LOG)
 endif
 export DEV_RUST_LOG
 
-.PHONY: dev dev-backend dev-frontend verify-console verify-console-api verify-console-services verify-console-full verify-console-routes benchmark-console db-status db-prepare migration backfill
+.PHONY: dev dev-backend dev-frontend verify-console verify-console-api verify-console-services verify-console-full verify-console-external verify-console-routes benchmark-console benchmark-console-load db-status db-prepare migration backfill
 
 define DEV_BACKEND_SCRIPT
 set -euo pipefail
@@ -353,7 +361,7 @@ GATEWAY_LOG_FILE=""
 STARTUP_WAIT_EARLY_EXIT=false
 create_gateway_log_file
 
-echo "=> 启动 aether-gateway (Rust frontdoor: 0.0.0.0:$${APP_PORT})..."
+echo "=> 启动 aether-gateway (Rust 网关端口 $${APP_PORT})..."
 echo "=> 日志过滤: $${RUST_LOG}"
 echo "=> 执行命令: target/debug/aether-gateway --app-port $${APP_PORT}"
 target/debug/aether-gateway --app-port "$${APP_PORT}" > >(
@@ -577,9 +585,16 @@ verify-console-services:
 	cargo build --locked -p aether-gateway --bin aether-gateway
 	python3 -I tools/verify_console_services.py
 
+verify-console-external:
+	python3 -I tools/verify_console_external.py
+
 benchmark-console:
 	cargo build --locked -p aether-gateway --bin aether-gateway
 	python3 -I tools/benchmark_console.py
+
+benchmark-console-load:
+	cargo build --locked --release -p aether-gateway --bin aether-gateway
+	python3 -I tools/benchmark_console_load.py
 
 verify-console-routes:
 	node --test frontend/scripts/api-paths.node.mjs
