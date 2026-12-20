@@ -673,6 +673,27 @@ fn build_stream_body_capture_with_limit(
     (body_base64, body_state)
 }
 
+fn gemini_stream_bad_request(format: &str, status: u16, body: &[u8]) -> Option<Value> {
+    if status != 400 || !format.eq_ignore_ascii_case("gemini:generate_content") {
+        return None;
+    }
+    // Vertex 流式接口可能在非 JSON 响应头下返回结构化参数错误。
+    let value: Value = serde_json::from_slice(body).ok()?;
+    let error = value.get("error")?;
+    if error.get("code")?.as_u64()? != 400 || error.get("status")? != "INVALID_ARGUMENT" {
+        return None;
+    }
+    let message = error.get("message")?.as_str()?.trim();
+    if message.is_empty() {
+        return None;
+    }
+    Some(json!({"error": {
+        "code": 400,
+        "status": "INVALID_ARGUMENT",
+        "message": crate::error::redact_error_str(message),
+    }}))
+}
+
 fn wrap_non_json_binary_stream_error_for_client(
     plan_kind: &str,
     headers: &BTreeMap<String, String>,
@@ -5980,10 +6001,18 @@ async fn execute_stream_from_frame_stream_with_retry_scope(
 
     if !(200..300).contains(&status_code) {
         let provider_error_body = collect_error_body(&mut lines).await?;
-        let private_error_body_json = extract_provider_private_stream_error_body(
-            report_context.as_ref(),
-            &provider_error_body,
-        );
+        let gemini_error =
+            gemini_stream_bad_request(&plan.provider_api_format, status_code, &provider_error_body);
+        let candidate_error = gemini_error
+            .as_ref()
+            .and_then(|body| body["error"]["message"].as_str())
+            .map(str::to_owned);
+        let private_error_body_json = gemini_error.or_else(|| {
+            extract_provider_private_stream_error_body(
+                report_context.as_ref(),
+                &provider_error_body,
+            )
+        });
         let provider_private_error_decoded = private_error_body_json.is_some();
         let synthetic_body_json = (!provider_private_error_decoded
             && should_synthesize_non_success_stream_error_body(status_code, &provider_error_body))
@@ -6292,9 +6321,9 @@ async fn execute_stream_from_frame_stream_with_retry_scope(
                 status: RequestCandidateStatus::Failed,
                 status_code: Some(status_code),
                 error_type: Some("execution_runtime_stream_non_success_status".to_string()),
-                error_message: Some(format!(
-                    "execution runtime stream returned non-success status {status_code}"
-                )),
+                error_message: Some(candidate_error.unwrap_or_else(|| {
+                    format!("execution runtime stream returned non-success status {status_code}")
+                })),
                 latency_ms: None,
                 started_at_unix_ms: Some(candidate_started_unix_secs),
                 finished_at_unix_ms: Some(terminal_unix_secs),
@@ -8572,6 +8601,18 @@ mod tests {
         .expect("key transport should build");
 
         InMemoryProviderCatalogReadRepository::seed(vec![provider], vec![endpoint], vec![key])
+    }
+
+    #[test]
+    fn gemini_stream_preserves_only_structured_bad_request_details() {
+        let body = br#"{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"invalid turn","details":["private"]}}"#;
+        let format = "gemini:generate_content";
+        let value = super::gemini_stream_bad_request(format, 400, body).unwrap();
+        assert_eq!(value["error"]["message"], "invalid turn");
+        assert!(value["error"].get("details").is_none());
+        assert!(super::gemini_stream_bad_request(format, 400, b"private").is_none());
+        assert!(super::gemini_stream_bad_request(format, 503, body).is_none());
+        assert!(super::gemini_stream_bad_request("openai:chat", 400, body).is_none());
     }
 
     #[test]
