@@ -86,6 +86,21 @@ pub(crate) fn apply_provider_failure_disposition(
         return analysis;
     }
 
+    if status_code == 400
+        && provider_api_format
+            .trim()
+            .eq_ignore_ascii_case("gemini:generate_content")
+        && matches!(
+            analysis.classification,
+            LocalFailoverClassification::RetryUpstreamFailure
+        )
+    {
+        return LocalFailoverAnalysis {
+            classification: LocalFailoverClassification::StopStatusCode,
+            decision: LocalFailoverDecision::StopLocalFailover,
+        };
+    }
+
     let disposition =
         classify_failure_disposition(provider_api_format, analysis.classification, status_code);
     let decision = match disposition.retry_action {
@@ -238,6 +253,35 @@ mod tests {
         assert_eq!(
             analysis.classification,
             LocalFailoverClassification::StopCyberPolicy
+        );
+    }
+
+    #[test]
+    fn gemini_bad_request_stops_default_retry_but_respects_explicit_rules() {
+        let resolve = |policy: &LocalFailoverPolicy, status| {
+            let analysis = analyze_local_failover(policy, LocalFailoverInput::new(status, None));
+            apply_provider_failure_disposition("gemini:generate_content", status, analysis)
+        };
+        let mut policy = LocalFailoverPolicy::default();
+        let bad_request = resolve(&policy, 400);
+        assert_eq!(
+            bad_request.decision,
+            LocalFailoverDecision::StopLocalFailover
+        );
+        assert_eq!(
+            bad_request.classification,
+            LocalFailoverClassification::StopStatusCode
+        );
+        for status in [429, 503] {
+            assert_eq!(
+                resolve(&policy, status).decision,
+                LocalFailoverDecision::RetryNextCandidate
+            );
+        }
+        policy.continue_status_codes.insert(400);
+        assert_eq!(
+            resolve(&policy, 400).decision,
+            LocalFailoverDecision::RetryNextCandidate
         );
     }
 

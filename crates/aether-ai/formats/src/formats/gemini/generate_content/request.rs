@@ -353,6 +353,7 @@ fn canonical_messages_to_gemini_contents(messages: &[CanonicalMessage]) -> Optio
             }
             CanonicalRole::Tool | CanonicalRole::User | CanonicalRole::Unknown => "user",
         };
+        let tool_turn = matches!(messages[message_index].role, CanonicalRole::Tool);
         let mut blocks = Vec::new();
         while message_index < messages.len() {
             let next_role = match messages[message_index].role {
@@ -361,7 +362,11 @@ fn canonical_messages_to_gemini_contents(messages: &[CanonicalMessage]) -> Optio
                 CanonicalRole::System | CanonicalRole::Developer => None,
             };
             match next_role {
-                Some(next_role) if next_role == role => {
+                Some(next_role)
+                    if next_role == role
+                        && matches!(messages[message_index].role, CanonicalRole::Tool)
+                            == tool_turn =>
+                {
                     blocks.extend(messages[message_index].content.iter());
                     message_index += 1;
                 }
@@ -993,8 +998,15 @@ fn compact_gemini_contents(contents: Vec<Value>) -> Vec<Value> {
                     .and_then(|object| object.get_mut("parts"))
                     .and_then(Value::as_array_mut)
                 {
-                    last_parts.extend(parts);
-                    continue;
+                    // 工具结果和后续提问都使用 user，但不能合并为同一轮。
+                    if last_parts
+                        .last()
+                        .is_some_and(|p| p.get("functionResponse").is_some())
+                        == parts[0].get("functionResponse").is_some()
+                    {
+                        last_parts.extend(parts);
+                        continue;
+                    }
                 }
             }
         }

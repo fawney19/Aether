@@ -4859,6 +4859,33 @@ mod tests {
     }
 
     #[test]
+    fn pure_openai_chat_to_gemini_keeps_follow_up_after_parallel_tool_results() {
+        let body = json!({
+            "messages": [
+                {"role": "assistant", "tool_calls": [
+                    {"id": "a", "type": "function", "function": {"name": "first", "arguments": "{}"}},
+                    {"id": "b", "type": "function", "function": {"name": "second", "arguments": "{}"}}
+                ]},
+                {"role": "tool", "tool_call_id": "b", "content": "2"},
+                {"role": "tool", "tool_call_id": "a", "content": "1"},
+                {"role": "user", "content": "求和"}
+            ]
+        });
+        let converted = convert_request_pure("openai:chat", "gemini:generate_content", &body)
+            .expect("转换失败")
+            .value;
+        let contents = &converted["contents"];
+        let results = contents[1]["parts"].as_array().unwrap();
+        assert_eq!(results.len(), 2);
+        assert_eq!(results[0]["functionResponse"]["name"], "first");
+        assert_eq!(results[1]["functionResponse"]["name"], "second");
+        assert_eq!(
+            contents[2],
+            json!({"role": "user", "parts": [{"text": "求和"}]})
+        );
+    }
+
+    #[test]
     fn pure_openai_responses_to_gemini_aligns_parallel_tool_outputs() {
         let body = json!({
             "model": "gpt-source",
